@@ -72,8 +72,10 @@ partial class ChatForm
         pnlFileNotice = new Panel();
         lblFileNotice = new Label();
         pnlFileActions = new FlowLayoutPanel();
-        btnFileSave = new Button();
-        btnFileDecline = new Button();
+        // Create custom capsule-shaped buttons
+        btnFileSave = new CapsuleButton();
+        btnFileDecline = new CapsuleButton();
+        //
         timerProgress = new System.Windows.Forms.Timer(components);
         toolTip = new ToolTip(components);
         menuStrip.SuspendLayout();
@@ -602,7 +604,7 @@ partial class ChatForm
         btnFileSave.TabIndex = 0;
         btnFileSave.Text = "Save to…";
         toolTip.SetToolTip(btnFileSave, "Choose where to put this file; it keeps arriving either way");
-        btnFileSave.UseVisualStyleBackColor = true;
+        //btnFileSave.UseVisualStyleBackColor = true;
         btnFileSave.Click += BtnFileSave_Click;
         //
         // btnFileDecline
@@ -614,7 +616,7 @@ partial class ChatForm
         btnFileDecline.TabIndex = 1;
         btnFileDecline.Text = "Decline";
         toolTip.SetToolTip(btnFileDecline, "Tell them no; the bytes already here are thrown away");
-        btnFileDecline.UseVisualStyleBackColor = true;
+        //btnFileDecline.UseVisualStyleBackColor = true;
         btnFileDecline.Click += BtnFileDecline_Click;
         //
         // timerProgress
@@ -709,8 +711,10 @@ partial class ChatForm
     private Panel pnlFileNotice;
     protected Label lblFileNotice;
     private FlowLayoutPanel pnlFileActions;
-    protected Button btnFileSave;
-    protected Button btnFileDecline;
+    // Declare the custom capsule-shaped buttons
+    protected CapsuleButton btnFileSave;
+    protected CapsuleButton btnFileDecline;
+    //
     private System.Windows.Forms.Timer timerProgress;
     private ToolTip toolTip;
 }
