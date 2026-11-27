@@ -237,7 +237,10 @@ public class TranscriptLayoutTests
             // different names, and a test that tells them apart is testing the CLR's colour book rather than
             // what a person sees.
             Assert.Equal(Color.White.ToArgb(), transcript.BackColor.ToArgb());
-            Assert.Equal(Color.Black.ToArgb(), transcript.ForeColor.ToArgb());
+
+            // The base ink is what somebody typed, by value rather than by name (see below): the new style has no
+            // black in it, and the ink a run falls back to should be the ink of the message, not of the scaffolding.
+            Assert.Equal(Lantern.UI.Palette.Heading.ToArgb(), transcript.ForeColor.ToArgb());
             Assert.Equal(TranscriptStyle.BackgroundColor.ToArgb(), transcript.BackColor.ToArgb());
 
             // One surface, decided once: whatever the list beside it and the box below it are painted, that is

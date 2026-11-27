@@ -275,6 +275,7 @@ partial class ChatForm
         lblRoomsHeader.Name = "lblRoomsHeader";
         lblRoomsHeader.Size = new Size(178, 30);
         lblRoomsHeader.TabIndex = 0;
+        lblRoomsHeader.ForeColor = Palette.Body;
         lblRoomsHeader.Text = "Rooms";
         lblRoomsHeader.TextAlign = ContentAlignment.MiddleLeft;
         //
@@ -307,7 +308,7 @@ partial class ChatForm
         rtbChat.BorderStyle = BorderStyle.None;
         rtbChat.Dock = DockStyle.Fill;
         rtbChat.Font = new Font("Segoe UI", 9.75F);
-        rtbChat.ForeColor = Color.Black;
+        rtbChat.ForeColor = Palette.Heading;
         rtbChat.Location = new Point(190, 38);
         rtbChat.Name = "rtbChat";
         rtbChat.ReadOnly = true;
@@ -335,6 +336,7 @@ partial class ChatForm
         lblMembersHeader.Name = "lblMembersHeader";
         lblMembersHeader.Size = new Size(164, 30);
         lblMembersHeader.TabIndex = 0;
+        lblMembersHeader.ForeColor = Palette.Body;
         lblMembersHeader.Text = "Members";
         lblMembersHeader.TextAlign = ContentAlignment.MiddleLeft;
         //
@@ -478,7 +480,7 @@ partial class ChatForm
         txtMessage.Location = new Point(3, 39);
         txtMessage.Multiline = true;
         txtMessage.Name = "txtMessage";
-        txtMessage.ForeColor = Color.Black;
+        txtMessage.ForeColor = Palette.Heading;
         txtMessage.ScrollBars = RichTextBoxScrollBars.Vertical;
         txtMessage.Size = new Size(503, 54);
         txtMessage.TabIndex = 1;
@@ -492,9 +494,14 @@ partial class ChatForm
         btnSend.Name = "btnSend";
         btnSend.Size = new Size(85, 54);
         btnSend.TabIndex = 2;
+        btnSend.BackColor = Palette.Primary;
+        btnSend.FlatStyle = FlatStyle.Flat;
+        btnSend.ForeColor = Palette.PrimaryText;
         btnSend.Text = "Send";
         toolTip.SetToolTip(btnSend, "Send the message to the current room (Enter)");
-        btnSend.UseVisualStyleBackColor = true;
+        // A button that has a colour of its own has to stop asking the visual style to paint it, or the colour is
+        // set and silently ignored - which is how a primary action ends up looking like every other button.
+        btnSend.UseVisualStyleBackColor = false;
         btnSend.Click += BtnSend_Click;
         //
         // statusStrip
@@ -509,6 +516,7 @@ partial class ChatForm
         //
         lblStatus.Name = "lblStatus";
         lblStatus.Size = new Size(72, 19);
+        lblStatus.ForeColor = Palette.Body;
         lblStatus.Text = "Status: idle";
         //
         // lblFileProgress
@@ -635,6 +643,8 @@ partial class ChatForm
         MinimumSize = new Size(760, 460);
         Name = "ChatForm";
         StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Palette.AppBackground;
+        ForeColor = Palette.Body;
         Text = "Lantern";
         menuStrip.ResumeLayout(false);
         menuStrip.PerformLayout();

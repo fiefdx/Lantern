@@ -58,26 +58,34 @@ public static class TranscriptStyle
     // and you have to pin the other. TranscriptLayoutTests measures the pair rather than trusting the intent.
 
     /// <summary>
-    /// The surface every entry is written on: white, like the room list, the member list and the box the message
-    /// is typed in. A read-only text area does <b>not</b> default to this - it defaults to the window's grey.
+    /// The surface every entry is written on: a white card, on a Paper window. A read-only text area does
+    /// <b>not</b> default to this - it defaults to the window's grey - and the new style makes the conversation a
+    /// card sitting on the window rather than a hole cut in it, so the card is pinned here and asserted there.
     /// </summary>
-    public static Color BackgroundColor { get; } = Color.White;
-
-    /// <summary>Who and when: dark blue. Deliberately not the colour of the message.</summary>
-    public static Color HeadlineColor { get; } = Color.FromArgb(0x1F, 0x4E, 0x79);
-
-    /// <summary>What was said: black, because the transcript is a fixed white (see <see cref="BackgroundColor"/>).</summary>
-    public static Color ContentColor { get; } = Color.Black;
+    public static Color BackgroundColor { get; } = Palette.Card;
 
     /// <summary>
-    /// A join or leave notice is not a person talking, so it is quiet: mid-grey where a person's headline
-    /// would be blue. Still a different colour from its own content, because the shape of an entry does not
-    /// change from message to message - one rule, read at a glance.
+    /// Who and when: Graphite, the sheet's "body and secondary text". Deliberately not the colour of the message -
+    /// the scaffolding of a transcript (when, who) should recede so the eye can find what was said.
     /// </summary>
-    public static Color NoticeHeadlineColor { get; } = Color.FromArgb(0x6E, 0x6E, 0x6E);
+    public static Color HeadlineColor { get; } = Palette.Body;
 
-    /// <summary>The notice's own words, in a grey dark enough to read easily and light enough to ignore.</summary>
-    public static Color NoticeContentColor { get; } = Color.FromArgb(0x40, 0x40, 0x40);
+    /// <summary>
+    /// What was said: Midnight. Not black, because the new style has no black in it - the darkest ink it owns is
+    /// the Midnight of headings and dark surfaces, and a message on a white card is the most important text in the
+    /// window. 17.4:1 on the card, which is more readable than the black it replaces.
+    /// </summary>
+    public static Color ContentColor { get; } = Palette.Heading;
+
+    /// <summary>
+    /// A join or leave notice is not a person talking. Its time is Harbor and its words Graphite: quieter than a
+    /// message at a glance, and still a different colour from each other, because the shape of an entry does not
+    /// change from message to message - one rule, read without thinking.
+    /// </summary>
+    public static Color NoticeHeadlineColor { get; } = Palette.Harbor;
+
+    /// <summary>The notice's own words, in the ink of everything that is scaffolding.</summary>
+    public static Color NoticeContentColor { get; } = Palette.Body;
 
     /// <summary>The colour this message's headline is painted in.</summary>
     public static Color HeadlineColorFor(Message message)
