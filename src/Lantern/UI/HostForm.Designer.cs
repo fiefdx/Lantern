@@ -43,9 +43,15 @@ partial class HostForm
         btnNew.Name = "btnNew";
         btnNew.Size = new Size(34, 26);
         btnNew.TabIndex = 0;
+        btnNew.BackColor = Palette.SelectedOnDark;
+        btnNew.FlatStyle = FlatStyle.Flat;
+        btnNew.ForeColor = Palette.OnDark;
         btnNew.Text = "New";
         toolTip.SetToolTip(btnNew, "Create a room (Ctrl+N)");
-        btnNew.UseVisualStyleBackColor = true;
+
+        // A button on a dark rail has to stop asking the visual style to paint itself, or its colour is set and
+        // quietly ignored and it stays a pale chip on a dark column.
+        btnNew.UseVisualStyleBackColor = false;
         btnNew.Click += OnNewRoomClick;
         //
         // btnDelete
@@ -57,9 +63,12 @@ partial class HostForm
         btnDelete.Name = "btnDelete";
         btnDelete.Size = new Size(52, 26);
         btnDelete.TabIndex = 1;
+        btnDelete.BackColor = Palette.SelectedOnDark;
+        btnDelete.FlatStyle = FlatStyle.Flat;
+        btnDelete.ForeColor = Palette.OnDark;
         btnDelete.Text = "Delete";
         toolTip.SetToolTip(btnDelete, "Delete the highlighted room (Ctrl+D)");
-        btnDelete.UseVisualStyleBackColor = true;
+        btnDelete.UseVisualStyleBackColor = false;
         btnDelete.Click += OnDeleteRoomClick;
         //
         // HostForm

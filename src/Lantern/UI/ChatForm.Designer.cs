@@ -184,7 +184,9 @@ partial class ChatForm
         tableLayout.Dock = DockStyle.Fill;
         tableLayout.Location = new Point(0, 24);
         tableLayout.Name = "tableLayout";
-        tableLayout.Padding = new Padding(6, 4, 6, 4);
+        // No gutter around the three columns: the mockups draw them touching the edges of the window, and a
+        // column with paper all the way round it is a card - which is the wrong thing for the room rail to be.
+        tableLayout.Padding = new Padding(0);
         tableLayout.RowCount = 1;
         tableLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         tableLayout.Size = new Size(984, 521);
@@ -194,7 +196,9 @@ partial class ChatForm
         //
         pnlRooms.Controls.Add(lstRooms);
         pnlRooms.Controls.Add(pnlRoomHeader);
+        pnlRooms.BackColor = Palette.Midnight;
         pnlRooms.Dock = DockStyle.Fill;
+        pnlRooms.Margin = new Padding(0);
         pnlRooms.Location = new Point(9, 7);
         pnlRooms.Name = "pnlRooms";
         pnlRooms.Size = new Size(184, 507);
@@ -207,7 +211,11 @@ partial class ChatForm
         pnlChat.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         pnlChat.Controls.Add(rtbChat, 0, 0);
         pnlChat.Controls.Add(pnlInput, 0, 1);
+
+        // The middle column is the card the conversation lives on, and it runs flush between the two rails.
+        pnlChat.BackColor = Palette.Card;
         pnlChat.Dock = DockStyle.Fill;
+        pnlChat.Margin = new Padding(0);
         pnlChat.Location = new Point(196, 7);
         pnlChat.Name = "pnlChat";
         pnlChat.RowCount = 2;
@@ -251,7 +259,9 @@ partial class ChatForm
         //
         pnlMembers.Controls.Add(lstMembers);
         pnlMembers.Controls.Add(pnlMembersHeader);
+        pnlMembers.BackColor = Palette.AppBackground;
         pnlMembers.Dock = DockStyle.Fill;
+        pnlMembers.Margin = new Padding(0);
         pnlMembers.Location = new Point(811, 7);
         pnlMembers.Name = "pnlMembers";
         pnlMembers.Size = new Size(164, 507);
@@ -275,31 +285,50 @@ partial class ChatForm
         lblRoomsHeader.Name = "lblRoomsHeader";
         lblRoomsHeader.Size = new Size(178, 30);
         lblRoomsHeader.TabIndex = 0;
-        lblRoomsHeader.ForeColor = Palette.Body;
+        // "Rooms" over a dark rail is a label, not a heading: the room names under it are the thing to read.
+        lblRoomsHeader.ForeColor = Palette.Quiet;
         lblRoomsHeader.Text = "Rooms";
         lblRoomsHeader.TextAlign = ContentAlignment.MiddleLeft;
         //
         // pnlRoomActions
         //
-        pnlRoomActions.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        pnlRoomActions.AutoSize = true;
+        // Docked to the right edge of the header rather than anchored to it. Anchored, the strip was pinned at
+        // x=178 of a header 178 wide, which put the host's New and Delete buttons - and the client's Leave -
+        // outside the strip they belong to: present, enabled, reachable through the Edit menu and the shortcuts,
+        // and nowhere on the screen. The mockup draws its "+" in this corner, which is how it was noticed.
+        pnlRoomActions.Dock = DockStyle.Right;
         pnlRoomActions.FlowDirection = FlowDirection.LeftToRight;
         pnlRoomActions.Location = new Point(178, 0);
+        pnlRoomActions.Margin = new Padding(0, 0, 6, 0);
         pnlRoomActions.Name = "pnlRoomActions";
-        pnlRoomActions.Size = new Size(0, 0);
+
+        // Not AutoSize: a flow panel docked to the right and told to size itself to its contents keeps its left
+        // edge and grows to the right, straight out of the strip it is in - which is how a docked strip ended up
+        // wider than the column holding it. The width is the two buttons, and is said here instead.
+        pnlRoomActions.Size = new Size(112, 30);
         pnlRoomActions.TabIndex = 1;
         pnlRoomActions.WrapContents = false;
         //
         // lstRooms
         //
+        // The rail is painted by hand (ChatForm.LstRooms_DrawItem): the mockup's chosen room is a rounded Harbor
+        // band with an amber mark at its left edge, and a list Windows paints for us gives a square blue box
+        // around words instead. The ink and the surface are pinned here so the empty part of the rail below the
+        // last room is the same Midnight as the rest of it.
+        lstRooms.BackColor = Palette.Midnight;
+        lstRooms.BorderStyle = BorderStyle.None;
         lstRooms.Dock = DockStyle.Fill;
+        lstRooms.DrawMode = DrawMode.OwnerDrawFixed;
+        lstRooms.ForeColor = Palette.OnDark;
         lstRooms.FormattingEnabled = true;
         lstRooms.IntegralHeight = false;
-        lstRooms.ItemHeight = 15;
+        lstRooms.ItemHeight = 26;
+        lstRooms.Margin = new Padding(0);
         lstRooms.Location = new Point(6, 38);
         lstRooms.Name = "lstRooms";
         lstRooms.Size = new Size(178, 413);
         lstRooms.TabIndex = 1;
+        lstRooms.DrawItem += LstRooms_DrawItem;
         lstRooms.SelectedIndexChanged += LstRooms_SelectedIndexChanged;
         //
         // rtbChat
@@ -342,7 +371,13 @@ partial class ChatForm
         //
         // lstMembers
         //
+        // The member list is not a card in the new style: its rows sit on the window's own paper, divided by
+        // hairlines rather than framed off. The rows themselves - an initial for each person, a status that is a
+        // colour and a word - are the next increment.
+        lstMembers.BackColor = Palette.AppBackground;
+        lstMembers.BorderStyle = BorderStyle.None;
         lstMembers.Dock = DockStyle.Fill;
+        lstMembers.Margin = new Padding(0);
         lstMembers.FormattingEnabled = true;
         lstMembers.IntegralHeight = false;
         lstMembers.ItemHeight = 15;

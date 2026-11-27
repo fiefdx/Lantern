@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using Lantern.Core;
 using Lantern.Domain;
 
@@ -171,6 +172,10 @@ public partial class ChatForm : Form
         // it is a file beside the program rather than a resource inside it, and why the executable needs its own
         // copy of the same picture for the taskbar and Explorer to show at all.
         AppIcon.Apply(this);
+
+        // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
+        // than in the designer's Dispose, which knows nothing about it.
+        FormClosed += (_, _) => roomsBoldFace?.Dispose();
 
         // How long a message may be is said here rather than left to the control. A RichTextBox does not hold a
         // text box to its <c>MaxLength</c> - it accepts what it is handed anyway - and it counts UTF-16 units, which
@@ -460,6 +465,107 @@ public partial class ChatForm : Form
     protected sealed record RoomRow(Room Room)
     {
         public override string ToString() => Room.Name;
+    }
+
+    // ------------------------------------------------------------------ the room rail
+    //
+    // The mockup draws the left column as a Midnight rail with the chosen room a rounded Harbor band, a mark at
+    // its left edge and its name in white bold. Windows will paint the list for us if we let it, and what it
+    // paints is a square system-blue box behind the words of the selected row - a box that means "this row has
+    // the keyboard", which is not the same fact as "this is the room you are in" and is not even the same colour.
+    // So the rows are drawn here, from the palette, and the meaning of the band is decided rather than inherited.
+
+    /// <summary>How far a row's band is kept in from the edge of the rail, on both sides.</summary>
+    private const int RailGutter = 6;
+
+    /// <summary>How round the corners of a row's band are.</summary>
+    private const int RailCorner = 6;
+
+    /// <summary>
+    /// The bold face the chosen room's name is written in. Made once, because a paint pass runs over every row
+    /// whenever the list moves and a font per row would be a handle per row; handed back when the window closes.
+    /// </summary>
+    private Font? roomsBoldFace;
+
+    private Font RoomsBoldFace()
+        => roomsBoldFace ??= new Font(lstRooms.Font, FontStyle.Bold);
+
+    /// <summary>One row of the rail. See the note above for why this is painted rather than inherited.</summary>
+    private void LstRooms_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || lstRooms.Items[e.Index] is not RoomRow row)
+        {
+            // A row that is not on the list - a measure pass, or a list mid-refresh. Drawing nothing is the
+            // honest answer; drawing the row above's name again is how a deleted room stays on screen.
+            return;
+        }
+
+        var chosen = (e.State & DrawItemState.Selected) != 0;
+        var graphics = e.Graphics;
+
+        var band = new Rectangle(
+            e.Bounds.Left + RailGutter,
+            e.Bounds.Top + 2,
+            e.Bounds.Width - (2 * RailGutter),
+            e.Bounds.Height - 4);
+
+        if (chosen)
+        {
+            var smoothing = graphics.SmoothingMode;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            using var bandShape = RoundedBand(band, RailCorner);
+            using var ink = new SolidBrush(Palette.SelectedOnDark);
+            graphics.FillPath(ink, bandShape);
+
+            graphics.SmoothingMode = smoothing;
+        }
+
+        // The mark that says "this is a room". On the chosen row it is the accent, and the accent is only the
+        // accent because it is used once or twice in a window.
+        var mark = new Rectangle(band.Left + 8, band.Top, 12, band.Height);
+
+        TextRenderer.DrawText(
+            graphics,
+            "#",
+            lstRooms.Font,
+            mark,
+            chosen ? Palette.LanternAmber : Palette.Quiet,
+            Color.Transparent,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+        var words = new Rectangle(mark.Right + 4, band.Top, band.Right - mark.Right - 10, band.Height);
+
+        TextRenderer.DrawText(
+            graphics,
+            row.Room.Name,
+            chosen ? RoomsBoldFace() : lstRooms.Font,
+            words,
+            chosen ? Color.White : Palette.OnDark,
+            Color.Transparent,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+        if (lstRooms.Focused)
+        {
+            // Where the keyboard is is a separate fact from which room you are in. The mockup does not draw it,
+            // but a person tabbing along the rail has to be able to see where they are.
+            ControlPaint.DrawFocusRectangle(graphics, band);
+        }
+    }
+
+    /// <summary>A rectangle with round corners, as a path, so that a row's band is not a box.</summary>
+    private static GraphicsPath RoundedBand(Rectangle band, int radius)
+    {
+        var diameter = radius * 2;
+        var path = new GraphicsPath();
+
+        path.AddArc(band.X, band.Y, diameter, diameter, 180, 90);
+        path.AddArc(band.Right - diameter, band.Y, diameter, diameter, 270, 90);
+        path.AddArc(band.Right - diameter, band.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(band.X, band.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+
+        return path;
     }
 
     private void LstRooms_SelectedIndexChanged(object? sender, EventArgs e)

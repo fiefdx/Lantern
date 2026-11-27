@@ -199,9 +199,10 @@ public class PaletteTests
             AssertSame(Palette.Heading, Ink(form, "rtbChat").Fore, "the ink a run falls back to");
 
             // The header of each column is secondary text, not a heading: the room's own name is the heading and
-            // it lives above the conversation.
-            AssertSame(Palette.Graphite, Ink(form, "lblRoomsHeader").Fore, "the Rooms header");
-            AssertSame(Palette.Graphite, Ink(form, "lblMembersHeader").Fore, "the Members header");
+            // it lives above the conversation. The two are different colours because they sit on different
+            // surfaces - the Rooms header is over the Midnight rail, the Members header over the window's paper.
+            AssertSame(Palette.Quiet, Ink(form, "lblRoomsHeader").Fore, "the Rooms header, on a dark rail");
+            AssertSame(Palette.Graphite, Ink(form, "lblMembersHeader").Fore, "the Members header, on paper");
             AssertSame(Palette.Graphite, Ink(form, "lblStatus").Fore, "the status line");
 
             // One primary action per window, and it is the one that sends: Signal Blue with white words.

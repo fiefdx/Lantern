@@ -243,11 +243,17 @@ public class TranscriptLayoutTests
             Assert.Equal(Lantern.UI.Palette.Heading.ToArgb(), transcript.ForeColor.ToArgb());
             Assert.Equal(TranscriptStyle.BackgroundColor.ToArgb(), transcript.BackColor.ToArgb());
 
-            // One surface, decided once: whatever the list beside it and the box below it are painted, that is
-            // what the conversation is painted too.
-            Assert.Equal(((ListBox)Find(form, "lstRooms")!).BackColor.ToArgb(), transcript.BackColor.ToArgb());
-            Assert.Equal(((ListBox)Find(form, "lstMembers")!).BackColor.ToArgb(), transcript.BackColor.ToArgb());
+            // The two surfaces words are read through are one surface, decided once: the conversation, and the
+            // box it is typed into.
             Assert.Equal(((RichTextBox)Find(form, "txtMessage")!).BackColor.ToArgb(), transcript.BackColor.ToArgb());
+
+            // The two lists were the same colour as these until the new style, and are deliberately not now: the
+            // room rail is a dark column - the plumbing rather than the conversation - and the member list sits on
+            // the window's own paper instead of a card of its own. Said here because this test used to demand all
+            // four match, and "everything is one colour" is exactly the rule a redesign has to be allowed to
+            // break, on purpose and with the reason in front of it.
+            Assert.Equal(Lantern.UI.Palette.Midnight.ToArgb(), ((ListBox)Find(form, "lstRooms")!).BackColor.ToArgb());
+            Assert.Equal(Lantern.UI.Palette.Paper.ToArgb(), ((ListBox)Find(form, "lstMembers")!).BackColor.ToArgb());
 
             form.Dispose();
         });
