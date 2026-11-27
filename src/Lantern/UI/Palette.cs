@@ -138,6 +138,17 @@ public static class Palette
     /// </summary>
     public static Color AccentWash { get; } = Color.FromArgb(0xFD, 0xEE, 0xD6);
 
+    /// <summary>
+    /// The wash under the row a person has chosen in a list of many.
+    /// </summary>
+    /// <remarks>
+    /// A tint of the primary blue rather than of the accent. The accent's wash belongs to a warning - it is what
+    /// the destructive dialog puts behind its triangle - and a list that paints its selection in the same colour
+    /// makes an ordinary choice look like something being warned about. Both are pale washes, which is why the
+    /// difference is written down next to them.
+    /// </remarks>
+    public static Color SelectedWash { get; } = Color.FromArgb(0xE7, 0xEE, 0xFB);
+
     // ------------------------------------------------------------------ status
     //
     // "Use Signal Blue for connected, Ember for a pending transfer and Graphite for offline. Always pair a

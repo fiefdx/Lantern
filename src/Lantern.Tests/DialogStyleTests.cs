@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Lantern.UI;
 using Xunit;
@@ -136,11 +135,9 @@ public class DialogStyleTests
             {
                 using var dialog = build();
 
-                // Put the box somewhere the rest of the desktop is not. Dialogs open in the middle of the screen,
-                // and a hit test in the middle of the screen is a contest with whatever else is up there:
-                // WindowFromPoint does not know which window the test cares about, only which one is on top. The top
-                // right corner is the quietest part of this machine's screen - the lower left, it turns out, belongs
-                // to a console window that has been there the whole time.
+                // Somewhere clear of the windows the rest of this run has opened. The pointer question is answered
+                // inside the process now - see Pointer - but a control off the working area is unreachable whatever
+                // its own hit test says, and a dialog opens in the middle of a screen other tests have already used.
                 dialog.StartPosition = FormStartPosition.Manual;
 
                 var work = Screen.PrimaryScreen!.WorkingArea;
@@ -150,9 +147,9 @@ public class DialogStyleTests
                 dialog.BringToFront();
                 dialog.Activate();
 
-                // A greyed button cannot be pointed at - WindowFromPoint hands the click to its parent - and this
-                // one is greyed until the name in the box is worth something. So the test types a name first, the
-                // way a person would, and then points.
+                // A greyed button does nothing when it is pointed at, whatever owns the pixel, and this one is
+                // greyed until the name in the box is worth something. So the test types a name first, the way a
+                // person would, and then points.
                 if (dialog is NewRoomDialog naming)
                 {
                     naming.RoomNameText = "Lab 204";
@@ -177,10 +174,7 @@ public class DialogStyleTests
                         place.Left >= onScreen.Left && place.Right <= onScreen.Right && place.Top >= onScreen.Top && place.Bottom <= onScreen.Bottom,
                         $"{name} of {dialog.Name} is outside its footer band: {place} against {onScreen}");
 
-                    var centre = new Point((place.Left + place.Right) / 2, (place.Top + place.Bottom) / 2);
-                    var hit = WindowFromPoint(new POINT(centre.X, centre.Y));
-
-                    Assert.True(button.Handle == hit, $"a click at {centre} for {name} of {dialog.Name}: bounds={button.Bounds} enabled={button.Enabled} screen={place} handle={button.Handle} hit={hit} footerHandle={footer.Handle}");
+                    Pointer.AssertReachable(button);
                 }
 
                 // The hairline the mockup draws between question and buttons.
@@ -256,7 +250,7 @@ public class DialogStyleTests
     // ------------------------------------------------------------------ helpers
 
     private static Rectangle OnScreen(Control control)
-        => control.Parent!.RectangleToScreen(control.Bounds);
+        => Pointer.OnScreen(control);
 
     private static int Count(Bitmap shot, Color wanted)
     {
@@ -344,16 +338,5 @@ public class DialogStyleTests
         }
 
         return null;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr WindowFromPoint(POINT pt);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct POINT(int x, int y)
-    {
-        private readonly int x = x;
-
-        private readonly int y = y;
     }
 }

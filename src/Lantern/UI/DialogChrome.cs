@@ -73,6 +73,14 @@ public static class DialogChrome
         button.FlatAppearance.BorderSize = 0;
         RoundCorners(button);
         button.SizeChanged += (_, _) => RoundCorners(button);
+
+        // A flat button keeps its fill when it is disabled, which leaves a button that cannot be pressed looking
+        // exactly like one that can. The mockups only draw these buttons awake, so the asleep state is said here.
+        button.EnabledChanged += (_, _) =>
+        {
+            button.BackColor = button.Enabled ? back : Palette.SelectedOnLight;
+            button.ForeColor = button.Enabled ? text : Palette.Quiet;
+        };
     }
 
     /// <summary>
@@ -97,7 +105,55 @@ public static class DialogChrome
     }
 
     /// <summary>
-    /// The mark a destructive question wears: a warning triangle in the warning ink, sitting in a wash of the
+    /// A card: the window's paper behind it, white on top of that, and a hairline round the edge.
+    /// </summary>
+    /// <remarks>
+    /// The paper underneath is not a background. The panel's own rectangle is square and nothing clips it, so the
+    /// corners only read as round because what shows through them is the colour the window is sitting on. The
+    /// stroke is one pixel inside the panel, which is what keeps the outline from being cut off at the edges.
+    /// </remarks>
+    public static void Card(PaintEventArgs e, Control surface, int corner)
+    {
+        var ground = new Rectangle(0, 0, surface.Width, surface.Height);
+        var smoothing = e.Graphics.SmoothingMode;
+
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using (var paper = new SolidBrush(Palette.Paper))
+        {
+            e.Graphics.FillRectangle(paper, ground);
+        }
+
+        using var shape = Rounded(new Rectangle(0, 0, surface.Width - 1, surface.Height - 1), corner);
+
+        using (var field = new SolidBrush(Palette.Card))
+        {
+            e.Graphics.FillPath(field, shape);
+        }
+
+        using (var edge = new Pen(Palette.Hairline))
+        {
+            e.Graphics.DrawPath(edge, shape);
+        }
+
+        e.Graphics.SmoothingMode = smoothing;
+    }
+
+    /// <summary>The rounded rectangle a card, a badge or a band is cut from.</summary>
+    public static GraphicsPath Rounded(Rectangle area, int corner)
+    {
+        var shape = new GraphicsPath();
+
+        shape.AddArc(area.Left, area.Top, corner * 2, corner * 2, 180, 90);
+        shape.AddArc(area.Right - corner * 2, area.Top, corner * 2, corner * 2, 270, 90);
+        shape.AddArc(area.Right - corner * 2, area.Bottom - corner * 2, corner * 2, corner * 2, 0, 90);
+        shape.AddArc(area.Left, area.Bottom - corner * 2, corner * 2, corner * 2, 90, 90);
+        shape.CloseFigure();
+
+        return shape;
+    }
+
+    /// <summary>: a warning triangle in the warning ink, sitting in a wash of the
     /// accent. The wash is not the message - the triangle and the words beside it are - which is the sheet's rule
     /// that a colour never stands on its own.
     /// </summary>

@@ -1,0 +1,281 @@
+using System.Drawing;
+using Lantern.Core;
+using Lantern.UI;
+using Xunit;
+
+namespace Lantern.Tests;
+
+/// <summary>
+/// The window a person meets first (v1.8).
+/// </summary>
+/// <remarks>
+/// <c>docs/ui-design/Start screen@1x.png</c> is not a list of controls: it is a programme introduction. The
+/// product says its name and what it does, a nickname is asked for over a white field, and the two ways into a
+/// chat are two cards - each with a heading, a sentence about what happens if you press its button, and the
+/// button itself. The mockups' rules about words apply hardest here, because this is the one screen somebody
+/// reads who has never seen the program before: "Host a chat" beside "Start a server on this PC. Others nearby
+/// can scan for it and join." The behaviour is not in question - <see cref="StartupFormTests"/> and
+/// <see cref="StartupScanUiTests"/> already hold the nickname, the scan and the join - and every control keeps
+/// the name those tests reach for.
+/// </remarks>
+[Collection("One window at a time")]
+public sealed class StartWindowStyleTests
+{
+    [Fact]
+    public void TheWindowIntroducesTheProgram()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new StartupForm(new LoopbackTransportFactory());
+
+            form.Show();
+            Pump();
+
+            Assert.True(
+                form.BackColor == Palette.Paper,
+                $"the start window sits on {ColorTranslator.ToHtml(form.BackColor)} rather than the paper {Palette.Paper}");
+
+            var title = LabelWithText(form, "Lantern");
+
+            Assert.NotNull(title);
+            Assert.True(
+                title!.Font.Size >= 14,
+                $"the product's own name is set at {title.Font.Size}pt");
+
+            var subtitle = Find(form.Controls).FirstOrDefault(
+                l => l.Text.Contains("chat", StringComparison.OrdinalIgnoreCase) && l != title);
+
+            Assert.NotNull(subtitle);
+            Assert.True(
+                Palette.Contrast(subtitle!.ForeColor, Palette.Card) >= 3.5,
+                "the line that explains the program is too faint to read");
+        });
+    }
+
+    [Fact]
+    public void TheTwoWaysInAreTwoCardsEachWithItsOwnWordsAndButton()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new StartupForm(new LoopbackTransportFactory());
+
+            form.Show();
+            Pump();
+
+            var host = ByName(form, "pnlHost");
+            var join = ByName(form, "pnlJoin");
+
+            Assert.Equal(Palette.Card, host.BackColor);
+            Assert.Equal(Palette.Card, join.BackColor);
+
+            // A card that holds the action is what makes the sheet's rule testable: the button and the sentence
+            // that says what the button does are in the same place, and a person cannot read one and miss the other.
+            Assert.Contains((Button)ByName(form, "btnStartServer"), Words(host).OfType<Button>());
+            Assert.Contains((Button)ByName(form, "btnScan"), Words(join).OfType<Button>());
+            Assert.Contains((Button)ByName(form, "btnJoin"), Words(join).OfType<Button>());
+
+            var hostWords = Words(host).OfType<Label>();
+
+            Assert.True(
+                hostWords.Any(l => l.Text.StartsWith("Host a chat", StringComparison.Ordinal)),
+                "the host card does not say what it is");
+
+            Assert.True(
+                hostWords.Any(l => l.Text.Contains("scan for it and join", StringComparison.OrdinalIgnoreCase)),
+                "the host card does not say what happens when the button is pressed");
+
+            // The nickname asks in words over a white field, rather than a box floating on grey.
+            Assert.True(
+                Find(form.Controls).Any(l => l.Text.Equals("Your nickname", StringComparison.Ordinal)),
+                "the nickname box is not labelled in words");
+        });
+    }
+
+    /// <summary>
+    /// The buttons of both cards own their own pixels.
+    /// </summary>
+    /// <remarks>
+    /// A start screen nobody can start from is not a style problem, and the mockup moves the actions from a column
+    /// of loose controls into the two cards - which is exactly the kind of move that puts a button behind something,
+    /// or off the window.
+    /// <para>
+    /// The desktop is not asked who owns the point. It was asked first, and on this machine its answer has been a
+    /// window this process may name but not describe; <see cref="Pointer"/> says what happened and what is asked
+    /// instead - that the control is inside its own window, on the working area, and in front of nothing.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void TheButtonsOfBothCardsOwnTheirOwnPixels()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new StartupForm(new LoopbackTransportFactory());
+
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(
+                Screen.PrimaryScreen!.WorkingArea.Left + 12,
+                Screen.PrimaryScreen.WorkingArea.Top + 12);
+
+            form.Show();
+            Pump();
+
+            foreach (var name in new[] { "btnStartServer", "btnScan", "btnJoin" })
+            {
+                var button = (Button)ByName(form, name);
+
+                Pointer.AssertReachable(button);
+            }
+        });
+    }
+
+    /// <summary>
+    /// A chat in the list is a row: a mark, the name, a hairline, and the word "Selected" on the row that is chosen.
+    /// </summary>
+    /// <remarks>
+    /// The mockup draws each server with the same Bluetooth mark the card uses, and marks the chosen row with a
+    /// wash and the word rather than with a blue bar. The list is a ListBox, which draws a selection nobody asked
+    /// for, so the row is painted.
+    /// </remarks>
+    [Fact]
+    public void AChatInTheListIsARowWithAMarkANameAndAWord()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new StartupForm(new LoopbackTransportFactory());
+
+            form.Show();
+            Pump();
+
+            var list = (ListBox)ByName(form, "lstServers");
+
+            list.Items.Add(new Lantern.Core.ServerEndpoint("test server 1", "127.0.0.1:43797", Guid.Empty));
+            list.Items.Add(new Lantern.Core.ServerEndpoint("test server 2", "127.0.0.1:43798", Guid.Empty));
+            list.SelectedIndex = 0;
+
+            Pump();
+
+            using var image = new Bitmap(list.ClientSize.Width, list.ClientSize.Height);
+            list.DrawToBitmap(image, new Rectangle(Point.Empty, list.ClientSize));
+
+            var row = new Rectangle(0, 0, image.Width, list.ItemHeight);
+
+            Assert.True(
+                LongestRun(image, row, Palette.SelectedWash) >= image.Width / 3,
+                $"the chosen row is not washed: the row of {list.Items[0]} has no SelectedWash band");
+
+            // The blue of the mark and of the word "Selected". Not asked for as an exact colour: what has to be
+            // there is something blue and something strong enough to be noticed at the end of the row.
+            var blue = 0;
+
+            for (var x = 0; x < image.Width; x++)
+            {
+                for (var y = row.Top; y < row.Bottom; y++)
+                {
+                    var c = image.GetPixel(x, y);
+
+                    if (c.B > 140 && c.B - c.R > 60 && c.B - c.G > 40)
+                    {
+                        blue++;
+                    }
+                }
+            }
+
+            Assert.True(blue >= 12, $"the row of a chat holds {blue} blue pixels, so it carries no mark and no word");
+        });
+    }
+
+    // ---------------------------------------------------------------- finding the window's pieces
+
+    private static IEnumerable<Label> Find(Control.ControlCollection controls)
+    {
+        foreach (Control child in controls)
+        {
+            if (child is Label label)
+            {
+                yield return label;
+            }
+
+            foreach (var deeper in Find(child.Controls))
+            {
+                yield return deeper;
+            }
+        }
+    }
+
+    private static Label? LabelWithText(Control parent, string text)
+        => Find(parent.Controls).FirstOrDefault(l => l.Text == text);
+
+    /// <summary>A control's outer rectangle on the screen - the only frame its controls and the desktop share.</summary>
+    private static Rectangle OnScreen(Control control)
+        => Pointer.OnScreen(control);
+
+    /// <summary>Everything a card holds, labels and buttons alike, however deep it is nested inside it.</summary>
+    private static IEnumerable<Control> Words(Control card)
+    {
+        foreach (Control child in card.Controls)
+        {
+            yield return child;
+
+            foreach (var deeper in Words(child))
+            {
+                yield return deeper;
+            }
+        }
+    }
+
+    private static Control ByName(Control parent, string name)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child.Name == name)
+            {
+                return child;
+            }
+
+            foreach (var deeper in Words(child))
+            {
+                if (deeper.Name == name)
+                {
+                    return deeper;
+                }
+            }
+        }
+
+        Assert.Fail($"{parent.Name} has no control called {name}");
+        throw new InvalidOperationException($"no control called {name}");
+    }
+
+    // ---------------------------------------------------------------- how a row of a list reads on the screen
+
+    /// <summary>The longest unbroken run of a colour across a row's widest line.</summary>
+    private static int LongestRun(Bitmap image, Rectangle row, Color colour)
+    {
+        var best = 0;
+        var run = 0;
+        var y = row.Top + row.Height / 2;
+
+        for (var x = row.Left; x < Math.Min(row.Right, image.Width); x++)
+        {
+            var c = image.GetPixel(x, y);
+
+            var within =
+                Math.Abs(c.R - colour.R) <= 8 &&
+                Math.Abs(c.G - colour.G) <= 8 &&
+                Math.Abs(c.B - colour.B) <= 8;
+
+            run = within ? run + 1 : 0;
+            best = Math.Max(best, run);
+        }
+
+        return best;
+    }
+
+    private static void Pump()
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+    }
+}

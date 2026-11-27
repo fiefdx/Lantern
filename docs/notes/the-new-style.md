@@ -234,6 +234,70 @@ the dialog test still failed at (10, 420) - a console window owns the lower left
 **743 tests, no warnings.**
 
 
+## Increment 6 — the start window introduces the program
+
+`Start screen@1x.png` is not a list of controls, it is a programme introducing itself: the lantern and the name and
+one line about what the program does; the nickname asked for over a white field; and the two ways into a chat as two
+cards, each with a heading, a sentence about what its button does, and the button inside the card - "Host a chat /
+Start a server on this PC. Others nearby can scan for it and join. / **Start server**", and "Join a chat / 2 servers
+found nearby" with the list of chats and **Join**. Before this the same parts were loose controls on grey: a nickname
+box, a hint, three buttons in a column at the right, and a list that drew a blue bar over whatever was chosen.
+
+Nothing about the behaviour moved. Every control keeps the name `StartupFormTests`, `StartupScanUiTests` and
+`ClosingTheChatWindowTests` reach for, and the scan, the join, the packing-up of the last chat and the status line all
+work the way they did. That is the point of doing this window as a restyle rather than a rewrite.
+
+Three helpers came out of it and are worth knowing about:
+
+* `DialogChrome.Card` / `DialogChrome.Rounded` - the paper-behind, white-on-top, hairline-round painter the composer
+  card already had. The chat window now calls it too, so there is one card painter in the program rather than two.
+* `ToolIcons.Bluetooth` and `ToolIcons.Refresh`, drawn in code like every other mark here. The rune is one continuous
+  stroke - stave and the two arms that cross it - because two triangles that happen to touch do not read as a
+  crossing. The refresh arrow leaves a gap in the ring and puts the head in it: a closed ring with an arrowhead
+  somewhere on it reads as a clock, and a clock on a button promises something about time.
+* `Palette.SelectedWash`. `Palette.AccentWash` is the amber behind a destructive dialog's warning badge, and the
+  first drawing of the new chat list painted its chosen row with it: an ordinary choice, in warning colours. The
+  chosen row has its own tint of the primary blue now, and `PaletteTests` keeps the two washes apart - the test says
+  so in its name, because both are pale washes and reaching for whichever one the palette already has is the easy
+  mistake.
+
+`DialogChrome.Filled` buttons now change fill and ink when they are disabled. A flat button keeps its solid colour
+when it cannot be pressed, which means the mockup's solid blue **Join** sits there looking pressable before anything
+has been chosen - the mockup only ever draws these buttons awake.
+
+### The hit tests: what handle 1580768 was
+
+`Pointer.AssertReachable` is new, and the three test classes that used to ask the desktop now use it. The reason is
+worth more than a line: for several increments, hit tests on this machine failed with a message like
+
+    a click at {X=1186,Y=256} for btnOk ... hit=1580768
+
+and always the same handle, whatever window was moved where, whatever `BringToFront` or `TopMost` did. A probe asked
+that handle what it was: `GetAncestor` returned no root, `GetClassName` and `GetWindowText` came back empty,
+`GetWindowRect` answered `(0,0,0,0)`. It is a window belonging to another process at higher integrity, sitting over
+the middle of the screen - a process this one is allowed to name and not allowed to describe. So the desktop's answer
+was unusable, and every test that asked it was at the mercy of where the window happened to be placed.
+
+What those tests actually need is answerable inside the process: the control is inside its own window's client area,
+inside the working area, and in front of nothing that the same window owns. `Control.GetChildAtPoint` does the hit
+test the window itself would do. It does not recurse - it names the child of the container asked about - so the walk
+goes down one container at a time, which incidentally proves the button belongs to the panel the mockup put it in.
+The rail test immediately showed the walk was one level too shallow on its own: `tableLayout`, then `pnlRooms`, then
+`pnlRoomActions`.
+
+One trap this ran into on the way, and it is the same one recorded before: `button.RectangleToScreen(button.Bounds)`
+counts the button's own offset twice, because `Bounds` are in the parent. Asked that way the button landed 468 px to
+the right of where it is and the test complained it was outside its own window.
+
+### What looking caught that no test did
+
+The **Join** button hung 10 px out of the bottom of its card - `Anchor = Bottom | Right` pins a control to a height
+the card does not have - so it was drawn half on the card's outline and half on the window's paper, and its bottom
+was cut off. It was reachable, it was inside the window, and every structural assertion passed.
+
+**748 tests, no warnings.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

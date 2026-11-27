@@ -128,4 +128,108 @@ public static class ToolIcons
 
         return bitmap;
     }
+    /// <summary>
+    /// A filled circle: the dot a status line carries beside its words.
+    /// </summary>
+    /// <remarks>
+    /// Kept small and paired with words on purpose. The sheet's rule about state is that a colour never stands on
+    /// its own, and a status line that is only a coloured dot is a status line that means different things to
+    /// different people.
+    /// </remarks>
+    public static Bitmap Dot(int pixels, Color ink)
+    {
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using var fill = new SolidBrush(ink);
+        graphics.FillEllipse(fill, 0, 0, pixels - 1, pixels - 1);
+
+        return bitmap;
+    }
+
+    /// <summary>
+    /// The Bluetooth rune: the card that starts a chat, and every chat found nearby.
+    /// </summary>
+    /// <remarks>
+    /// The logo is one continuous stroke - the stave and the two arms that cross it - and drawing it that way,
+    /// rather than as two triangles that happen to touch, is what makes the crossing read as a crossing. It is used
+    /// where the mockup shows a radio rather than a word, and always beside words: the sheet's rule is that a shape
+    /// is paired with a label, never left to mean connect, pair or beam.
+    /// </remarks>
+    public static Bitmap Bluetooth(int pixels, Color ink)
+    {
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var weight = Math.Max(1.6f, pixels / 13f);
+
+        using var stroke = new Pen(ink, weight) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+
+        graphics.DrawLines(stroke,
+        [
+            At(pixels, 0.18, 0.30),
+            At(pixels, 0.82, 0.70),
+            At(pixels, 0.50, 0.98),
+            At(pixels, 0.50, 0.02),
+            At(pixels, 0.82, 0.30),
+            At(pixels, 0.18, 0.70),
+        ]);
+
+        return bitmap;
+    }
+
+    /// <summary>A point on the unit square of an icon, at the size being drawn.</summary>
+    private static PointF At(int pixels, double x, double y)
+        => new(pixels * (float)x, pixels * (float)y);
+
+    /// <summary>
+    /// The circular arrow that means "look again".
+    /// </summary>
+    /// <remarks>
+    /// The ring is left open at the top right and the arrowhead is put in the gap. A closed ring with an arrowhead
+    /// somewhere on it reads as a clock, and a clock on a button is a promise about time rather than about searching.
+    /// </remarks>
+    public static Bitmap Refresh(int pixels, Color ink)
+    {
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var weight = Math.Max(1.6f, pixels / 12f);
+        var inset = weight * 1.8f;
+        var ring = new RectangleF(inset, inset, pixels - (2 * inset), pixels - (2 * inset));
+
+        // GDI measures an arc clockwise from three o'clock, so the ring opens toward the top right and the head
+        // stands at the end of the stroke, pointing into the gap the ring left.
+        const double Start = 300 * Math.PI / 180;
+
+        using (var stroke = new Pen(ink, weight) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            graphics.DrawArc(stroke, ring, 300, 215);
+        }
+
+        var tip = new PointF(
+            ring.Left + (ring.Width / 2) + ((ring.Width / 2) * (float)Math.Cos(Start)),
+            ring.Top + (ring.Height / 2) + ((ring.Height / 2) * (float)Math.Sin(Start)));
+
+        using (var head = new SolidBrush(ink))
+        {
+            graphics.FillPolygon(head,
+            [
+                tip,
+                new PointF(tip.X - (pixels * 0.24f), tip.Y - (pixels * 0.06f)),
+                new PointF(tip.X - (pixels * 0.04f), tip.Y + (pixels * 0.20f)),
+            ]);
+        }
+
+        return bitmap;
+    }
 }

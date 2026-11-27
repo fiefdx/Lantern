@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Lantern.Core;
 using Lantern.UI;
@@ -208,27 +207,11 @@ public class RoomRailTests
                     stripOnScreen.Contains(onScreen),
                     $"{name} is at x={onScreen.Left}..{onScreen.Right}, outside its strip at {stripOnScreen.Left}..{stripOnScreen.Right}");
 
-                var centre = new Point((onScreen.Left + onScreen.Right) / 2, (onScreen.Top + onScreen.Bottom) / 2);
-                var hit = WindowFromPoint(new POINT(centre.X, centre.Y));
-
-                Assert.True(
-                    hit == button.Handle,
-                    $"a click at the middle of {name} lands on window {hit}, not on the button ({button.Handle})");
+                Pointer.AssertReachable(button);
             }
 
             form.Hide();
         }
-    }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr WindowFromPoint(POINT pt);
-
-    /// <summary>A point in screen coordinates, as Windows asks for it - by value, in the order the fields are named.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct POINT(int x, int y)
-    {
-        private readonly int x = x;
-        private readonly int y = y;
     }
 
     /// <summary>
@@ -237,7 +220,7 @@ public class RoomRailTests
     /// and a test that does that has measured a window that does not exist.
     /// </summary>
     private static Rectangle OnScreen(Control control)
-        => control.Parent!.RectangleToScreen(control.Bounds);
+        => Pointer.OnScreen(control);
 
     // ------------------------------------------------------------------ helpers
 

@@ -1057,29 +1057,9 @@ public partial class ChatForm : Form
     /// </summary>
     private void PnlInput_Paint(object? sender, PaintEventArgs e)
     {
-        var card = new Rectangle(0, 0, pnlInput.Width, pnlInput.Height);
-        var smoothing = e.Graphics.SmoothingMode;
-
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-
-        using (var ground = new SolidBrush(Palette.Paper))
-        {
-            e.Graphics.FillRectangle(ground, card);
-        }
-
-        using var shape = RoundedBand(new Rectangle(0, 0, pnlInput.Width - 1, pnlInput.Height - 1), CardCorner);
-
-        using (var field = new SolidBrush(Palette.Card))
-        {
-            e.Graphics.FillPath(field, shape);
-        }
-
-        using (var edge = new Pen(Palette.Hairline))
-        {
-            e.Graphics.DrawPath(edge, shape);
-        }
-
-        e.Graphics.SmoothingMode = smoothing;
+        // The same card the start window draws, from one painter rather than two: paper behind, white on top, a
+        // hairline round the edge.
+        DialogChrome.Card(e, pnlInput, CardCorner);
     }
 
     /// <summary>The hairline between the tools and the words they are about.</summary>

@@ -107,6 +107,24 @@ public class PaletteTests
     }
 
     [Fact]
+    public void TheWashThatMeansChosenIsNotTheWashThatMeansWarned()
+    {
+        // Both are pale washes and both are in the palette now: the accent's goes behind a destructive question's
+        // badge, the other behind the row somebody has picked in a list. Painted the same, an ordinary choice looks
+        // like a warning - which is how the first drawing of the new start window came out, and why the difference
+        // is kept here in numbers as well as in words.
+        Assert.False(
+            Palette.SelectedWash == Palette.AccentWash,
+            "the chosen row and the warning badge are painted with the same wash");
+
+        var ratio = Palette.Contrast(Palette.Body, Palette.SelectedWash);
+
+        Assert.True(
+            ratio >= 4.5,
+            $"a name on the chosen row reads at {ratio:F1}:1; the sheet asks for 4.5:1 for body text");
+    }
+
+    [Fact]
     public void TheNeutralsAreForReadingAndTheAccentsAreForLooking()
     {
         // "Neutrals 60%, Midnight 25%, Blue 10%" and "Amber is about 5%: the flame and an occasional highlight.

@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using Lantern.Core;
 using Lantern.Domain;
 using Lantern.Storage;
@@ -69,6 +70,9 @@ public partial class StartupForm : Form
     {
         AppIcon.Apply(this);
 
+        StyleStartWindow();
+
+        SayWhatWasFound();
         txtNickname.Text = Environment.UserName;
         lstServers.Items.Clear();
 
@@ -146,6 +150,7 @@ public partial class StartupForm : Form
 
         scan = new CancellationTokenSource();
         lstServers.Items.Clear();
+        SayWhatWasFound();
         SetBusy(true);
         btnScan.Enabled = true;              // still clickable, because it is now the cancel
         btnScan.Text = "Scanning…";
@@ -166,6 +171,8 @@ public partial class StartupForm : Form
                 // ServerEndpoint.ToString is its display name, which is what the list should show.
                 lstServers.Items.Add(endpoint);
             }
+
+            SayWhatWasFound();
 
             SetStatus(discovered.Count switch
             {
@@ -472,4 +479,216 @@ public partial class StartupForm : Form
     /// </summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string StatusText => lblStatus.Text ?? string.Empty;
+    // --------------------------------------------------------------- the look of the window
+
+    /// <summary>How round this window's cards and marks are cut.</summary>
+    private const int CardCorner = 8;
+
+    /// <summary>How round the dark mark on the host card is cut.</summary>
+    private const int MarkCorner = 9;
+
+    /// <summary>Faces this window typesets for itself, and gives back when it closes.</summary>
+    private readonly List<Font> faces = [];
+
+    /// <summary>The program's own mark, taken from the icon file this window was built to show.</summary>
+    private Image? markImage;
+
+    /// <summary>
+    /// The window's skin, from <c>docs/ui-design/Start screen@1x.png</c>: the program says its name and what it
+    /// does, the nickname is asked for over a white field, and the two ways into a chat are two cards - each with a
+    /// heading, a sentence about what its button does, and the button itself.
+    /// </summary>
+    /// <remarks>
+    /// The faces are made from this window's own font rather than from a named family, so the start screen is
+    /// typeset like the windows it opens; and they are disposed when the window closes, because a font is a handle.
+    /// </remarks>
+    private void StyleStartWindow()
+    {
+        var titleFace = Face(1.9f, FontStyle.Bold);
+        var cardFace = Face(1.25f, FontStyle.Bold);
+        var fieldFace = Face(1.2f, FontStyle.Regular);
+
+        lblTitle.Font = titleFace;
+        lblTitle.ForeColor = Palette.Heading;
+
+        lblSubtitle.ForeColor = Palette.Body;
+
+        lblNickname.Font = cardFace;
+        lblNickname.ForeColor = Palette.Heading;
+
+        lblHostHeading.Font = cardFace;
+        lblHostHeading.ForeColor = Palette.Heading;
+        lblHostHint.ForeColor = Palette.Body;
+
+        lblJoinHeading.Font = cardFace;
+        lblJoinHeading.ForeColor = Palette.Heading;
+        lblServerList.ForeColor = Palette.Quiet;
+
+        // A field with no border of its own, because it stands inside a card: a second frame inside a card reads as
+        // a box inside a box. It has to be legible as somewhere to write, so the words go up a step.
+        txtNickname.BackColor = Palette.Card;
+        txtNickname.ForeColor = Palette.Body;
+        txtNickname.Font = fieldFace;
+
+        lstServers.Font = fieldFace;
+
+        // The card that starts a chat carries the action; the card that joins one carries both of its buttons. The
+        // sheet's rule is that the words say what the button does, and the sentence beside each button does that.
+        DialogChrome.Primary(btnStartServer);
+        DialogChrome.Primary(btnJoin);
+        DialogChrome.Quiet(btnScan);
+
+        btnScan.Image = ToolIcons.Refresh(16, Palette.OnOutline);
+        btnScan.ImageAlign = ContentAlignment.MiddleLeft;
+        btnScan.TextImageRelation = TextImageRelation.ImageBeforeText;
+
+        if (AppIcon.Current is { } icon)
+        {
+            markImage = icon.ToBitmap();
+            picMark.Image = markImage;
+        }
+    }
+
+    /// <summary>A face one step away from the window's own, remembered so it can be given back.</summary>
+    private Font Face(float scale, FontStyle style)
+    {
+        var face = new Font(Font.FontFamily, Font.Size * scale, style);
+        faces.Add(face);
+        return face;
+    }
+
+    /// <summary>One of this window's cards: paper behind, white on top, a hairline round the edge.</summary>
+    private void Card_Paint(object? sender, PaintEventArgs e)
+        => DialogChrome.Card(e, (Control)sender!, CardCorner);
+
+    /// <summary>
+    /// The dark mark on the host card: a Bluetooth rune in the accent, on a midnight square.
+    /// </summary>
+    /// <remarks>
+    /// The mockup draws the radio as a shape here and again in every row of the chat list. It is never the only
+    /// thing saying what the card is - the heading and the sentence beside it do that - which is what the sheet asks
+    /// of a colour or a shape: paired with words, not standing in for them.
+    /// </remarks>
+    private void HostMark_Paint(object? sender, PaintEventArgs e)
+    {
+        var smoothing = e.Graphics.SmoothingMode;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using var shape = DialogChrome.Rounded(new Rectangle(0, 0, pnlHostMark.Width - 1, pnlHostMark.Height - 1), MarkCorner);
+
+        using (var ground = new SolidBrush(Palette.Midnight))
+        {
+            e.Graphics.FillPath(ground, shape);
+        }
+
+        using var mark = ToolIcons.Bluetooth(22, Palette.Accent);
+        e.Graphics.DrawImage(mark, (pnlHostMark.Width - mark.Width) / 2, (pnlHostMark.Height - mark.Height) / 2);
+
+        e.Graphics.SmoothingMode = smoothing;
+    }
+
+    /// <summary>
+    /// A chat in the list: the same radio mark the card carries, the name, a hairline under the row, and the word
+    /// "Selected" at the end of the one that is chosen.
+    /// </summary>
+    /// <remarks>
+    /// Painted rather than left to the list, because a ListBox draws a selected row as a blue bar with white words -
+    /// which is the one thing the mockup is careful not to do: the chosen row is a wash and a word, so the list never
+    /// looks like it is shouting.
+    /// </remarks>
+    private void LstServers_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= lstServers.Items.Count)
+        {
+            return;
+        }
+
+        var row = e.Bounds;
+        var chosen = ReferenceEquals(lstServers.Items[e.Index], lstServers.SelectedItem);
+
+        var ground = chosen ? Palette.SelectedWash : Palette.Card;
+        var ink = chosen ? Palette.Heading : Palette.Body;
+
+        using (var field = new SolidBrush(ground))
+        {
+            e.Graphics.FillRectangle(field, row);
+        }
+
+        // The hairline between rows, on every row but the last: the mockup separates them without boxing them in.
+        if (e.Index < lstServers.Items.Count - 1)
+        {
+            using var rule = new Pen(Palette.Hairline);
+            e.Graphics.DrawLine(rule, row.Left, row.Bottom - 1, row.Right, row.Bottom - 1);
+        }
+
+        var textLeft = 12;
+
+        using (var mark = ToolIcons.Bluetooth(16, Palette.SignalBlue))
+        {
+            e.Graphics.DrawImage(mark, textLeft, row.Top + ((row.Height - mark.Height) / 2));
+        }
+
+        textLeft += markSide;
+
+        var words = new Rectangle(textLeft, row.Top, row.Width - textLeft - wordSide, row.Height);
+
+        TextRenderer.DrawText(
+            e.Graphics,
+            lstServers.Items[e.Index]?.ToString() ?? string.Empty,
+            lstServers.Font,
+            words,
+            ink,
+            ground,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+        if (chosen)
+        {
+            var word = new Rectangle(row.Right - wordSide, row.Top, wordSide - 8, row.Height);
+
+            TextRenderer.DrawText(
+                e.Graphics,
+                "Selected",
+                lstServers.Font,
+                word,
+                Palette.Primary,
+                ground,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    /// <summary>How wide the radio mark at the start of a row is, counting the space beside it.</summary>
+    private const int markSide = 26;
+
+    /// <summary>How much room the word "Selected" keeps at the end of a row.</summary>
+    private const int wordSide = 74;
+
+    /// <summary>
+    /// How many chats the last scan found, said in words under the heading. The mockup has this line - "2 servers
+    /// found nearby" - and it is the answer to the only question a person standing at this window has.
+    /// </summary>
+    private void SayWhatWasFound()
+    {
+        lblServerList.Text = lstServers.Items.Count switch
+        {
+            0 => "no chats found nearby",
+            1 => "1 chat found nearby",
+            var found => $"{found} chats found nearby",
+        };
+    }
+
+    /// <summary>The faces and the mark this window made for itself, given back as the window goes.</summary>
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        base.OnFormClosed(e);
+
+        foreach (var face in faces)
+        {
+            face.Dispose();
+        }
+
+        faces.Clear();
+
+        markImage?.Dispose();
+        markImage = null;
+    }
 }
