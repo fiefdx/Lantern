@@ -71,7 +71,7 @@ partial class StartupForm
         // lblSubtitle
         //
         lblSubtitle.AutoSize = true;
-        lblSubtitle.Location = new Point(78, 48);
+        lblSubtitle.Location = new Point(78, 56);
         lblSubtitle.Name = "lblSubtitle";
         lblSubtitle.Size = new Size(360, 15);
         lblSubtitle.TabIndex = 1;
@@ -88,7 +88,7 @@ partial class StartupForm
         //
         // pnlNickname
         //
-        pnlNickname.Location = new Point(24, 106);
+        pnlNickname.Location = new Point(24, 114);
         pnlNickname.BackColor = Palette.Card;
         pnlNickname.Name = "pnlNickname";
         pnlNickname.Size = new Size(300, 42);
@@ -126,7 +126,7 @@ partial class StartupForm
         // lblHostHeading
         //
         lblHostHeading.AutoSize = true;
-        lblHostHeading.Location = new Point(70, 20);
+        lblHostHeading.Location = new Point(70, 18);
         lblHostHeading.Name = "lblHostHeading";
         lblHostHeading.Size = new Size(80, 15);
         lblHostHeading.TabIndex = 1;
@@ -134,10 +134,15 @@ partial class StartupForm
         //
         // lblHostHint
         //
-        lblHostHint.AutoSize = true;
-        lblHostHint.Location = new Point(70, 44);
+        // The sentence is told how wide it may be rather than being as wide as its words happen to be. An AutoSize
+        // label is a label that grows with the font Windows is drawing with, and the direction it grows is towards
+        // the button beside it: with the label earlier in the card's child order, that is the label that wins and
+        // the button that loses a piece of itself.
+        lblHostHint.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        lblHostHint.AutoSize = false;
+        lblHostHint.Location = new Point(70, 46);
         lblHostHint.Name = "lblHostHint";
-        lblHostHint.Size = new Size(330, 15);
+        lblHostHint.Size = new Size(380, 20);
         lblHostHint.TabIndex = 2;
         lblHostHint.Text = "Start a server on this PC. Others nearby can scan for it and join.";
         //
@@ -166,7 +171,7 @@ partial class StartupForm
         // lblJoinHeading
         //
         lblJoinHeading.AutoSize = true;
-        lblJoinHeading.Location = new Point(14, 14);
+        lblJoinHeading.Location = new Point(14, 12);
         lblJoinHeading.Name = "lblJoinHeading";
         lblJoinHeading.Size = new Size(80, 15);
         lblJoinHeading.TabIndex = 0;
@@ -174,10 +179,11 @@ partial class StartupForm
         //
         // lblServerList
         //
-        lblServerList.AutoSize = true;
-        lblServerList.Location = new Point(14, 38);
+        lblServerList.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        lblServerList.AutoSize = false;
+        lblServerList.Location = new Point(14, 40);
         lblServerList.Name = "lblServerList";
-        lblServerList.Size = new Size(140, 15);
+        lblServerList.Size = new Size(440, 20);
         lblServerList.TabIndex = 1;
         lblServerList.Text = "no chats found nearby";
         //
@@ -202,9 +208,14 @@ partial class StartupForm
         lstServers.FormattingEnabled = true;
         lstServers.IntegralHeight = false;
         lstServers.ItemHeight = 32;
+        // The list ends above the button that joins the chat it is listing. It is anchored to the bottom of the
+        // card as the button is - the list to grow, the button to stay by the bottom edge - so the gap between them
+        // is kept at every window size only if it is there to begin with. It was not: the list's bottom was 10px
+        // below the button's top, and the list was nearer the front, so the button's whole top edge, its rounded
+        // corners included, was painted over.
         lstServers.Location = new Point(14, 66);
         lstServers.Name = "lstServers";
-        lstServers.Size = new Size(584, 146);
+        lstServers.Size = new Size(584, 128);
         lstServers.TabIndex = 3;
         lstServers.DrawItem += LstServers_DrawItem;
         lstServers.SelectedIndexChanged += LstServers_SelectedIndexChanged;
@@ -213,7 +224,7 @@ partial class StartupForm
         //
         btnJoin.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         btnJoin.Enabled = false;
-        btnJoin.Location = new Point(468, 202);
+        btnJoin.Location = new Point(468, 206);
         btnJoin.Name = "btnJoin";
         btnJoin.Size = new Size(124, 36);
         btnJoin.TabIndex = 4;

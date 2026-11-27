@@ -448,6 +448,86 @@ Two tests carry the lesson:
 **758 tests, no warnings.**
 
 
+---
+
+## The start window had to fit itself
+
+The next report from the running program was about the start window: "the buttons are covered by other
+widgets, and the edges of the round parts are missing". Both were one fault, and it was not a painting
+fault - the six style increments had painted that window carefully and had never asked whether its parts
+fit the card they were put in.
+
+
+### What the numbers said
+
+
+Three overlaps, all of them a designer's coordinates being a few pixels generous:
+
+| | |
+|---|---|
+| `lstServers` x `btnJoin` | the list of chats reached y=212, the Join button started at y=202 - **10px of the button, its whole top edge and both top corners, was under the list** |
+| `lblNickname` x `pnlNickname` | the label's box hung 5px into the nickname field's card, over its top outline |
+| `lblTitle` x `lblSubtitle` | the 20pt title's box reached y=55, the subtitle started at y=48 |
+
+The first one is the reported symptom exactly. The list box was nearer the front than the button, so it
+painted its white over the top of the button - and a button whose top edge is hidden is a button whose
+rounded corners are missing, which is how it was described.
+
+
+### Why the corner tests could not see it
+
+
+The chat window's rounding tests - added a few commits earlier - ask what colour the pixels around a
+button are. On this window that question has no answer worth having: the list box is painted the same white
+as the card it sits in, so where it covers the button, the pixel just outside the button's curve is still
+card-coloured, and the test passes over a hidden corner ✓
+
+So the question becomes *who owns this pixel*, which the window can answer. `Pointer.AssertEdges` asks for
+each of the four corners, and `Pointer.AssertUncovered` walks the whole perimeter three pixels at a time;
+both go down the container chain one step at a time with `GetChildAtPoint`, because that call does not
+recurse - it names the child of the container asked about. The first run said it better than any
+description: *"the top left corner of btnJoin belongs to lstServers, not to the button"*.
+
+(This is the same hit-test the window itself uses, and it is process-local, which is what makes it usable
+here at all - the desktop's own `WindowFromPoint` cannot be trusted on this machine, which is the story of
+[what handle 1580768 was](#the-hit-tests-what-handle-1580768-was).)
+
+
+### Two things that make an overlap permanent
+
+
+- **Anchors freeze the mistake.** Both the list and the button are anchored to the bottom edge of the card -
+  the list to grow with it, the button to stay by the bottom edge. Distances to the bottom are what get
+  preserved, so a starting overlap is kept at every window size. The claim is therefore made three times: as
+  designed, stretched to 880x700, and shrunk to the smallest the window allows ✓
+- **AutoSize grows a label towards the button.** A label that is as wide as its words happen to be is a label
+  that grows with whatever font Windows is drawing with, and the direction it grows is into the button beside
+  it. The label is also the earlier child, so it is the label that wins. The sentence is told its width
+  instead (`AutoSize = false`, anchored left and right so it widens with the card), and the test measures the
+  words against the room they were given with `TextRenderer.MeasureText` - so a font change that would push a
+  sentence into a button fails a test rather than covering a button.
+
+The overlap claim itself is deliberately written without reference to which control is on top: which one
+wins today is decided by child order, and child order is not something anybody intends to keep.
+
+
+### The same question, asked of the chat window
+
+
+Probing the chat window for the same fault found one apparent case, and it turned out to be the exception
+that teaches the rule: the file-offer strip is docked to the top, and while it is *hidden* it still holds a
+rectangle inside the three columns' area. An invisible control covers nothing - the layout gives that area
+back to the columns the moment it appears - so hidden controls are left out of the claim.
+
+Whether the layout does give it back is decided by the docking order, which is exactly the kind of thing a
+later polish pass undoes, so it is pinned: `TheOfferStripTakesItsPlaceRatherThanCoveringTheColumns` starts a
+file arriving and asserts that the columns start below the strip and that no two visible things in the
+window are painted on top of each other.
+
+
+**764 tests, no warnings.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

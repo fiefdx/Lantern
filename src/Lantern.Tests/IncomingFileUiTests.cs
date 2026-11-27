@@ -82,6 +82,52 @@ public sealed class IncomingFileUiTests
     /// palette already uses for "the window wants an answer", and the two buttons are shapes with corners like
     /// every other button - the filled one names the act, the outlined one is what Esc does.
     /// </remarks>
+    /// <summary>
+    /// When the offer strip appears it takes its place at the top of the window rather than lying across the columns.
+    /// </summary>
+    /// <remarks>
+    /// The strip is docked to the top and the three columns fill what is left, which is the arrangement that keeps
+    /// the transcript readable while somebody decides about a file. It holds only while the docking order is right:
+    /// get that order wrong and the strip is painted over the top 45px of the room list, the transcript and the
+    /// people in the room, putting the top line of the conversation behind it. Nothing in the strip's own properties
+    /// shows which of the two happened, so the question is asked of the layout: the columns start below it, and no
+    /// two things in the window are painted on top of each other.
+    /// </remarks>
+    [Fact]
+    public void TheOfferStripTakesItsPlaceRatherThanCoveringTheColumns()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new IncomingForm(service);
+
+            form.Show();
+
+            ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
+
+            service.SimulateIncomingFile("notes.txt", 4096);
+
+            for (var settle = 0; settle < 12; settle++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
+            var strip = Painting.Require(form, "pnlFileNotice");
+            var columns = Painting.Require(form, "tableLayout");
+
+            Assert.True(strip.Visible, "the offer strip did not appear at all");
+
+            Assert.True(
+                columns.Top >= strip.Bottom,
+                $"the columns start at y={columns.Top} while the offer strip occupies y={strip.Top}-{strip.Bottom}: the strip is lying across them");
+
+            Pointer.AssertNoOverlap(form);
+
+            form.Dispose();
+        });
+    }
+
     [Fact]
     public void TheStripThatAsksAboutAFileWearsTheWindowsOwnColors()
     {
