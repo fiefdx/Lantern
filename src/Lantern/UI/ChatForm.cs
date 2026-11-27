@@ -179,6 +179,7 @@ public partial class ChatForm : Form
         {
             roomsBoldFace?.Dispose();
             membersBoldFace?.Dispose();
+            namesFace?.Dispose();
         };
 
         // How long a message may be is said here rather than left to the control. A RichTextBox does not hold a
@@ -2500,15 +2501,33 @@ public partial class ChatForm : Form
 
         var start = TranscriptEnd;
         var content = TranscriptStyle.ContentColorFor(message);
+        var notice = message.Kind == MessageKind.JOIN_LEAVE_NOTICE;
+
+        // The day is named where it changes, once, rather than on every entry.
+        WriteDay(message.SentAt);
 
         // F13: the headline on its line, the message on the next, in another colour. The line break belongs to
         // the content's colour rather than the headline's, so that selecting an entry and copying it out of the
         // transcript carries the message in one colour rather than a stray blue newline.
         // The headline is scaffolding and stays unformatted whatever the message inside it asked for: a join notice
         // cannot be styled, and a nickname that came out bold would look like the person shouting their own name.
-        WriteRun(TranscriptStyle.Headline(message), TranscriptStyle.HeadlineColorFor(message));
+        if (notice)
+        {
+            WriteNoticeLine(message);
+        }
+        else
+        {
+            WriteHeadline(message);
+        }
         WriteRun(Environment.NewLine, content);
-        WriteContentRun(TranscriptStyle.Content(message), content, (message as TextMessage)?.Styles);
+
+        // The words of an entry hang under the name above them. The gutter is asked for after the line break that
+        // ends the scaffolding's own paragraph, because an indent belongs to the paragraph it is set on: asking one
+        // line early indented the headline instead, and the entry landed flush with the margin as if nothing had
+        // been asked at all.
+        pendingIndent = notice ? 0 : TranscriptStyle.BodyGutter;
+
+        WriteContentRun(notice ? string.Empty : TranscriptStyle.Content(message), content, (message as TextMessage)?.Styles);
 
         if (message is PictureMessage picture)
         {
@@ -2550,6 +2569,12 @@ public partial class ChatForm : Form
         }
 
         WriteRun(Environment.NewLine, content);
+
+        // Back to the left for whatever comes next: an entry that hangs its words under a name is one paragraph, and
+        // the day divider and the entry after it are not.
+        rtbChat.SelectionAlignment = HorizontalAlignment.Left;
+        pendingIndent = 0;
+
         rtbChat.ScrollToCaret();
 
         if (message.Kind == MessageKind.JOIN_LEAVE_NOTICE)
@@ -2645,10 +2670,97 @@ public partial class ChatForm : Form
     /// carries the last thing you set into whatever comes next, so a bold line that did not put the plain font back would
     /// write the rest of the room in bold.
     /// </remarks>
+    /// <summary>
+    /// The day, written once where the day changes: named in the middle of the card, in the scaffolding's ink.
+    /// </summary>
+    /// <remarks>
+    /// This is where the date went when it left the headline of every entry. A transcript that says "21:04" forty
+    /// times cannot answer "was that today?"; a transcript that says "Saturday, 7 March" once, where the day turns,
+    /// answers it and leaves the conversation quiet.
+    /// </remarks>
+    private void WriteDay(DateTime sentAt)
+    {
+        if (lastDayNamed.HasValue && lastDayNamed.Value.Date == sentAt.Date)
+        {
+            return;
+        }
+
+        lastDayNamed = sentAt.Date;
+
+        rtbChat.SelectionAlignment = HorizontalAlignment.Center;
+        WriteRun(TranscriptStyle.Day(sentAt), TranscriptStyle.HeadlineColor);
+        WriteRun(Environment.NewLine, TranscriptStyle.HeadlineColor);
+    }
+
+    /// <summary>The day the transcript last named, or nothing if it has been cleared and starts again.</summary>
+    private DateTime? lastDayNamed;
+
+    /// <summary>
+    /// How far the runs written next stand in from the edge: the gutter an entry's words hang at, and nothing for
+    /// scaffolding. It is a field rather than one call to <see cref="RichTextBox.SelectionIndent"/> because setting
+    /// the selection - which every write does, to get to the end - discards the formatting pending on it.
+    /// </summary>
+    private int pendingIndent;
+
+    /// <summary>
+    /// Who and when, at the top of an entry: the name in the window's own bold, the clock in the colour that recedes.
+    /// </summary>
+    /// <remarks>
+    /// The name is bold because the window decided so. Nothing else about the scaffolding is formatted: a nickname
+    /// that came out in the italic its message happened to ask for would look like somebody shouting their own name,
+    /// and a headline that took a message's colour would make that colour mean two things at once.
+    /// </remarks>
+    private void WriteHeadline(Message message)
+    {
+        // Asked for by name, not left over from whatever stood above: a day divider and a notice both stand in the
+        // middle of the card, and a rich text box hands a paragraph the alignment that was set when its line break
+        // was written - so an entry that wants the edge has to say so.
+        rtbChat.SelectionAlignment = HorizontalAlignment.Left;
+        pendingIndent = 0;
+
+        var name = TranscriptStyle.HeadlineName(message);
+
+        if (name.Length > 0)
+        {
+            WriteRun(name, TranscriptStyle.NameColor, NamesFace());
+            WriteRun(" ", TranscriptStyle.HeadlineColor);
+        }
+
+        WriteRun(TranscriptStyle.HeadlineClock(message), TranscriptStyle.HeadlineColorFor(message));
+    }
+
+    /// <summary>The face a sender's name is written in: the transcript's own, bold.</summary>
+    private Font? namesFace;
+
+    private Font NamesFace()
+        => namesFace ??= new Font(rtbChat.Font, FontStyle.Bold);
+
+    /// <summary>
+    /// A join, a leave, a removal: not somebody talking, so it stands in the middle of the card on one line, the
+    /// words and then the time, as the mockup draws them.
+    /// </summary>
+    /// <remarks>
+    /// The mockup puts these in a chip. A rich text box cannot paint a shape behind a line of text, so the position
+    /// is taken from the mockup and the chip is not: an increment that can paint a band behind the words will find
+    /// them already where they belong.
+    /// </remarks>
+    private void WriteNoticeLine(Message message)
+    {
+        rtbChat.SelectionAlignment = HorizontalAlignment.Center;
+        pendingIndent = 0;
+
+        WriteRun(TranscriptStyle.Content(message), TranscriptStyle.NoticeContentColor);
+        WriteRun($" · {TranscriptStyle.HeadlineClock(message)}", TranscriptStyle.NoticeHeadlineColor);
+    }
+
     private void WriteRun(string text, Color color, Font? font = null)
     {
         rtbChat.SelectionStart = rtbChat.TextLength;
         rtbChat.SelectionLength = 0;
+
+        // Setting the selection throws away the insertion formatting that was pending on it, so the indent an entry
+        // asked for is put back with every move rather than once before the paragraph.
+        rtbChat.SelectionIndent = pendingIndent;
         rtbChat.SelectionColor = color;
         rtbChat.SelectionFont = font ?? rtbChat.Font;
         rtbChat.AppendText(text);
@@ -2670,6 +2782,9 @@ public partial class ChatForm : Form
         rtbChat.Clear();
         pictures.Clear();
         files.Clear();
+
+        // and the calendar with it: the next entry names its day again.
+        lastDayNamed = null;
     }
 
     /// <summary>

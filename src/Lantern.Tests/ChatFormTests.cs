@@ -157,7 +157,7 @@ public class ChatFormTests
             // Asserting the old one-line form would have been asserting the bug.
             Assert.Contains("arrived from the wire", chat.Text);
             Assert.DoesNotContain("User 2: arrived from the wire", chat.Text);
-            Assert.Contains(chat.Lines, line => line.EndsWith("User 2", StringComparison.Ordinal));
+            Assert.Contains(chat.Lines, line => line.StartsWith("User 2", StringComparison.Ordinal));
         });
     }
 

@@ -28,29 +28,44 @@ public class TranscriptLayoutTests
         {
             var lines = TranscriptOf(new TextMessage("User 2", "Room 1", "the body", sentAt: SentAt));
 
-            Assert.Contains("[2026-03-07 14:05] User 2", lines, StringComparer.Ordinal);
+            var headline = TranscriptStyle.Headline(new TextMessage("User 2", "Room 1", "the body", sentAt: SentAt));
+
+            Assert.Contains(headline, lines, StringComparer.Ordinal);
             Assert.Contains("the body", lines, StringComparer.Ordinal);
 
             // Adjacent, and in that order: the headline belongs to the message under it, and a reader who has
             // to hunt for which headline a line belongs to is reading a transcript that lost the plot.
-            var headline = Array.FindIndex(lines, l => l == "[2026-03-07 14:05] User 2");
-            var body = Array.FindIndex(lines, l => l == "the body");
+            var at = Array.FindIndex(lines, line => line == headline);
+            var body = Array.FindIndex(lines, line => line == "the body");
 
-            Assert.True(headline >= 0 && body >= 0, "the entry is not in the transcript at all");
-            Assert.Equal(headline + 1, body);
+            Assert.True(at >= 0 && body >= 0, "the entry is not in the transcript at all");
+            Assert.Equal(at + 1, body);
         });
     }
 
     [Fact]
-    public void TheHeadlineCarriesTheDateBecauseAChatStaysOpenAcrossAnAfternoon()
+    public void TheTranscriptSaysWhatDayItWasAndWhatTimeItWas()
     {
         var message = new TextMessage("User 2", "Room 1", "was that today?", sentAt: SentAt);
 
-        Assert.Contains("2026-03-07", TranscriptStyle.Headline(message), StringComparison.Ordinal);
+        // The clock stays on the entry, so an entry can still be placed in the afternoon...
         Assert.Contains("14:05", TranscriptStyle.Headline(message), StringComparison.Ordinal);
 
-        // The clock time alone cannot answer "when did that arrive?" once the chat has been open since the
-        // morning, which is exactly when somebody asks it.
+        // ...and the date, which is what answers "was that today?", belongs to the day rather than to every entry:
+        // it is named once, in the middle of the card, where the day changes. Named in the reader's own words for a
+        // day - which is why the format is asserted rather than the English, and why TranscriptTypesettingTests
+        // checks the divider actually lands in the window rather than this test restating it.
+        Assert.Equal(
+            SentAt.ToString(TranscriptStyle.DayFormat, System.Globalization.CultureInfo.CurrentCulture),
+            TranscriptStyle.Day(SentAt));
+        Assert.Contains("dddd", TranscriptStyle.DayFormat, StringComparison.Ordinal);
+        Assert.Contains("MMMM", TranscriptStyle.DayFormat, StringComparison.Ordinal);
+
+        // A calendar on every entry said the same thing forty times and buried the thing being asked, so the
+        // headline does not carry one.
+        Assert.DoesNotContain("2026", TranscriptStyle.Headline(message), StringComparison.Ordinal);
+
+        // The question is a person's, not a format string's.
         Assert.DoesNotContain("was that today?", TranscriptStyle.Headline(message), StringComparison.Ordinal);
     }
 
@@ -105,16 +120,20 @@ public class TranscriptLayoutTests
             ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
             service.SimulateIncoming(new TextMessage("User 2", "Room 1", "painted in two colours", sentAt: SentAt));
 
-            var headline = ColourOf(chat, "[2026-03-07 14:05] User 2");
+            // The scaffolding is two pieces with two inks now: who spoke, in the window's own ink, and when, in the
+            // colour that recedes. The message is a third, and neither half of the scaffolding may be it.
+            var name = ColourOf(chat, "User 2");
+            var clock = ColourOf(chat, "14:05");
             var content = ColourOf(chat, "painted in two colours");
 
-            Assert.NotEqual(headline, content);
+            Assert.NotEqual(clock, content);
 
             // And the colours are the ones the style decided, so a change to either has to be a decision
             // rather than a window quietly disagreeing with the rule. Compared by value: the style says
             // "the window's text colour" and the window answers "black", which is the same colour wearing
             // different names.
-            Assert.Equal(TranscriptStyle.HeadlineColor.ToArgb(), headline.ToArgb());
+            Assert.Equal(TranscriptStyle.HeadlineColor.ToArgb(), clock.ToArgb());
+            Assert.Equal(TranscriptStyle.NameColor.ToArgb(), name.ToArgb());
             Assert.Equal(TranscriptStyle.ContentColor.ToArgb(), content.ToArgb());
         });
     }
@@ -124,9 +143,12 @@ public class TranscriptLayoutTests
     {
         var notice = SystemMessage.Join("Room 1", "User 3");
 
-        // Shaped the same: it is still an entry with a headline and a line under it. Quieter: grey where a
-        // person's headline is blue, because "User 3 joined" is not somebody speaking to the room.
-        Assert.StartsWith("[", TranscriptStyle.Headline(notice), StringComparison.Ordinal);
+        // A notice is not somebody speaking, so it is not given a name to speak: the scaffolding it has is the
+        // clock and nothing else. Quieter than a message as well, because "User 3 joined" is information about the
+        // room rather than a line in it. Where it stands - the middle of the card, on one line - is the mockup's
+        // doing, and TranscriptTypesettingTests holds that part of the record.
+        Assert.Equal(string.Empty, TranscriptStyle.HeadlineName(notice));
+        Assert.Equal(TranscriptStyle.HeadlineClock(notice), TranscriptStyle.Headline(notice));
         Assert.DoesNotContain("User 3", TranscriptStyle.Headline(notice), StringComparison.Ordinal);
         Assert.Contains("User 3", TranscriptStyle.Content(notice), StringComparison.Ordinal);
 
@@ -150,7 +172,7 @@ public class TranscriptLayoutTests
             // Nobody sent the welcome line, so its headline is the time and nothing else - there is no sender
             // to invent, and a headline with a made-up name in it would be a lie about who was in the room.
             Assert.Contains(chat.Lines, line => line.Contains("Welcome, Haitao!", StringComparison.Ordinal));
-            Assert.DoesNotContain(chat.Lines, line => line.StartsWith("[", StringComparison.Ordinal) && line.Contains("Lantern:", StringComparison.Ordinal));
+            Assert.DoesNotContain(chat.Lines, line => line.StartsWith("Lantern:", StringComparison.Ordinal));
         });
     }
 
@@ -322,8 +344,11 @@ public class TranscriptLayoutTests
         var at = Array.FindIndex(lines, line => line == body);
 
         Assert.True(at > 0, "the transcript does not contain " + body + " on a line of its own");
-        Assert.StartsWith("[", lines[at - 1], StringComparison.Ordinal);
-        Assert.EndsWith(sender, lines[at - 1], StringComparison.Ordinal);
+        // The name first and the clock at the end of the line: an entry is read as "who", then "when".
+        Assert.StartsWith(sender, lines[at - 1], StringComparison.Ordinal);
+        Assert.True(
+            System.Text.RegularExpressions.Regex.IsMatch(lines[at - 1], @":\d{2}$"),
+            $"the line above {body} is {lines[at - 1]}, which does not close with the time it was said");
     }
 
     /// <summary>

@@ -22,20 +22,52 @@ namespace Lantern.UI;
 public static class TranscriptStyle
 {
     /// <summary>
-    /// The date as well as the clock time. A group chat stays open across an afternoon, and a transcript that
-    /// says only "21:04" cannot tell you whether that was today - which matters most exactly when somebody
-    /// asks "when did that arrive?", and matters to the person reading a saved log tomorrow.
+    /// The clock, without the date.
     /// </summary>
-    public const string SentAtFormat = "yyyy-MM-dd HH:mm";
+    /// <remarks>
+    /// A group chat stays open across an afternoon, and a transcript that says only "21:04" cannot tell you whether
+    /// that was today. The old answer was to print the whole date on every entry, which made the scaffolding louder
+    /// than the conversation and buried the thing being asked. The mockup answers the same question once, where the
+    /// day changes - see <see cref="Day"/> - so the date is still in the transcript and is no longer repeated forty
+    /// times.
+    /// </remarks>
+    public const string ClockFormat = "HH:mm";
 
-    /// <summary>Who and when, in the colour that recedes. A notice has no sender, so it gets the time alone.</summary>
+    /// <summary>The day as it is named in the transcript: "Saturday, 7 March".</summary>
+    public const string DayFormat = "dddd, d MMMM";
+
+    /// <summary>The words a day is named by, written once where the day changes.</summary>
+    public static string Day(DateTime sentAt)
+        => sentAt.ToString(DayFormat, System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Who said it. A notice has no sender, and that is why a notice is not written with a headline at all: the
+    /// words and the time of a notice go on one centred line, because a notice is not somebody talking.
+    /// </summary>
+    public static string HeadlineName(Message message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return message.SenderNickname;
+    }
+
+    /// <summary>When it was said, as the clock sees it.</summary>
+    public static string HeadlineClock(Message message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return message.SentAt.ToString(ClockFormat, System.Globalization.CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>Who and when, in the order the mockup draws them: the name, then the clock.</summary>
     public static string Headline(Message message)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        var sentAt = $"[{message.SentAt.ToString(SentAtFormat, System.Globalization.CultureInfo.CurrentCulture)}]";
+        var name = HeadlineName(message);
+        var clock = HeadlineClock(message);
 
-        return message.SenderNickname.Length == 0 ? sentAt : $"{sentAt} {message.SenderNickname}";
+        return name.Length == 0 ? clock : $"{name} {clock}";
     }
 
     /// <summary>
@@ -71,7 +103,20 @@ public static class TranscriptStyle
     public static Color HeadlineColor { get; } = Palette.Body;
 
     /// <summary>
-    /// What was said: Midnight. Not black, because the new style has no black in it - the darkest ink it owns is
+    /// The sender's name: the same Midnight as the words themselves, set apart from the clock beside it by being
+    /// bold rather than by being another colour. Two inks where there should be one is how a transcript starts to
+    /// look like a config file.
+    /// </summary>
+    public static Color NameColor { get; } = Palette.Heading;
+
+    /// <summary>
+    /// How far the words of an entry stand in from the edge, so that they hang under the name above them instead of
+    /// against the margin. Pixels, because that is what a rich text box asks for: far enough to clear a short name,
+    /// not so far that a narrow window loses a quarter of every line.
+    /// </summary>
+    public const int BodyGutter = 26;
+
+    /// <summary> Not black, because the new style has no black in it - the darkest ink it owns is
     /// the Midnight of headings and dark surfaces, and a message on a white card is the most important text in the
     /// window. 17.4:1 on the card, which is more readable than the black it replaces.
     /// </summary>

@@ -298,6 +298,67 @@ was cut off. It was reachable, it was inside the window, and every structural as
 **748 tests, no warnings.**
 
 
+## Increment 7 — the conversation is typeset
+
+`Chat window — redesign@1x.png` draws the middle column the way a book is typeset rather than the way a log file
+is. Six things in it were decisions to carry over, and one of them was a change to something that already had a test
+saying the opposite.
+
+* **Who spoke comes first, in the window's own bold and ink.** The old headline was `[2026-03-07 14:05] User 2`:
+  a bracket, a date, a time, and the person's name at the end of the line where a reader scanning the column looks
+  for it last. The name now opens the entry and the clock sits beside it in the colour that recedes.
+* **The name is not the message's colour or the message's size.** A nickname that came out large, red and bold
+  because the message happened to ask for that would read as somebody shouting their own name, and the message's red
+  would end up meaning two things at once - "this person" and "this bit matters".
+* **The day is named once, in the middle of the card, where the day changes** - `星期一, 2 三月` on this machine,
+  `Saturday, 2 March` on an English one, because the format asks for the day's name in the reader's own language.
+* **A join, a leave or a removal stands on one centred line, words then time**, with no name invented to head it.
+* **An entry's words hang under the name above them** rather than against the margin, and a line that wraps keeps the
+  same left edge.
+* **A notice is not given a name to speak**: `HeadlineName` is empty for one, and the clock is all the scaffolding it
+  has.
+
+### The date, which is the part that had a test against it
+
+`TranscriptLayoutTests.TheHeadlineCarriesTheDateBecauseAChatStaysOpenAcrossAnAfternoon` was written for a real
+problem: a chat stays open across an afternoon, and a line that says only `14:05` cannot answer "was that today?".
+The answer it chose - the whole date on every entry - answered the question forty times, made the scaffolding louder
+than the conversation, and buried the thing being asked. The question is still answered. It is answered once, where
+the day turns.
+
+So eleven tests that recorded the old shape were restated rather than deleted, and the restatement is the honest part
+of this increment: the date test keeps its reasoning and now asserts that the headline does *not* carry a calendar;
+`AssertHeadlineAbove` stopped requiring a bracket and started requiring a name at the start of the line and a clock
+at the end; three tests that found an entry's headline with `line.EndsWith(sender)` now find it with
+`line.StartsWith(sender)`, which is a good sign in itself - the thing a reader scans for is now at the beginning of
+the line where scanning finds it.
+
+### Two places the window disagreed with itself, both found by looking
+
+**The gutter arrived one paragraph too late.** `SelectionIndent` was set before the line break that ends the
+scaffolding's own line, and an indent belongs to the paragraph it is set on - so the *headline* was indented and the
+body landed against the margin. Every structural assertion passed; the photograph showed entries that were not
+hanging at all. A probe with three indent values and the RTF beside them is what said where the indent had gone.
+The other half of the same trap: setting the selection - which every write does, to get to the end of the text -
+throws away the formatting pending on it, so the gutter cannot be asked for once per paragraph. It is a field, put
+back on every move.
+
+**Centring leaked downwards.** A rich text box takes a paragraph's alignment from what was set when its line break
+was written. The day divider is centred, and so was the entry under it: `Amira 11:12` and its body, in the middle of
+the card. The photograph showed it; the tests did not, because none of them had asked where a body begins after a
+centred line. Now every entry asks for the left edge by name, and
+`ACentredLineDoesNotLeaveTheEntryUnderItCentred` measures three bodies - one after a notice, one after another
+notice, one after a day change - and refuses any that drift further in than the gutter.
+
+### What the mockup draws that this increment did not
+
+The mock has a **disc with a letter beside every sender's name** in the transcript. The mechanism exists - the colour
+faces are already inline pictures written into the same RTF stream - so this is not blocked, it is simply the next
+increment's work, and drawing it here would have meant a second change to the entry's line before the first one had
+been read by a person.
+
+**753 tests, no warnings.**
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

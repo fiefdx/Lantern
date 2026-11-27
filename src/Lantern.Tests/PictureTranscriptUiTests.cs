@@ -65,7 +65,7 @@ public sealed class PictureTranscriptUiTests
             service.SimulateIncoming(new PictureMessage("User 2", "Room 1", "sunset.png", Png(6, 3)));
 
             // F13: the sender is in the headline and the picture's caption is the content, on the line below.
-            Assert.Contains(chat.Lines, line => line.EndsWith("User 2", StringComparison.Ordinal));
+            Assert.Contains(chat.Lines, line => line.StartsWith("User 2", StringComparison.Ordinal));
             Assert.Contains(chat.Lines, line => line.Contains("[image] sunset.png", StringComparison.Ordinal));
 
             // The caption alone would satisfy F7 on paper and fail it in practice: the picture has to be
@@ -191,7 +191,7 @@ public sealed class PictureTranscriptUiTests
             // sender, in the same minute - has exactly the same headline. Matching transcript text to decide
             // which message a click meant is how the wrong photo gets opened, which is why the window works in
             // positions and this test has to say which occurrence it means.
-            var headline = chat.Lines.Last(line => line.EndsWith("User 2", StringComparison.Ordinal));
+            var headline = chat.Lines.Last(line => line.StartsWith("User 2", StringComparison.Ordinal));
             Assert.True(form.TryOpenPictureAt(chat.Text.LastIndexOf(headline, StringComparison.Ordinal)));
 
             form.ClearOpened();

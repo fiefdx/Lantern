@@ -132,8 +132,7 @@ public class StyledTranscriptTests
             Receive(service, Styled("User 2", "Room 1", "shouting",
                 new StyledRun(8, Bold: true, Size: StyledRun.Large, Color: "#FF0000")));
 
-            // Back over the break above the body, then back along the headline to its first character. The first
-            // line of a room is somebody's join notice, and that is drawn in notice colours rather than this one's.
+            // Back over the break above the body, then back along the scaffolding's own line to its start.
             var at = chat.Text.LastIndexOfAny(new[] { '\r', '\n' }, BodyIndex(chat, "shouting") - 1);
 
             while (at > 0 && chat.Text[at - 1] != '\r' && chat.Text[at - 1] != '\n')
@@ -141,9 +140,20 @@ public class StyledTranscriptTests
                 at--;
             }
 
-            Assert.Equal("[", chat.Text[at..(at + 1)]);
-            Assert.False(BoldAt(chat, at), "the scaffolding took the message's formatting");
-            Assert.Equal(TranscriptStyle.HeadlineColor, ColourAt(chat, at));
+            // The name opens the entry, in the window's own bold and the window's own ink, and the clock beside it
+            // recedes. Neither takes anything from what the message asked for: a nickname that came out large, red
+            // and bold would read as somebody shouting their own name, and the message's red would mean two things
+            // at once - "this person" and "this bit matters".
+            Assert.Equal("User 2", chat.Text.Substring(at, "User 2".Length));
+            Assert.True(BoldAt(chat, at), "the name is not in the window's own bold");
+            Assert.Equal(TranscriptStyle.NameColor, ColourAt(chat, at));
+            // and the message asked for Large: the scaffolding did not take that either.
+            Assert.Equal(chat.Font.Size, SizeAt(chat, at));
+
+            var clock = at + "User 2".Length + 1;
+
+            Assert.False(BoldAt(chat, clock), "the clock took the message's bold");
+            Assert.Equal(TranscriptStyle.HeadlineColor, ColourAt(chat, clock));
         });
     }
 
