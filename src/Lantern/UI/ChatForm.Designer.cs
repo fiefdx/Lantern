@@ -562,7 +562,8 @@ partial class ChatForm
         btnSend.Name = "btnSend";
         btnSend.Size = new Size(85, 54);
         btnSend.TabIndex = 2;
-        btnSend.BackColor = Palette.Primary;
+        // The button's own background is the card it stands on, not the blue: the shape is painted over it by
+        // ChatForm (DialogChrome.Round), which is what lets its corners be corners at all.
         btnSend.FlatStyle = FlatStyle.Flat;
         btnSend.ForeColor = Palette.PrimaryText;
         btnSend.Text = "Send";
@@ -641,6 +642,11 @@ partial class ChatForm
         pnlFileNotice.Dock = DockStyle.Top;
         pnlFileNotice.Location = new Point(0, 24);
         pnlFileNotice.Name = "pnlFileNotice";
+        pnlFileNotice.BackColor = Palette.AccentWash;
+
+        // The same wash the warning badge is painted with: something is arriving and the window wants an answer,
+        // which is the one thing this palette uses amber for. Not the system's grey, which would make the strip the
+        // only part of the window still wearing the old style.
         pnlFileNotice.Padding = new Padding(8, 3, 8, 3);
         pnlFileNotice.Size = new Size(984, 40);
         pnlFileNotice.TabIndex = 3;
@@ -655,6 +661,11 @@ partial class ChatForm
         lblFileNotice.TabIndex = 0;
         lblFileNotice.Text = "";
         lblFileNotice.TextAlign = ContentAlignment.MiddleLeft;
+
+        // The sentence and the wash it sits on: the ink is the window's darkest, because the strip says what the
+        // window cannot decide by itself and that is the one thing worth reading.
+        lblFileNotice.ForeColor = Palette.Heading;
+        lblFileNotice.BackColor = Palette.AccentWash;
         //
         // pnlFileActions
         //
@@ -664,6 +675,7 @@ partial class ChatForm
         pnlFileActions.FlowDirection = FlowDirection.RightToLeft;
         pnlFileActions.Location = new Point(776, 3);
         pnlFileActions.Name = "pnlFileActions";
+        pnlFileActions.BackColor = Palette.AccentWash;
         pnlFileActions.Padding = new Padding(4, 0, 0, 0);
         pnlFileActions.Size = new Size(200, 34);
         pnlFileActions.TabIndex = 1;
@@ -677,6 +689,7 @@ partial class ChatForm
         btnFileSave.Size = new Size(92, 26);
         btnFileSave.TabIndex = 0;
         btnFileSave.Text = "Save to…";
+        btnFileSave.UseVisualStyleBackColor = false;
         toolTip.SetToolTip(btnFileSave, "Choose where to put this file; it keeps arriving either way");
         btnFileSave.UseVisualStyleBackColor = true;
         btnFileSave.Click += BtnFileSave_Click;

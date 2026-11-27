@@ -16,14 +16,20 @@ namespace Lantern.UI;
 /// <para>
 /// Two details that are easy to get wrong and are therefore in here rather than in each designer: a flat button
 /// needs <see cref="Button.UseVisualStyleBackColor"/> turned off or its <see cref="Button.BackColor"/> is silently
-/// ignored, and a button with round corners needs its region rebuilt whenever its size changes - including when
-/// the system font scale changes, which is when the corners otherwise go square again.
+/// ignored, and a button with round corners has to be painted rather than cut - see <see cref="Round"/>.
 /// </para>
 /// </remarks>
 public static class DialogChrome
 {
-    /// <summary>How round a dialog button's corners are.</summary>
-    public const int Corner = 6;
+    /// <summary>
+    /// How round a button's corners are.
+    /// </summary>
+    /// <remarks>
+    /// Six pixels on a button fifty-four pixels tall - the composer's Send - reads as a rectangle with grit in it.
+    /// The mockups draw a corner that is visibly a corner, and it is the same corner everywhere in them, so it is
+    /// one number here rather than one per window.
+    /// </remarks>
+    public const int Corner = 8;
 
     /// <summary>
     /// The heading face: the dialog's own font, larger and bold. The caller owns what comes back - a font made
@@ -53,55 +59,166 @@ public static class DialogChrome
     /// footer, because it is also the button Esc presses.
     /// </summary>
     public static void Quiet(Button button)
-    {
-        button.FlatStyle = FlatStyle.Flat;
-        button.UseVisualStyleBackColor = false;
-        button.BackColor = Palette.Card;
-        button.ForeColor = Palette.OnOutline;
-        button.FlatAppearance.BorderColor = Palette.Hairline;
-        button.FlatAppearance.BorderSize = 1;
-        RoundCorners(button);
-        button.SizeChanged += (_, _) => RoundCorners(button);
-    }
+        => Quiet(button, button.Parent?.BackColor ?? Palette.Card);
+
+    /// <summary>
+    /// Cancel, on a surface named rather than inherited.
+    /// </summary>
+    /// <remarks>
+    /// An outline has no fill of its own: what is inside it is the paper, the wash or the rail it stands on, which
+    /// is why the mockup's Cancel reads as part of the footer rather than as a card glued to it. A panel between
+    /// the two - the strip the offer buttons live in - has to be told, because it inherits the system's grey.
+    /// </remarks>
+    public static void Quiet(Button button, Color surface)
+        => Round(button, surface, Palette.OnOutline, Palette.Hairline, surface);
 
     private static void Filled(Button button, Color back, Color text)
+        => Round(button, back, text);
+
+    /// <summary>
+    /// A button drawn as a shape with corners, standing on the surface it is drawn into.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The obvious way to round a control in Windows Forms is to cut it: give it a rounded
+    /// <see cref="Control.Region"/>. That is what these buttons used to have, and it is why their corners looked
+    /// wrong rather than merely different. A region has no anti-aliasing, so the curve comes out as a stair of whole
+    /// pixels; and the cut is applied to the control's window rather than to what the control paints, so a border
+    /// drawn at its edge is sliced in half wherever the drawing and the cut disagree.
+    /// </para>
+    /// <para>
+    /// Painting it is the other way round. The button's own background becomes the surface it stands on - the
+    /// footer's paper, the rail's Midnight, the composer's card - so nothing needs cutting: the shape is a path
+    /// filled with anti-aliasing over the top, and the words are drawn over that. The button keeps
+    /// <see cref="Button.Text"/>, which is what the words are to a person using a screen reader and what every test
+    /// in this solution uses to find a button; and a focused button gets a ring drawn inside its shape, because the
+    /// cue the control would have drawn for itself is now underneath the fill.
+    /// </para>
+    /// </remarks>
+    public static void Round(Button button, Color fill, Color ink, Color? stroke = null, Color? surface = null)
     {
+        var ground = surface ?? button.Parent?.BackColor ?? Palette.Card;
+
         button.FlatStyle = FlatStyle.Flat;
         button.UseVisualStyleBackColor = false;
-        button.BackColor = back;
-        button.ForeColor = text;
         button.FlatAppearance.BorderSize = 0;
-        RoundCorners(button);
-        button.SizeChanged += (_, _) => RoundCorners(button);
+        button.BackColor = ground;
+        button.ForeColor = ink;
+
+        // A flat button under the pointer washes itself in Windows' own selection blue, which belongs to no part of
+        // this window's palette: on a dark rail it turns a button into a blue chip, and it makes the button's colour
+        // unmeasurable. The pointer is said what it means instead - the shape, a little raised, a little pressed.
+        button.FlatAppearance.MouseOverBackColor = Shift(fill, 0.14);
+        button.FlatAppearance.MouseDownBackColor = Shift(fill, -0.14);
+
+        var body = fill;
+        var words = ink;
+        var edge = stroke;
 
         // A flat button keeps its fill when it is disabled, which leaves a button that cannot be pressed looking
         // exactly like one that can. The mockups only draw these buttons awake, so the asleep state is said here.
         button.EnabledChanged += (_, _) =>
         {
-            button.BackColor = button.Enabled ? back : Palette.SelectedOnLight;
-            button.ForeColor = button.Enabled ? text : Palette.Quiet;
+            body = button.Enabled ? fill : Palette.SelectedOnLight;
+            words = button.Enabled ? ink : Palette.Quiet;
+            edge = stroke;
+            button.Invalidate();
+        };
+
+        button.Paint += (sender, e) =>
+        {
+            var smoothing = e.Graphics.SmoothingMode;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            var outline = new Rectangle(0, 0, button.Width - 1, button.Height - 1);
+
+            using (var shape = Rounded(outline, Math.Min(Corner, button.Height / 2)))
+            {
+                using (var paint = new SolidBrush(body))
+                {
+                    e.Graphics.FillPath(paint, shape);
+                }
+
+                if (edge is { } line)
+                {
+                    using var pen = new Pen(line, 1f);
+                    e.Graphics.DrawPath(pen, shape);
+                }
+
+                if (button.Focused)
+                {
+                    DrawFocusRing(e.Graphics, button, words);
+                }
+            }
+
+            DrawWords(e.Graphics, button, words);
+
+            e.Graphics.SmoothingMode = smoothing;
         };
     }
 
     /// <summary>
-    /// Cuts a button to a rounded rectangle, which is how the mockups draw them. The corners show whatever the
-    /// button is standing on - the footer's paper - so this only looks right on a button whose parent is known.
+    /// The button's words, drawn over the shape. A picture and its words are treated as one block with the picture
+    /// in front, which is how the composer's Send is laid out: a plane and then the word, together in the middle.
     /// </summary>
-    public static void RoundCorners(Button button)
+    private static void DrawWords(Graphics graphics, Button button, Color ink)
     {
-        if (button.Width <= 0 || button.Height <= 0)
+        var text = button.Text ?? string.Empty;
+
+        if (button.Image is not { } picture || text.Length == 0)
+        {
+            TextRenderer.DrawText(
+                graphics,
+                text,
+                button.Font,
+                button.ClientRectangle,
+                ink,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+            return;
+        }
+
+        var measured = TextRenderer.MeasureText(text, button.Font);
+        const int gap = 6;
+        var block = picture.Width + gap + measured.Width;
+        var left = Math.Max(0, (button.Width - block) / 2);
+
+        graphics.DrawImage(picture, left, (button.Height - picture.Height) / 2, picture.Width, picture.Height);
+
+        TextRenderer.DrawText(
+            graphics,
+            text,
+            button.Font,
+            new Rectangle(left + picture.Width + gap, 0, measured.Width + 8, button.Height),
+            ink,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+
+    /// <summary>The same colour, moved towards white or away from it by a fraction.</summary>
+    private static Color Shift(Color colour, double amount)
+    {
+        var by = (int)Math.Round(255 * amount);
+
+        return Color.FromArgb(
+            Math.Clamp(colour.R + by, 0, 255),
+            Math.Clamp(colour.G + by, 0, 255),
+            Math.Clamp(colour.B + by, 0, 255));
+    }
+
+    /// <summary>The focus cue, drawn inside the shape because the control's own cue is under the fill now.</summary>
+    private static void DrawFocusRing(Graphics graphics, Button button, Color ink)
+    {
+        var inside = new Rectangle(3, 3, button.Width - 7, button.Height - 7);
+
+        if (inside.Width <= 0 || inside.Height <= 0)
         {
             return;
         }
 
-        using var shape = new GraphicsPath();
-        shape.AddArc(0, 0, Corner * 2, Corner * 2, 180, 90);
-        shape.AddArc(button.Width - Corner * 2, 0, Corner * 2, Corner * 2, 270, 90);
-        shape.AddArc(button.Width - Corner * 2, button.Height - Corner * 2, Corner * 2, Corner * 2, 0, 90);
-        shape.AddArc(0, button.Height - Corner * 2, Corner * 2, Corner * 2, 90, 90);
-        shape.CloseFigure();
+        using var ring = Rounded(inside, Math.Max(1, inside.Height / 2));
+        using var pen = new Pen(ink, 1f) { DashStyle = DashStyle.Dot };
 
-        button.Region = new Region(shape);
+        graphics.DrawPath(pen, ring);
     }
 
     /// <summary>

@@ -85,7 +85,9 @@ public class DialogStyleTests
             // highlight, the destructive ink is a warning, and only one of them is dark enough to write white on.
             var action = (Button)Find(dialog, "btnOk");
 
-            Assert.Equal(Palette.Destructive, action.BackColor);
+            // What the button is painted with, not what its BackColor says: in the new style a button's own
+            // background is the paper it stands on and the shape is painted over it.
+            Painting.AssertRound(action, Palette.Destructive, action.Parent!.BackColor, "the button that destroys something");
             Assert.Equal(Palette.DestructiveText, action.ForeColor);
             Assert.True(Palette.Contrast(Palette.DestructiveText, Palette.Destructive) >= 4.5, "the destructive button cannot be read");
 
@@ -105,7 +107,7 @@ public class DialogStyleTests
             var action = (Button)Find(dialog, "btnOk");
             var cancel = (Button)Find(dialog, "btnCancel");
 
-            Assert.Equal(Palette.Primary, action.BackColor);
+            Painting.AssertRound(action, Palette.Primary, action.Parent!.BackColor, "the button that leaves the room");
             Assert.Equal(Palette.PrimaryText, action.ForeColor);
 
             // Cancel is never the loud one: it is an outline on the same paper as everything else, and it is the

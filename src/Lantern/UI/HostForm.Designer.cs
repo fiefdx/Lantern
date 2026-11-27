@@ -43,7 +43,7 @@ partial class HostForm
         btnNew.Name = "btnNew";
         btnNew.Size = new Size(34, 26);
         btnNew.TabIndex = 0;
-        btnNew.BackColor = Palette.SelectedOnDark;
+
         btnNew.FlatStyle = FlatStyle.Flat;
         btnNew.ForeColor = Palette.OnDark;
         btnNew.Text = "New";
@@ -63,7 +63,7 @@ partial class HostForm
         btnDelete.Name = "btnDelete";
         btnDelete.Size = new Size(52, 26);
         btnDelete.TabIndex = 1;
-        btnDelete.BackColor = Palette.SelectedOnDark;
+
         btnDelete.FlatStyle = FlatStyle.Flat;
         btnDelete.ForeColor = Palette.OnDark;
         btnDelete.Text = "Delete";

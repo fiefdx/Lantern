@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Lantern.Core;
 using Lantern.Domain;
+using Lantern.UI;
 using Xunit;
 
 namespace Lantern.Tests;
@@ -67,6 +68,65 @@ public sealed class IncomingFileUiTests
             Assert.Empty(service.SaveRequests);
             Assert.Equal(1, form.FilesInFlight);
             Assert.False(job.IsComplete);
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// The strip that asks what to do with an arriving file belongs to the restyled window.
+    /// </summary>
+    /// <remarks>
+    /// It only appears while something is coming in, which is how it stayed the last square corner in the window:
+    /// a grey band with two system buttons on it, in a window otherwise drawn by hand. The wash is the one the
+    /// palette already uses for "the window wants an answer", and the two buttons are shapes with corners like
+    /// every other button - the filled one names the act, the outlined one is what Esc does.
+    /// </remarks>
+    [Fact]
+    public void TheStripThatAsksAboutAFileWearsTheWindowsOwnColors()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new IncomingForm(service);
+
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(24, 24);
+            form.Show();
+
+            ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
+
+            service.SimulateIncomingFile("notes.txt", 4096);
+
+            for (var settle = 0; settle < 12; settle++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
+            var strip = Find(form, "pnlFileNotice")!;
+
+            Assert.True(
+                Painting.Same(strip.BackColor, Palette.AccentWash),
+                $"the offer strip is {Painting.Html(strip.BackColor)}, not the wash {Painting.Html(Palette.AccentWash)}");
+
+            // The words on it are readable, which is the reason a wash is chosen by its contrast rather than by
+            // how it looks next to the amber triangle.
+            Assert.True(
+                Palette.Contrast(Palette.Heading, Palette.AccentWash) >= 4.5,
+                "the sentence in the offer strip cannot be read on the wash it is written on");
+
+            Painting.AssertRound(
+                (Button)Find(form, "btnFileSave")!,
+                Palette.Primary,
+                Palette.AccentWash,
+                "the button that saves the file");
+
+            Painting.AssertRoundOutline(
+                (Button)Find(form, "btnFileDecline")!,
+                Palette.Hairline,
+                Palette.AccentWash,
+                "the button that turns the file down");
 
             form.Dispose();
         });

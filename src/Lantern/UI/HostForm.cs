@@ -37,6 +37,11 @@ public partial class HostForm : ChatForm
         pnlRoomActions.Controls.Add(btnNew);
         pnlRoomActions.Controls.Add(btnDelete);
 
+        // Both are a raised dark shape on the rail rather than a chip the size of the control, and the rail is what
+        // shows through their corners.
+        DialogChrome.Round(btnNew, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
+        DialogChrome.Round(btnDelete, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
+
         SetRoomEditingEnabled(Service.IsHost);
         btnNew.Enabled = Service.IsHost;
         btnDelete.Enabled = Service.IsHost;

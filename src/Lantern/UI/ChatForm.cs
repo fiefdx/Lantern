@@ -1112,6 +1112,15 @@ public partial class ChatForm : Form
         // the button ate the whole width and left "Send" to be written down the side, one letter to a line.
         btnSend.Image = ToolIcons.Send(Math.Max(14, (int)Math.Round(btnSend.Font.Size * 2)), Palette.PrimaryText);
         btnSend.TextImageRelation = TextImageRelation.ImageBeforeText;
+
+        // The mockup's Send is a shape with corners, not a block the size of the control. It stands on the card, so
+        // the card is what shows through its corners (DialogChrome.Round says why painting and not cutting).
+        DialogChrome.Round(btnSend, Palette.Primary, Palette.PrimaryText, surface: Palette.Card);
+
+        // The strip that offers an arriving file is the window's other moment of decision, and it is the last place
+        // where buttons were still squares of system grey.
+        DialogChrome.Round(btnFileSave, Palette.Primary, Palette.PrimaryText, surface: Palette.AccentWash);
+        DialogChrome.Quiet(btnFileDecline, Palette.AccentWash);
     }
 
     /// <summary>The face the emoji tool wears. The plain smile, because that is what the tool is for.</summary>

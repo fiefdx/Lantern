@@ -359,6 +359,95 @@ been read by a person.
 
 **753 tests, no warnings.**
 
+---
+
+## Round corners on the things you press
+
+Asked late in the redesign: "some round edge parts are missing". The cards and the dialog panels had their
+rounded outlines from the first increment. What never had corners were the buttons.
+
+### They were cut, not drawn
+
+Every button that looked rounded had been given a `Region`: a path with rounded corners used as a clipping
+mask - `RoundCorners` did that, and `StyleComposer` did it to `btnSend`. A clip does turn a square into a
+shape, and it is what most people reach for. Three things are wrong with it:
+
+- the edge is jagged, because clipping has no anti-aliasing: at a radius of 8 the corner is a staircase of
+  three pixels, and a staircase reads as a bug in a design that is otherwise all curves
+- it clips the border along with the corners, so an outlined button loses its stroke exactly where the curve is
+- nothing in it comes from the palette: the fill is whatever the theme decided
+
+The mockups draw pills. A pill has to be painted.
+
+### `DialogChrome.Round` paints a button instead of clipping one
+
+The button is told to paint itself. Four consequences were not obvious until they were photographed or
+measured:
+
+- **the words have to be painted again.** The theme paints the text and the image *before* the button's own
+  `Paint` runs, so the shape is laid over them. `Round` redraws the text - in the button's font, aligned as
+  the button would have aligned it - and redraws the image, both in the right colours. That matters for
+  `Send`, whose plane is a bitmap drawn once at construction
+- **the system still tracks the mouse underneath.** A custom-painted button is still hot-tracked, and the
+  theme's hover is a blue wash: left alone, hovering `Send` painted Windows blue over Lantern blue. So
+  `BackColor` is set to the hover colour, and the ring of pixels the shape leaves outside itself matches the
+  body instead of showing through to the theme. Pressing is the same story
+- **nobody draws focus any more.** The theme's focus cue went away with its painting, so `Round` draws a
+  dotted ring inside the shape, in a colour derived from the fill - the same grey ring is invisible on a
+  dark button and barely there on a light one
+- **an outline has no fill of its own.** `Quiet` paints the surface behind the button inside the stroke, not
+  white; that is why the mockup's Cancel reads as part of the footer rather than as a card stuck to it. The
+  surface is inherited from the parent, and where a panel sits in between - the strip the file-offer buttons
+  live in - it has to be named
+
+Disabled buttons are painted in `Mist` with `Quiet` ink, which is how the mockups draw them. `BackColor`
+alone would have left the words black on pale grey.
+
+### Proof: corners, and the arc between them
+
+`src/Lantern.Tests/Painting.cs` measures three things for every shape: the pixel outside the corner is the
+surface and not the fill; the pixel at 45 degrees into the corner is inside the shape, which only holds if
+the corner is curved; and the arc rises monotonically from the corner towards the middle of the side.
+
+The third test fails on a small radius. At 8, with a 3px sampling inset, the inset is outside the curve on
+both axes; measured at 2px it rises 3, 5, 7, 8 ✓
+
+Comparing colours is done with a tolerance of 10 per channel rather than `Assert.Equal`: `Color.FromArgb`
+and `Color.FromName("white")` are equal in RGB and unequal as `Color` structs, and a corner pixel that
+matches is not a finding about the drawing.
+
+`DominantInterior` takes the *most common* interior colour rather than one sample: the letter `S` of "Send"
+is about 140 dark pixels and one of them sat exactly where the sample was taken. A letter is bigger than a
+corner, so a shape is identified by its majority colour ✓
+
+For buttons, `DrawToBitmap` is enough to see all of this, because a `Paint` handler does run for it. That is
+the opposite of the RichEdit finding in [the right third of a photograph](the-right-third-of-a-photograph.md)
+- a control painted by a theme returns almost none of its glyphs that way - and the difference is which half
+of the painting belongs to the control.
+
+### The last square corner was hiding in a state
+
+The strip that asks what to do with an arriving file was still a grey band with two system buttons on it. It
+appears only while a file is coming in, so no screenshot of the ordinary window showed it, and it went
+un-styled through six increments. It now wears `AccentWash` - the same amber the warning badge is painted
+with, because it means the same thing: the window wants an answer - with `Save to…` filled and `Decline`
+outlined, both with corners. The `FlowLayoutPanel` inside it had to be told the wash too, because a flow
+panel inherits the system's grey and showed as a pale box inside the band.
+
+Two tests carry the lesson:
+
+- one existing test asserted `btnSend.BackColor == Card`, which was true when a button was a flat background
+  and false now that its colour is a painted thing. Asserting a colour by reading `BackColor` asserts what
+  was *requested*; the pixel tests assert what arrived
+- after the Send button was painted, `TheChatWindowWearsTheNewStyle` failed with the corner showing `Mist`
+  instead of `Card`. The window in that test had never been given a room, so Send was disabled, and a
+  disabled button is now painted in the disabled wash - correctly. A pixel test can only see the state the
+  control is in, so the test had to enter a room first, and its assertion became a description of which
+  state was being photographed
+
+**758 tests, no warnings.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

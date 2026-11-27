@@ -46,7 +46,7 @@ partial class ClientForm
         toolTip.SetToolTip(btnLeave, "Leave the current room");
         // Same as the host's room buttons: this one sits on the Midnight rail, so the visual style is not asked
         // to paint it.
-        btnLeave.BackColor = Palette.SelectedOnDark;
+
         btnLeave.FlatStyle = FlatStyle.Flat;
         btnLeave.ForeColor = Palette.OnDark;
         btnLeave.UseVisualStyleBackColor = false;

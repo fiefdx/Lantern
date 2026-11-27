@@ -224,9 +224,25 @@ public class PaletteTests
             AssertSame(Palette.Graphite, Ink(form, "lblStatus").Fore, "the status line");
 
             // One primary action per window, and it is the one that sends: Signal Blue with white words.
+            //
+            // Measured with a room entered, because an asleep button is drawn pale on purpose and the colour
+            // of a button that cannot be pressed is not the colour of the window's primary action.
+            ((ListBox)Painting.Require(form, "lstRooms")).SelectedIndex = 0;
+
+            for (var settle = 0; settle < 10; settle++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
             var send = Ink(form, "btnSend");
 
-            AssertSame(Palette.Primary, send.Back, "the one primary button");
+            // The button's shape is painted rather than cut, so its own background is the card it stands on
+            // and the primary colour is in the pixels instead of in the property.
+            AssertSame(Palette.Card, send.Back, "the surface the primary button stands on");
+            Assert.True(
+                Painting.Same(Painting.DominantInterior(Painting.Require(form, "btnSend")), Palette.Primary),
+                $"the one primary button is painted {Painting.Html(Painting.DominantInterior(Painting.Require(form, "btnSend")))}, not the primary colour");
             AssertSame(Palette.PrimaryText, send.Fore, "what is written on it");
 
             form.Dispose();
