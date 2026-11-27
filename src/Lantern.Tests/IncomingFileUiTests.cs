@@ -11,6 +11,7 @@ namespace Lantern.Tests;
 /// folder rather than a file name, show how far the file has got, and only put anything on disk once they
 /// have said where and the last of it has turned up.
 /// </summary>
+[Collection("One window at a time")]
 public sealed class IncomingFileUiTests
 {
     private const uint WmLButtonDown = 0x0201;

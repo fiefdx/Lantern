@@ -132,6 +132,56 @@ a measurement that comes back uniformly empty is more likely to be the measureme
 **731 tests, no warnings.**
 
 
+## Increment 4 — the questions
+
+The four dialogs are the parts of the program a person reads hardest and shortest, and the mockups give them a shape
+the code did not have: a white body, a paler footer band under a hairline, an outlined **Cancel**, and one filled
+button that says what it does - **Create room**, **Delete room**, **Quit server**, never *OK*. The confirmation also
+asks its question twice, in two sizes: the question as a heading, the consequence underneath. Both strings have
+always been passed to the dialog; the question used to be drawn only in the title bar, where nobody is looking when
+they decide.
+
+A destructive question now draws a warning triangle in a wash of the accent. The wash is not the message - the
+triangle and the words beside it are - and the button wears the *darker* amber, not the bright accent, because the
+bright one is 1.9 against white and cannot be written on. `destructive` is not a colour choice in this code: it is
+the program saying "this cannot be undone", and the shape, the ink and the button all follow from that sentence.
+Building something gets the primary blue instead, so the warning colour cannot leak onto a dialog that creates.
+
+Small things the mockups asked for that the framework had to be talked into:
+
+* A text box cannot have a coloured border, so the blue edge is the panel underneath it - one pixel of the primary
+  colour, with the box docked into it. Docking needed `Multiline = true`: a single-line box keeps its own height and
+  leaves the frame showing underneath, which is how a 1 px edge came to be a blue shelf. Enter was already taken by
+  the key handler, so multiline cannot smuggle a newline into a room name.
+* The example - `e.g. Lab 204` - is `PlaceholderText`, inside the field, which is where the mockup prints it.
+* The quiet grey of the sheet's hint line stays Graphite: Haze is 3.1 against white, and that line is a sentence
+  somebody has to read.
+
+### A font mistake worth keeping
+
+The first versions set `Font = SystemFonts.DefaultFont` on the dialogs. That is not the font the program uses - it is
+the *system's* default client font, Microsoft Sans Serif 8.25 - so the dialogs came out typeset differently from the
+window that opened them, and the form's own `AutoScaleDimensions` no longer matched. The heading face is now built
+from the owner's font (`DialogChrome.HeadingFont`) so a dialog can only ever look like the rest of the program, and
+the font it creates is disposed when the dialog closes, because a font is a handle.
+
+### The flake, and what it really meant
+
+`DialogStyleTests` passed on its own and failed in a full run: `WindowFromPoint` at the middle of the Create button
+named a window that was neither the button nor its footer. It was another test's window - xUnit runs test classes
+side by side, and this suite opens a lot of windows. Moving the dialog to a quieter corner of the screen moved the
+failure rather than removing it, which is the tell that the instrument was wrong and not the position.
+
+The honest reading: `WindowFromPoint` measures the whole desktop. A test that uses it cannot be run next to another
+test that uses it. So the three classes that aim a pointer at the screen - `DialogStyleTests`, `RoomRailTests`,
+`IncomingFileUiTests` - are now one collection with `DisableParallelization = true`, in
+`OneWindowAtATime.cs`, which says why in its own note. Tests that measure a control's own drawing (`DrawToBitmap`)
+stay parallel, because they do not care what is on top of the control. The two earlier full-suite passes of the
+rail test were luck about where Windows happened to put its windows, and that is written down rather than hidden.
+
+**737 tests, no warnings; three full runs in a row green.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

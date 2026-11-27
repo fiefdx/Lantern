@@ -8,7 +8,7 @@ partial class NewRoomDialog
     private System.ComponentModel.IContainer components = null;
 
     /// <summary>Clean up any resources being used.</summary>
-    /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+    /// <param name="disposing">true if managed resources are to be released; otherwise, false.</param>
     protected override void Dispose(bool disposing)
     {
         if (disposing && components is not null)
@@ -27,92 +27,174 @@ partial class NewRoomDialog
     /// </summary>
     private void InitializeComponent()
     {
-        lblPrompt = new Label();
-        txtRoomName = new TextBox();
-        lblError = new Label();
+        pnlFooter = new Panel();
+        pnlFooterRule = new Panel();
         btnOk = new Button();
         btnCancel = new Button();
+        lblHeading = new Label();
+        lblPrompt = new Label();
+        pnlField = new Panel();
+        txtRoomName = new TextBox();
+        lblHint = new Label();
+        lblError = new Label();
+        pnlFooter.SuspendLayout();
+        pnlField.SuspendLayout();
         SuspendLayout();
         //
-        // lblPrompt
+        // pnlFooter
         //
-        lblPrompt.AutoSize = true;
-        lblPrompt.Location = new Point(14, 16);
-        lblPrompt.Name = "lblPrompt";
-        lblPrompt.Size = new Size(74, 15);
-        lblPrompt.TabIndex = 0;
-        lblPrompt.Text = "Room name:";
+        pnlFooter.Controls.Add(pnlFooterRule);
+        pnlFooter.Controls.Add(btnOk);
+        pnlFooter.Controls.Add(btnCancel);
+        pnlFooter.Dock = DockStyle.Bottom;
+        pnlFooter.BackColor = Palette.Paper;
+        pnlFooter.Location = new Point(0, 176);
+        pnlFooter.Name = "pnlFooter";
+        pnlFooter.Size = new Size(480, 56);
+        pnlFooter.TabIndex = 6;
         //
-        // txtRoomName
+        // pnlFooterRule
         //
-        txtRoomName.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        txtRoomName.Location = new Point(102, 13);
-        txtRoomName.MaxLength = 24;
-        txtRoomName.Name = "txtRoomName";
-        txtRoomName.Size = new Size(274, 23);
-        txtRoomName.TabIndex = 1;
-        txtRoomName.TextChanged += TxtRoomName_TextChanged;
-        txtRoomName.KeyDown += TxtRoomName_KeyDown;
-        //
-        // lblError
-        //
-        lblError.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        lblError.ForeColor = Color.Firebrick;
-        lblError.Location = new Point(102, 40);
-        lblError.Name = "lblError";
-        lblError.Size = new Size(274, 18);
-        lblError.TabIndex = 2;
-        lblError.Text = string.Empty;
+        pnlFooterRule.BackColor = Palette.Hairline;
+        pnlFooterRule.Dock = DockStyle.Top;
+        pnlFooterRule.Location = new Point(0, 0);
+        pnlFooterRule.Name = "pnlFooterRule";
+        pnlFooterRule.Size = new Size(480, 1);
+        pnlFooterRule.TabIndex = 0;
         //
         // btnOk
         //
+        // The OK button carries no DialogResult of its own - see the class note: a button that does lets the
+        // framework hand the form an answer after the click handler has already refused one.
         btnOk.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-        btnOk.Location = new Point(220, 66);
+        btnOk.Location = new Point(352, 13);
         btnOk.Name = "btnOk";
-        btnOk.Size = new Size(75, 26);
-        btnOk.TabIndex = 3;
-        btnOk.Text = "OK";
-        btnOk.UseVisualStyleBackColor = true;
+        btnOk.Size = new Size(118, 32);
+        btnOk.TabIndex = 7;
+        btnOk.Text = "Create room";
+        btnOk.TextAlign = ContentAlignment.MiddleCenter;
+        btnOk.UseVisualStyleBackColor = false;
         btnOk.Click += BtnOk_Click;
         //
         // btnCancel
         //
         btnCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         btnCancel.DialogResult = DialogResult.Cancel;
-        btnCancel.Location = new Point(301, 66);
+        btnCancel.Location = new Point(256, 13);
         btnCancel.Name = "btnCancel";
-        btnCancel.Size = new Size(75, 26);
-        btnCancel.TabIndex = 4;
+        btnCancel.Size = new Size(86, 32);
+        btnCancel.TabIndex = 8;
         btnCancel.Text = "Cancel";
-        btnCancel.UseVisualStyleBackColor = true;
+        btnCancel.TextAlign = ContentAlignment.MiddleCenter;
+        btnCancel.UseVisualStyleBackColor = false;
+        //
+        // lblHeading
+        //
+        lblHeading.ForeColor = Palette.Heading;
+        lblHeading.Location = new Point(24, 18);
+        lblHeading.Name = "lblHeading";
+        lblHeading.Size = new Size(432, 26);
+        lblHeading.TabIndex = 0;
+        lblHeading.TextAlign = ContentAlignment.MiddleLeft;
+        //
+        // lblPrompt
+        //
+        // Above the field rather than beside it, which is what lets the field be as wide as the question.
+        lblPrompt.ForeColor = Palette.Heading;
+        lblPrompt.Location = new Point(24, 52);
+        lblPrompt.Name = "lblPrompt";
+        lblPrompt.Size = new Size(432, 18);
+        lblPrompt.TabIndex = 1;
+        lblPrompt.Text = "Room name";
+        //
+        // pnlField
+        //
+        // A text box cannot be given a coloured border, so the border is the panel underneath it: one pixel of the
+        // primary colour all the way round the box, which is the blue edge the mockup draws.
+        pnlField.BackColor = Palette.Primary;
+        pnlField.Controls.Add(txtRoomName);
+        pnlField.Padding = new Padding(1);
+        pnlField.Location = new Point(24, 74);
+        pnlField.Name = "pnlField";
+        pnlField.Size = new Size(432, 28);
+        pnlField.TabIndex = 2;
+        //
+        // txtRoomName
+        //
+        txtRoomName.BackColor = Palette.Card;
+        txtRoomName.BorderStyle = BorderStyle.None;
+        txtRoomName.Multiline = true;
+        txtRoomName.Dock = DockStyle.Fill;
+        txtRoomName.MaxLength = 24;
+        txtRoomName.Margin = new Padding(0);
+        txtRoomName.Name = "txtRoomName";
+        txtRoomName.PlaceholderText = "e.g. Lab 204";
+        txtRoomName.TabIndex = 0;
+        txtRoomName.TextChanged += TxtRoomName_TextChanged;
+        txtRoomName.KeyDown += TxtRoomName_KeyDown;
+        //
+        // lblHint
+        //
+        // What a room made here is for. The mockup prints it under the field in a light grey; it stays the body
+        // ink here, because the sheet's quiet grey is only 3.1 against white and this is a sentence somebody has
+        // to read.
+        lblHint.ForeColor = Palette.Body;
+        lblHint.Location = new Point(24, 112);
+        lblHint.Name = "lblHint";
+        lblHint.Size = new Size(432, 20);
+        lblHint.TabIndex = 3;
+        lblHint.Text = "Everyone connected will see this room in their list.";
+        //
+        // lblError
+        //
+        // The reason a name is refused, in the one warning ink the palette owns. It is words first: the colour only
+        // points at them.
+        lblError.ForeColor = Palette.Destructive;
+        lblError.Location = new Point(24, 136);
+        lblError.Name = "lblError";
+        lblError.Size = new Size(432, 20);
+        lblError.TabIndex = 4;
+        lblError.Text = string.Empty;
         //
         // NewRoomDialog
         //
+        AcceptButton = btnOk;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
+        BackColor = Palette.Card;
         CancelButton = btnCancel;
-        ClientSize = new Size(388, 104);
+        ClientSize = new Size(480, 232);
+        Controls.Add(lblHeading);
         Controls.Add(lblPrompt);
-        Controls.Add(txtRoomName);
+        Controls.Add(pnlField);
+        Controls.Add(lblHint);
         Controls.Add(lblError);
-        Controls.Add(btnOk);
-        Controls.Add(btnCancel);
+        Controls.Add(pnlFooter);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
+        MinimumSize = new Size(420, 210);
         Name = "NewRoomDialog";
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
         Text = "New Room";
+        pnlFooter.ResumeLayout(false);
+        pnlField.ResumeLayout(false);
+        pnlField.PerformLayout();
         ResumeLayout(false);
         PerformLayout();
     }
 
     #endregion
 
+    private Panel pnlFooter;
+    private Panel pnlFooterRule;
+    private Panel pnlField;
+    private Label lblHeading;
     private Label lblPrompt;
-    private TextBox txtRoomName;
+    private Label lblHint;
     private Label lblError;
+    private TextBox txtRoomName;
     private Button btnOk;
     private Button btnCancel;
 }

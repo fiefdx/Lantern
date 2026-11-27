@@ -24,6 +24,7 @@ namespace Lantern.Tests;
 /// <c>docs/notes/the-new-style.md</c> with the other things the mockups ask for that are features, not styling.
 /// </para>
 /// </remarks>
+[Collection("One window at a time")]
 public class RoomRailTests
 {
     /// <summary>How tall a row is, once the list is being drawn by hand.</summary>

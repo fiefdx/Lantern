@@ -131,6 +131,13 @@ public static class Palette
     /// <summary>The accent as an ink.</summary>
     public static Color AccentInk { get; } = Ember;
 
+    /// <summary>
+    /// The accent thinned to a ground: the disc a warning shape sits on. It is not for writing on and not for
+    /// writing with - it is the sheet's accent at about a seventh of its strength, which is what the mockups use
+    /// it for.
+    /// </summary>
+    public static Color AccentWash { get; } = Color.FromArgb(0xFD, 0xEE, 0xD6);
+
     // ------------------------------------------------------------------ status
     //
     // "Use Signal Blue for connected, Ember for a pending transfer and Graphite for offline. Always pair a

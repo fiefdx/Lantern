@@ -1,10 +1,21 @@
 namespace Lantern.UI;
 
 /// <summary>
-/// The OK/Cancel confirmation used before anything destructive (Figure 5):
+/// The OK/Cancel confirmation used before anything destructive (Figure 5, redrawn for v1.8):
 /// <see cref="ConfirmQuit"/>, <see cref="ConfirmDeleteRoom"/> and
 /// <see cref="ConfirmLeaveRoom"/>. Returns <c>true</c> only on OK.
 /// </summary>
+/// <remarks>
+/// Two things this dialog has to hold on to itself, both of them learned the hard way:
+/// <list type="bullet">
+/// <item>what the question is, and what answering it costs - both are said in words, in the body of the window,
+/// rather than in the title bar where nobody is looking when they decide;</item>
+/// <item>and which of its two buttons is a warning. A destructive question draws a triangle in a wash of amber
+/// beside its words; the words carry the warning and the shape only points at the button that does the damage.
+/// That is the colour sheet's rule that a colour never stands alone, and it is why a mockup's red button cannot
+/// arrive here as a red button on its own.</item>
+/// </list>
+/// </remarks>
 public partial class ConfirmDialog : Form
 {
     /// <summary>
@@ -20,28 +31,71 @@ public partial class ConfirmDialog : Form
 
         InitializeComponent();
 
-        Present(title, message);
+        FormClosed += (_, _) => headingFace?.Dispose();
+
+        Present(title, message, "OK", destructive: false);
     }
 
-    private ConfirmDialog(string title, string message)
+    /// <summary>
+    /// A question, its consequence, and the words on the button that answers it.
+    /// </summary>
+    /// <remarks>
+    /// Public, and the design rule still holds: this refuses to build a confirmation that has not been given its
+    /// question. What it does not insist on is that only the three named scenarios may ask one - which is what
+    /// lets a person look at the box, and lets a test look at it too.
+    /// <para>
+    /// <paramref name="destructive"/> is not a colour choice. It is the program saying "this cannot be undone",
+    /// and everything that follows from it - the warning shape, the darker amber rather than the bright accent -
+    /// follows from that sentence.
+    /// </para>
+    /// </remarks>
+    public ConfirmDialog(string title, string message, string action, bool destructive)
     {
         InitializeComponent();
 
-        Present(title, message);
+        FormClosed += (_, _) => headingFace?.Dispose();
+
+        Present(title, message, action, destructive);
     }
 
-    private void Present(string title, string message)
+    private void Present(string title, string message, string action, bool destructive)
     {
         AppIcon.Apply(this);
 
         Text = title;
+
+        // The question in the body, in its own size, with the consequence under it. Both strings have always been
+        // here; the question used to be drawn only in the title bar.
+        headingFace?.Dispose();
+        headingFace = DialogChrome.HeadingFont(this);
+        lblHeading.Font = headingFace;
+        lblHeading.Text = title;
         lblMessage.Text = message;
+        btnOk.Text = action;
+
+        pnlBadge.Visible = destructive;
+
+        if (destructive)
+        {
+            DialogChrome.Destructive(btnOk);
+        }
+        else
+        {
+            DialogChrome.Primary(btnOk);
+        }
+
+        DialogChrome.Quiet(btnCancel);
     }
 
+    private Font? headingFace;
+
+    private void PnlBadge_Paint(object? sender, PaintEventArgs e)
+        => DialogChrome.WarningBadge((Control)sender!, e);
+
     /// <summary>Shows the dialog modally to <paramref name="owner"/>.</summary>
-    private static bool Ask(IWin32Window? owner, string title, string message)
+    private static bool Ask(IWin32Window? owner, string title, string message, string action, bool destructive)
     {
-        using var dialog = new ConfirmDialog(title, message);
+        using var dialog = new ConfirmDialog(title, message, action, destructive);
         return dialog.ShowDialog(owner) == DialogResult.OK;
     }
 
@@ -52,19 +106,26 @@ public partial class ConfirmDialog : Form
         => Ask(
             owner,
             "Quit Server",
-            "Stop the chat and go back? Everyone still connected will be told the host has gone.");
+            "Stop the chat and go back? Everyone still connected will be told the host has gone.",
+            "Quit server",
+            destructive: true);
 
     /// <summary>Scenario 3 — a room is about to be removed from rooms.json.</summary>
     public static bool ConfirmDeleteRoom(IWin32Window? owner, string roomName)
-        => Ask(owner, "Delete Room", $"Delete room \"{roomName}\"? Anyone inside it will be removed.");
+        => Ask(
+            owner,
+            "Delete Room",
+            $"Delete room \"{roomName}\"? Anyone inside it will be removed, and this cannot be undone.",
+            "Delete room",
+            destructive: true);
 
     /// <summary>Scenario 1 / 3 — a client is about to leave its current room.</summary>
     public static bool ConfirmLeaveRoom(IWin32Window? owner, string roomName)
-        => Ask(owner, "Leave Room", $"Leave room \"{roomName}\"?");
+        => Ask(owner, "Leave Room", $"Leave room \"{roomName}\"?", "Leave room", destructive: false);
 
     /// <summary>Generic variant for anything else that needs a yes/no.</summary>
     public static bool Confirm(IWin32Window? owner, string title, string message)
-        => Ask(owner, title, message);
+        => Ask(owner, title, message, "OK", destructive: false);
 
     /// <summary>Scenario 5 — the host closed the server while a client was connected.</summary>
     public static void ConnectionLost(IWin32Window? owner)

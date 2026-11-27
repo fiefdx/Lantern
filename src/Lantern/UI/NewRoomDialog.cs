@@ -42,6 +42,8 @@ public partial class NewRoomDialog : Form
 
         InitializeComponent();
 
+        FormClosed += (_, _) => headingFace?.Dispose();
+
         Present(title, initial);
     }
 
@@ -49,10 +51,29 @@ public partial class NewRoomDialog : Form
     {
         AppIcon.Apply(this);
 
+        var renaming = !string.IsNullOrEmpty(initial);
+
         Text = title;
-        btnOk.Text = string.IsNullOrEmpty(initial) ? "OK" : "Save";
+
+        // The mockups say what the button does - "Create room", not "OK" - which matters more here than in most
+        // dialogs, because this one refuses to close while the name is unusable. A person should be able to see
+        // what they are aiming at.
+        headingFace?.Dispose();
+        headingFace = DialogChrome.HeadingFont(this);
+        lblHeading.Font = headingFace;
+        lblHeading.Text = title;
+        btnOk.Text = renaming ? "Save" : "Create room";
+
+        lblHint.Text = renaming
+            ? "The new name appears in everyone's list of rooms."
+            : "Everyone connected will see this room in their list.";
+
         txtRoomName.Text = initial;
         txtRoomName.SelectionStart = txtRoomName.TextLength;
+
+        DialogChrome.Primary(btnOk);
+        DialogChrome.Quiet(btnCancel);
+
         ValidateInput();
     }
 
@@ -71,6 +92,8 @@ public partial class NewRoomDialog : Form
             ValidateInput();
         }
     }
+
+    private Font? headingFace;
 
     private void BtnOk_Click(object? sender, EventArgs e) => Accept();
 
