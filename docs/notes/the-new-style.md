@@ -94,6 +94,44 @@ this note, and said here so nobody reads it as red-first discipline. What it rea
 **727 tests, no warnings.**
 
 
+## Increment 3 — the people in the room
+
+`lstMembers` is owner-drawn like the rail: a disc with the person's initial, their name, and something on the right
+that says how they are doing. The discs are three dark blues chosen from the name, so the same person has the same
+disc in every window and across a refresh; the accent is deliberately not among them, because in this window the
+accent marks the room you are in and a disc is not that. The initial is not the identification — the name is written
+beside it in full — so two people landing on the same colour is a repetition rather than a confusion.
+
+Status follows the sheet's rule that a colour is never alone. Being connected gets a blue dot (a dot is an icon, and
+fifteen members each spelled "connected" is noise). A file still arriving from somebody gets the word **Receiving**
+in the darker amber, not the bright one: the bright accent is a surface and would not be readable as a word. That
+last part is asserted, because it is the part a later change is most likely to quietly drop.
+
+Two things the mockup draws that this program is not told, and so does not draw. There is no "Offline" row: the
+member list *is* the list of people connected to the room, so somebody who is not connected has no row to grey out.
+And there is no "Host" group with an amber HOST against one name — nothing on the link says which participant owns
+the server, and drawing it only in the host's own window would make the two windows of one room look like two
+different rooms. Both are written in the code where a reader would next reach for them.
+
+### What the count in the header was doing
+
+The mockup's header says `MEMBERS · 4`. Ours already built the string `Members (3)` — but only inside
+`if (CurrentRoom is not null)`, and that block ran on a room *change*. A window that opens already in a room listed
+three people and a header that had never counted them. The count now travels with the rows, in `ShowMembers`,
+because a header that disagrees with the list underneath it is the same class of bug as an invisible button: the
+data is right and the window says otherwise.
+
+### And the trap I fell into twice
+
+The probe that took the picture of this column saved an all-black strip. `panel.RectangleToScreen(panel.Bounds)`
+adds the panel's own offset twice — `Bounds` is in the parent's coordinates — so the capture asked for a rectangle
+no window occupies, and an uninitialised bitmap is black. That is the same mistake the increment-2 note describes,
+made a few hours later, in a throwaway probe. It is worth recording because the tell is the output's *blankness*:
+a measurement that comes back uniformly empty is more likely to be the measurement than the thing measured.
+
+**731 tests, no warnings.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

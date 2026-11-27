@@ -372,15 +372,18 @@ partial class ChatForm
         // lstMembers
         //
         // The member list is not a card in the new style: its rows sit on the window's own paper, divided by
-        // hairlines rather than framed off. The rows themselves - an initial for each person, a status that is a
-        // colour and a word - are the next increment.
+        // hairlines rather than framed off. Each row is painted - an initial in a disc, the name, and something on
+        // the right that says how the person is doing - because a ListBox row cannot hold a shape, and the
+        // mockup's member list is not a column of words.
         lstMembers.BackColor = Palette.AppBackground;
         lstMembers.BorderStyle = BorderStyle.None;
         lstMembers.Dock = DockStyle.Fill;
         lstMembers.Margin = new Padding(0);
+        lstMembers.DrawMode = DrawMode.OwnerDrawFixed;
         lstMembers.FormattingEnabled = true;
         lstMembers.IntegralHeight = false;
-        lstMembers.ItemHeight = 15;
+        lstMembers.ItemHeight = 34;
+        lstMembers.DrawItem += LstMembers_DrawItem;
         lstMembers.Location = new Point(814, 38);
         lstMembers.Name = "lstMembers";
         lstMembers.Size = new Size(164, 413);

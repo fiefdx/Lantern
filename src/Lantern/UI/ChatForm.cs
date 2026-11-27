@@ -175,7 +175,11 @@ public partial class ChatForm : Form
 
         // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
         // than in the designer's Dispose, which knows nothing about it.
-        FormClosed += (_, _) => roomsBoldFace?.Dispose();
+        FormClosed += (_, _) =>
+        {
+            roomsBoldFace?.Dispose();
+            membersBoldFace?.Dispose();
+        };
 
         // How long a message may be is said here rather than left to the control. A RichTextBox does not hold a
         // text box to its <c>MaxLength</c> - it accepts what it is handed anyway - and it counts UTF-16 units, which
@@ -553,6 +557,178 @@ public partial class ChatForm : Form
         }
     }
 
+    // ------------------------------------------------------------ the people in the room
+    //
+    // The mockup gives every member a disc with their initial, their name, and something on the right that says how
+    // they are doing. A ListBox row is a string, so none of that can be inherited; it is painted here, the same way
+    // the rail is painted.
+    //
+    // Two things the mockup shows that this program is not told, and so does not draw: a member who is "Offline"
+    // (the member list is the list of people connected to the room, so somebody who is not connected has no row to
+    // grey out), and the split into a "Host" group and a "Clients" group with an amber HOST against one of them -
+    // nothing on the link says which participant owns the server, and drawing it only in the host's own window would
+    // make the two windows of one room look like two different rooms.
+
+    /// <summary>The disc beside a name: big enough to be a person, small enough for a 164 px column.</summary>
+    private const int MemberDisc = 22;
+
+    /// <summary>A dot for "this person is here", which is the ordinary state and needs no words.</summary>
+    private const int MemberDot = 7;
+
+    /// <summary>
+    /// The discs people get. Three dark blues, chosen by name, so that the same person has the same disc in every
+    /// window and in the next minute; the accent is deliberately absent, because the accent in this window is the
+    /// mark of the room you are in, and a disc is not that.
+    /// </summary>
+    private static readonly Color[] MemberDiscs = [Palette.Midnight, Palette.Harbor, Palette.SignalBlue];
+
+    private Font? membersBoldFace;
+
+    private Font MembersBoldFace()
+        => membersBoldFace ??= new Font(lstMembers.Font, FontStyle.Bold);
+
+    private void LstMembers_DrawItem(object? sender, DrawItemEventArgs e)
+    {
+        var line = e.Index >= 0 && e.Index < lstMembers.Items.Count ? lstMembers.Items[e.Index]?.ToString() : null;
+
+        if (line is not { Length: > 0 })
+        {
+            // A measure pass, or a list mid-refresh. Nothing to draw, and drawing the row above's name again is how
+            // a member who left would keep their seat.
+            return;
+        }
+
+        var graphics = e.Graphics;
+        var row = e.Bounds;
+        var chosen = (e.State & DrawItemState.Selected) != 0;
+        var (nickname, you) = SplitSelf(line);
+
+        using (var paper = new SolidBrush(chosen ? Palette.SelectedOnLight : lstMembers.BackColor))
+        {
+            graphics.FillRectangle(paper, row);
+        }
+
+        // The disc, and the first letter of the name in it. The letter is not the whole identification - the name is
+        // written beside it in full - so two people landing on the same colour is a repetition, not a confusion.
+        var disc = new Rectangle(row.Left + 8, row.Top + ((row.Height - MemberDisc) / 2), MemberDisc, MemberDisc);
+        var smoothing = graphics.SmoothingMode;
+
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using (var ink = new SolidBrush(DiscOf(nickname)))
+        {
+            graphics.FillEllipse(ink, disc);
+        }
+
+        TextRenderer.DrawText(
+            graphics,
+            char.ToUpperInvariant(nickname[0]).ToString(),
+            MembersBoldFace(),
+            disc,
+            Palette.Outline,
+            Color.Transparent,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+        graphics.SmoothingMode = smoothing;
+
+        // The name. "(you)" is part of the text the list has always held; painting is what lets it be drawn in a
+        // different ink, so that it says which row is yours without competing with the name in front of it.
+        var words = new Rectangle(disc.Right + 8, row.Top, row.Right - disc.Right - 30, row.Height);
+
+        TextRenderer.DrawText(
+            graphics,
+            you ? nickname : line,
+            lstMembers.Font,
+            words,
+            Palette.Heading,
+            Color.Transparent,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+        if (you)
+        {
+            var nameWidth = TextRenderer.MeasureText(graphics, nickname, lstMembers.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+
+            TextRenderer.DrawText(
+                graphics,
+                "(you)",
+                lstMembers.Font,
+                new Rectangle(words.Left + nameWidth + 5, row.Top, Math.Max(30, words.Right - words.Left - nameWidth - 5), row.Height),
+                Palette.Quiet,
+                Color.Transparent,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
+        // What is happening with this person. A file still arriving from them is the one state in a room that is
+        // going to take a while, so it gets a word in the darker amber - the sheet's rule that a colour is never
+        // alone. Everything else is a dot: being connected is the ordinary condition, and spelling it out for every
+        // member of a full room is noise.
+        if (FileComingFrom(nickname))
+        {
+            TextRenderer.DrawText(
+                graphics,
+                "Receiving",
+                lstMembers.Font,
+                new Rectangle(row.Right - 74, row.Top, 66, row.Height),
+                Palette.StatusPending,
+                Color.Transparent,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+        else
+        {
+            var dot = new Rectangle(row.Right - MemberDot - 8, row.Top + ((row.Height - MemberDot) / 2), MemberDot, MemberDot);
+
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            using (var live = new SolidBrush(Palette.StatusConnected))
+            {
+                graphics.FillEllipse(live, dot);
+            }
+
+            graphics.SmoothingMode = smoothing;
+        }
+
+        if (!chosen)
+        {
+            // The rows are divided, not framed: a list of people on the window's own paper should not look like a
+            // stack of cards.
+            using var hairline = new Pen(Palette.Hairline);
+            graphics.DrawLine(hairline, row.Left + 6, row.Bottom - 1, row.Right - 6, row.Bottom - 1);
+        }
+
+        if (lstMembers.Focused)
+        {
+            // Where the keyboard is, which the mockup does not draw and Windows used to draw for us.
+            ControlPaint.DrawFocusRectangle(graphics, new Rectangle(row.Left + 4, row.Top + 2, row.Width - 8, row.Height - 4));
+        }
+    }
+
+    /// <summary>
+    /// Splits "Haitao (you)" into the person and the fact that they are you. The list has always carried the suffix
+    /// in its text; painting is what makes it something that can be drawn in another ink.
+    /// </summary>
+    private static (string Nickname, bool IsYou) SplitSelf(string line)
+        => line.EndsWith(" (you)", StringComparison.Ordinal)
+            ? (line[..^" (you)".Length], true)
+            : (line, false);
+
+    /// <summary>The same name gets the same disc, in every window and across a refresh.</summary>
+    private static Color DiscOf(string nickname)
+    {
+        var fold = 0;
+
+        foreach (var character in nickname)
+        {
+            fold = unchecked((fold * 31) + character);
+        }
+
+        return MemberDiscs[Math.Abs(fold) % MemberDiscs.Length];
+    }
+
+    /// <summary>Is a file still on its way from this person? Their row says so while it is.</summary>
+    private bool FileComingFrom(string nickname)
+        => inFlight.Any(job => Moving(job) && string.Equals(job.SenderNickname, nickname, StringComparison.Ordinal))
+            || unanswered.Any(job => Moving(job) && string.Equals(job.SenderNickname, nickname, StringComparison.Ordinal));
+
     /// <summary>A rectangle with round corners, as a path, so that a row's band is not a box.</summary>
     private static GraphicsPath RoundedBand(Rectangle band, int radius)
     {
@@ -740,10 +916,13 @@ public partial class ChatForm : Form
         }
 
         lstMembers.EndUpdate();
-        if (CurrentRoom is not null)
-        {
-            lblMembersHeader.Text = $"Members ({Service.Members.Count})";
-        }
+
+        // How many there are, which is the one number anybody wants from this column. It is said here, with the
+        // rows, rather than only when the room changes: a window that opens in a room has three people listed and
+        // a header that never counted them, which is how the header came to disagree with the list under it.
+        lblMembersHeader.Text = CurrentRoom is null
+            ? "Members"
+            : $"Members ({Service.Members.Count})";
     }
 
     // --------------------------------------------------------------- sending
