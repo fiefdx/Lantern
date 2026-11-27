@@ -30,8 +30,12 @@ public static class ComposerStyle
     /// <summary>The colour of a tool that is doing something.</summary>
     public static Color ToolOnColor { get; } = Color.FromArgb(0xD6, 0xE6, 0xF5);
 
-    /// <summary>The colour of a tool that is not. The strip's own grey, so "off" is the absence of a mark.</summary>
-    public static Color ToolOffColor { get; } = SystemColors.Control;
+    /// <summary>
+    /// The colour of a tool that is not doing anything. It is the surface the tools stand on, so "off" is the absence
+    /// of a mark rather than a shade of its own. v1.8 moved that surface from the window's grey onto the card's white,
+    /// and this follows it: a grey tool on a white card looks disabled.
+    /// </summary>
+    public static Color ToolOffColor { get; } = Lantern.UI.Palette.Card;
 
     /// <summary>One choice the colour tool offers: a name to read and a colour to wear.</summary>
     public sealed record Ink(string Name, Color? Color);

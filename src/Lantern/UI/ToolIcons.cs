@@ -83,4 +83,49 @@ public static class ToolIcons
 
         return bitmap;
     }
+
+    /// <summary>
+    /// A paper plane: the mark the mockup puts beside the word <c>Send</c>. Filled rather than outlined, because at
+    /// the size a button holds, an outlined plane with a notch in its trailing edge reads as an arrowhead.
+    /// </summary>
+    /// <remarks>
+    /// The ink is a parameter, unlike <see cref="Page"/>: this mark sits on a button of its own colour, so it takes
+    /// the colour that button writes its word in. A plane drawn in the window's text colour would be dark on blue.
+    /// </remarks>
+    /// <param name="pixels">The square to draw in.</param>
+    /// <param name="ink">What to draw it in.</param>
+    public static Bitmap Send(int pixels, Color ink)
+    {
+        if (pixels < 8)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a plane smaller than eight pixels is a splinter");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var paper = new SolidBrush(ink);
+
+        // The plane as the mockup draws it: nose at the top right, tail cut in at the middle, the two fins meeting at
+        // the lower left and the right edge.
+        var left = pixels * 0.06f;
+        var top = pixels * 0.08f;
+        var right = pixels * 0.95f;
+        var bottom = pixels * 0.92f;
+
+        graphics.FillPolygon(paper,
+        [
+            new PointF(right, top),
+            new PointF(left, pixels * 0.5f),
+            new PointF(pixels * 0.5f, pixels * 0.62f),
+            new PointF(pixels * 0.42f, bottom),
+            new PointF(pixels * 0.62f, pixels * 0.66f),
+            new PointF(right, top),
+        ]);
+
+        return bitmap;
+    }
 }

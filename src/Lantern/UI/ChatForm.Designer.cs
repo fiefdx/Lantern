@@ -43,6 +43,7 @@ partial class ChatForm
         pnlRooms = new Panel();
         pnlChat = new TableLayoutPanel();
         pnlInput = new TableLayoutPanel();
+        lblComposerHint = new Label();
         pnlMembers = new Panel();
         pnlRoomHeader = new Panel();
         lblRoomsHeader = new Label();
@@ -211,6 +212,7 @@ partial class ChatForm
         pnlChat.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         pnlChat.Controls.Add(rtbChat, 0, 0);
         pnlChat.Controls.Add(pnlInput, 0, 1);
+        pnlChat.Controls.Add(lblComposerHint, 0, 2);
 
         // The middle column is the card the conversation lives on, and it runs flush between the two rails.
         pnlChat.BackColor = Palette.Card;
@@ -218,8 +220,9 @@ partial class ChatForm
         pnlChat.Margin = new Padding(0);
         pnlChat.Location = new Point(196, 7);
         pnlChat.Name = "pnlChat";
-        pnlChat.RowCount = 2;
+        pnlChat.RowCount = 3;
         pnlChat.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        pnlChat.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pnlChat.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pnlChat.Size = new Size(606, 507);
         pnlChat.TabIndex = 1;
@@ -229,6 +232,12 @@ partial class ChatForm
         // chatting area. It takes the height it needs instead of being told one: both rows in it are fixed, and a
         // fixed total would clip them the moment the display scaling disagreed with the number chosen here.
         //
+        // The card the message is written on. The mockup draws one rounded outline holding the tools, the words and
+        // Send, rather than three flush panes; the outline is painted (PnlInput_Paint), and the contents are inset
+        // past the corner arcs so that no child of this panel can land on one.
+        pnlInput.BackColor = Palette.Card;
+        pnlInput.Padding = new Padding(9, 2, 9, 6);
+        pnlInput.Paint += PnlInput_Paint;
         pnlInput.AutoSize = true;
         pnlInput.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         pnlInput.ColumnCount = 2;
@@ -247,7 +256,10 @@ partial class ChatForm
         // whole input area three pixels in from the transcript on each side and three pixels above the bottom of the
         // window. Three pixels is nothing to describe and unmistakable on a screen, because what it mislines is the
         // edges a person reads as the shape of the window (see WireframeParityTests).
-        pnlInput.Margin = new Padding(0, 3, 0, 0);
+        // The card is flush with the conversation above it: the transcript's margin is the column's inset, and the
+        // card takes the same one, so their two edges are one line. The contents are inset again by the panel's own
+        // padding, which is inside the outline rather than outside it.
+        pnlInput.Margin = new Padding(3, 3, 3, 0);
         pnlInput.Name = "pnlInput";
         pnlInput.RowCount = 2;
         pnlInput.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
@@ -390,6 +402,21 @@ partial class ChatForm
         lstMembers.TabIndex = 4;
         //
         //
+        // lblComposerHint - what the two keys do, said out loud under the card rather than inside it: the line is
+        // about the box, not part of the message. The mockup prints it in a light grey; it stays the body ink,
+        // because the sheet's quiet grey is 3.1 against white and this is an instruction somebody has to read.
+        // StyledComposerTests presses both keys and counts what arrives in the transcript.
+        //
+        lblComposerHint.BackColor = Palette.Card;
+        lblComposerHint.ForeColor = Palette.Body;
+        lblComposerHint.Location = new Point(0, 547);
+        lblComposerHint.Margin = new Padding(6, 1, 0, 0);
+        lblComposerHint.Name = "lblComposerHint";
+        lblComposerHint.Size = new Size(606, 20);
+        lblComposerHint.TabIndex = 2;
+        lblComposerHint.Text = "Enter sends the message. Shift+Enter starts a new line.";
+        lblComposerHint.TextAlign = ContentAlignment.MiddleLeft;
+        //
         // pnlFormat - the tools of the message box: the five that change what the words look like, and the two
         // that put something into them. The style tools are at the left, in the order somebody works through them
         // (shape, then size, then colour); the two that insert something are at the right, over the box they insert
@@ -405,6 +432,7 @@ partial class ChatForm
         pnlFormat.Controls.Add(btnEmoji);
         pnlFormat.Controls.Add(btnShare);
         pnlFormat.Dock = DockStyle.Fill;
+        pnlFormat.Paint += PnlFormat_Paint;
         pnlFormat.Location = new Point(3, 3);
         pnlFormat.Name = "pnlFormat";
         pnlFormat.Size = new Size(594, 30);
@@ -510,6 +538,8 @@ partial class ChatForm
         //
         // txtMessage
         //
+        // Inside the card, the card is the frame: a box with a border of its own here reads as a box in a box.
+        txtMessage.BorderStyle = BorderStyle.None;
         txtMessage.Dock = DockStyle.Fill;
         txtMessage.HideSelection = false;
         // Nothing under the box either, for the same reason as the panel above: the bottom edge of this window is
@@ -726,6 +756,7 @@ partial class ChatForm
 
     /// <summary>The bottom row of the middle column: the tools over the message box and Send.</summary>
     protected TableLayoutPanel pnlInput;
+    protected Label lblComposerHint;
 
     /// <summary>The right column: who is in the room.</summary>
     protected Panel pnlMembers;

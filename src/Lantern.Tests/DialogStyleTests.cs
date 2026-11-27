@@ -136,11 +136,15 @@ public class DialogStyleTests
             {
                 using var dialog = build();
 
-                // Put the box somewhere the other windows of this test run are not. Dialogs open in the middle of
-                // the screen, and a hit test at the middle of the screen is a contest with every other test's
-                // dialog: WindowFromPoint does not know which window the test cares about, only which one is on top.
+                // Put the box somewhere the rest of the desktop is not. Dialogs open in the middle of the screen,
+                // and a hit test in the middle of the screen is a contest with whatever else is up there:
+                // WindowFromPoint does not know which window the test cares about, only which one is on top. The top
+                // right corner is the quietest part of this machine's screen - the lower left, it turns out, belongs
+                // to a console window that has been there the whole time.
                 dialog.StartPosition = FormStartPosition.Manual;
-                dialog.Location = new Point(10, 420);
+
+                var work = Screen.PrimaryScreen!.WorkingArea;
+                dialog.Location = new Point(work.Right - dialog.Width - 12, work.Top + 12);
                 dialog.TopMost = true;
                 dialog.Show();
                 dialog.BringToFront();

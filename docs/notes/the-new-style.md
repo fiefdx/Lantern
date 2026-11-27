@@ -182,6 +182,58 @@ rail test were luck about where Windows happened to put its windows, and that is
 **737 tests, no warnings; three full runs in a row green.**
 
 
+## Increment 5 — the card the message is written on
+
+The mockup's bottom of the middle column is one rounded outline holding the tools, the words and Send, with a line
+underneath saying what the keys do. Before this the same parts were three flush panes - which was tidy, they lined up
+with the transcript exactly - and drew the window as plumbing rather than as a place to write.
+
+The card is painted, not bordered: `PnlInput_Paint` fills the panel's rectangle with the window's paper, fills a
+rounded path over it with the card's white, then strokes that path in Mist. The paper underneath is not a background;
+it is what makes the corners read as round, because the panel's own rectangle is square and nothing clips it. The
+contents are inset past the corner arcs, and the message box loses its own border - inside a card, a second frame
+reads as a box inside a box.
+
+Two follow-on changes that were easy to miss:
+
+* `ComposerStyle.ToolOffColor` was `SystemColors.Control`. The tools stood on the window's grey, so "off" was the
+  absence of a mark. They stand on the card now, and a grey tool on a white card looks disabled - so the off colour
+  is the card's white. `StyledComposerTests` compares Bold's button against those two constants rather than against
+  literals, which is why that change went through the existing tests without touching them.
+* `pnlInput.Margin` went back to the transcript's `(3,3,3,0)`. v1.7 zeroed it because the *box* was meant to be flush;
+  now the card is the thing that must be flush, and it was sitting 3 px to the left of the conversation - reported by
+  the parity test as "the card starts -3 px in from the transcript", which is a good sentence to have in the log.
+
+### Three v1.7 parity tests restated, and why
+
+`WireframeParityTests` is the record of what the window is required to look like, so the changes are made there in
+words and not quietly:
+
+* the box and Send used to be flush with the transcript because they *were* the column, with nothing drawn around
+  them; the card is now what lines up with the conversation, and the box, the tools and Send are measured inside it;
+* the three columns still end on one line, but the middle column's last row is the line about the keys, not the
+  message box - the card stops short of the bottom so that sentence has room, and the test says so and asserts that
+  the card is above the hint rather than level with it.
+
+The card's contents turned out to need the padding twice over: the panel's own `Padding(9,2,9,6)` inside the outline,
+and the column's 3 px margin outside it. That is the difference between a frame and a border.
+
+### What looking caught that no test did
+
+Send's plane was drawn at `ComposerStyle.PicturePixels(btnSend)` - a size derived from the button - and this button
+fills a row, so the mark ate the whole width and left the word to be written down the side, one letter to a line:
+*S e n d*. The test asserted the image was present, the text still said "Send", and the relation was image-before-text;
+all three passed while the button was unreadable. The plane is now sized from the button's *font*, and the mistake is
+recorded here because "the assertion you wrote is about the property, not the picture" is the kind of error that will
+be made again.
+
+And the desktop is still an instrument that can be disturbed: with the hit-test classes now in a serial collection,
+the dialog test still failed at (10, 420) - a console window owns the lower left of this screen and had been named by
+`WindowFromPoint` the whole time. The box goes to the top-right corner of the working area now.
+
+**743 tests, no warnings.**
+
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

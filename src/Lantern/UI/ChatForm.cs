@@ -190,6 +190,7 @@ public partial class ChatForm : Form
         txtMessage.PasteRequested += (_, _) => PastePlain(ClippedText);
 
         SetUpFormatMenus();
+        StyleComposerTools();
         ShowToolPictures();
 
         // The state this window opens in, said out loud rather than left to be inferred from a room list that
@@ -1040,6 +1041,71 @@ public partial class ChatForm : Form
     /// needed: the text being empty is the whole of the instruction "picture only", which is why the designer leaves
     /// these two with no words and the accessible names carry what a picture cannot tell a person.
     /// </remarks>
+    // ------------------------------------------------------------ the card the message is written on
+    //
+    // v1.8 draws the tools, the words and Send inside one rounded outline, with a line underneath saying what the
+    // keys do. Before that they were three flush panes, which was tidy - they lined up with the transcript exactly
+    // - and drew the window as plumbing rather than as a place to write.
+
+    /// <summary>How round the composer card's corners are.</summary>
+    private const int CardCorner = 8;
+
+    /// <summary>
+    /// The card: the window's paper first, then a rounded white field, then a hairline. The paper underneath is not
+    /// a background - it is what makes the corners read as round, because a panel's own rectangle is square and
+    /// nothing clips it here.
+    /// </summary>
+    private void PnlInput_Paint(object? sender, PaintEventArgs e)
+    {
+        var card = new Rectangle(0, 0, pnlInput.Width, pnlInput.Height);
+        var smoothing = e.Graphics.SmoothingMode;
+
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using (var ground = new SolidBrush(Palette.Paper))
+        {
+            e.Graphics.FillRectangle(ground, card);
+        }
+
+        using var shape = RoundedBand(new Rectangle(0, 0, pnlInput.Width - 1, pnlInput.Height - 1), CardCorner);
+
+        using (var field = new SolidBrush(Palette.Card))
+        {
+            e.Graphics.FillPath(field, shape);
+        }
+
+        using (var edge = new Pen(Palette.Hairline))
+        {
+            e.Graphics.DrawPath(edge, shape);
+        }
+
+        e.Graphics.SmoothingMode = smoothing;
+    }
+
+    /// <summary>The hairline between the tools and the words they are about.</summary>
+    private void PnlFormat_Paint(object? sender, PaintEventArgs e)
+    {
+        using var rule = new Pen(Palette.Hairline);
+        e.Graphics.DrawLine(rule, 0, pnlFormat.Height - 1, pnlFormat.Width, pnlFormat.Height - 1);
+    }
+
+    /// <summary>
+    /// The seven tools sit on the card, not on the window: the card's white, no border of their own, and the accent's
+    /// wash when the pointer comes over them. The wash is the same amber the chosen room is marked with at a seventh
+    /// of its strength, so "this is under your pointer" stays quieter than "this is where you are".
+    /// </summary>
+    private void StyleComposerTools()
+    {
+        foreach (var tool in new[] { btnBold, btnItalic, btnUnderline, btnSize, btnColor, btnEmoji, btnShare })
+        {
+            tool.FlatStyle = FlatStyle.Flat;
+            tool.UseVisualStyleBackColor = false;
+            tool.BackColor = Palette.Card;
+            tool.FlatAppearance.BorderSize = 0;
+            tool.FlatAppearance.MouseOverBackColor = Palette.AccentWash;
+        }
+    }
+
     private void ShowToolPictures()
     {
         // The emoji tool wears one of the faces it offers, drawn by the same code that colours them in the
@@ -1057,6 +1123,14 @@ public partial class ChatForm : Form
         }
 
         btnShare.Image = ToolIcons.Page(ComposerStyle.PicturePixels(btnShare));
+
+        // Send wears a mark as well as its word - the mockup draws a plane beside the sentence, and the sheet's rule
+        // is that a shape is paired with a label rather than left to mean send, publish or throw away.
+        //
+        // The plane is sized from the button's font, not from the button. This one fills a row, so a mark scaled to
+        // the button ate the whole width and left "Send" to be written down the side, one letter to a line.
+        btnSend.Image = ToolIcons.Send(Math.Max(14, (int)Math.Round(btnSend.Font.Size * 2)), Palette.PrimaryText);
+        btnSend.TextImageRelation = TextImageRelation.ImageBeforeText;
     }
 
     /// <summary>The face the emoji tool wears. The plain smile, because that is what the tool is for.</summary>

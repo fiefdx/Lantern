@@ -92,8 +92,12 @@ public sealed class WireframeParityTests
     [Fact]
     public void TheChattingAreaIsTheTranscriptOverTheInputArea()
     {
-        // Two rows in the middle column: what was said, and the means of saying more. The transcript takes what is
-        // left, which is the only arrangement that makes sense of a window that is dragged taller.
+        // Three rows in the middle column: what was said, the card the next message is written on, and the line
+        // underneath it saying what the keys do. The transcript takes what is left, which is the only arrangement
+        // that makes sense of a window that is dragged taller.
+        //
+        // v1.7 drew this as two rows. The v1.8 mockup puts the tools, the words and Send inside one card with a hint
+        // under it, so the column has a third row - and the row that gives room is still the transcript.
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
@@ -105,9 +109,10 @@ public sealed class WireframeParityTests
             var transcript = Find(form, "rtbChat");
             var input = Find(form, "pnlInput");
 
-            Assert.Equal(2, chat.RowCount);
+            Assert.Equal(3, chat.RowCount);
             Assert.Equal(0, chat.GetRow(transcript));
             Assert.Equal(1, chat.GetRow(input));
+            Assert.Equal(2, chat.GetRow(Find(form, "lblComposerHint")));
             Assert.True(transcript.Bottom <= input.Top + 1, "the transcript is not above the input area");
 
             // The transcript is the row that gives, so making the window taller has to make the transcript taller
@@ -202,37 +207,45 @@ public sealed class WireframeParityTests
 
             var rooms = Find(form, "lstRooms");
             var members = Find(form, "lstMembers");
-            var box = Find(form, "txtMessage");
-            var send = Find(form, "btnSend");
+            var hint = Find(form, "lblComposerHint");
+            var card = Find(form, "pnlInput");
 
-            // On the screen, and not in each control's own coordinates: these four are not siblings, and a bottom
-            // is measured in the parent - which is how "three pixels too high" first reads as 485.
+            // On the screen, and not in each control's own coordinates: these are not siblings, and a bottom is
+            // measured in the parent - which is how "three pixels too high" first reads as 485.
             var roomsBottom = Bottom(rooms);
             var membersBottom = Bottom(members);
-            var boxBottom = Bottom(box);
+            var columnBottom = Bottom(hint);
 
             // Bottoms rather than heights. The columns hold different things and are different widths, but their
             // last line is one line, and that is what the eye checks when it decides a window is untidy.
+            //
+            // In v1.8 the middle column's last row is the line that explains the keys, not the message box: the box
+            // stands inside a card, and the card stops short of the bottom so the sentence under it has room. The
+            // columns are still expected to finish together; what finishes is now the hint.
             Assert.True(
-                roomsBottom == boxBottom,
-                $"the message box ends {roomsBottom - boxBottom} px above the rooms list, so the input area does not finish where the rooms do");
+                roomsBottom == columnBottom,
+                $"the middle column finishes {roomsBottom - columnBottom} px above the rooms list, so the columns do not end together");
 
             Assert.True(
-                membersBottom == boxBottom,
-                $"the message box ends {membersBottom - boxBottom} px above the members list, so the input area does not finish where the members do");
+                membersBottom == columnBottom,
+                $"the middle column finishes {membersBottom - columnBottom} px above the members list, so the columns do not end together");
 
-            // Send is in the input area's last row beside the box, so its edge is that same edge. Said separately
-            // because a margin added to one of the two is this same report, arriving again.
+            // The card no longer reaches the bottom line, and that is the design rather than an accident: the line
+            // about the keys goes under it. Said here because the box used to be the thing that was level, and a
+            // reader who remembers v1.7 will look for it.
             Assert.True(
-                Bottom(send) == boxBottom,
-                $"Send finishes {Bottom(send) - boxBottom} px away from the message box");
+                Bottom(card) < columnBottom,
+                "the card reaches the bottom of the window, so the line about the keys has nowhere to stand");
 
-            // And the transcript still takes whatever the window has over: shortening the input area by three
-            // pixels is allowed to give those three to the conversation, not to open a gap under it.
+            Assert.True(
+                Bottom(hint) > Bottom(card),
+                "the line about the keys is not under the card it explains");
+
+            // And the transcript still takes whatever the window has over: shortening the input area is allowed to
+            // give those pixels to the conversation, not to open a gap under it.
             var transcript = Find(form, "rtbChat");
-            var input = Find(form, "pnlInput");
 
-            Assert.True(transcript.Bottom <= input.Top + 1, "a gap opened between the transcript and the input area");
+            Assert.True(transcript.Bottom <= card.Top + 1, "a gap opened between the transcript and the input area");
         });
     }
 
@@ -280,26 +293,29 @@ public sealed class WireframeParityTests
             var box = Find(form, "txtMessage");
             var send = Find(form, "btnSend");
 
-            // The box's left edge is the transcript's left edge, and Send's right edge is the transcript's right
-            // edge: together those are the two sides of the middle column, and the conversation and the means of
-            // joining it are one column wide.
+            var card = Find(form, "pnlInput");
+
+            // v1.7 asked the box and Send to be flush with the transcript, because they were the column: nothing was
+            // drawn around them. v1.8 draws a card, and it is the card that lines up with the conversation - its
+            // outline is the edge the eye compares. Said rather than changed quietly, because this file is the record
+            // of what the window is required to look like.
             Assert.True(
-                OnScreen(box).Left == OnScreen(transcript).Left,
-                $"the message box starts {OnScreen(box).Left - OnScreen(transcript).Left} px in from the transcript");
+                OnScreen(card).Left == OnScreen(transcript).Left,
+                $"the card starts {OnScreen(card).Left - OnScreen(transcript).Left} px in from the transcript");
 
             Assert.True(
-                OnScreen(send).Right == OnScreen(transcript).Right,
-                $"the row of input ends {OnScreen(transcript).Right - OnScreen(send).Right} px short of the transcript's right edge");
+                OnScreen(card).Right == OnScreen(transcript).Right,
+                $"the card ends {OnScreen(transcript).Right - OnScreen(card).Right} px short of the transcript's right edge");
 
-            // The tools are part of the same area, so they span it too. Left alone, they sit three pixels inside a
-            // column that is already three pixels inside another, which is a strip of tools nobody can say why.
-            Assert.True(
-                OnScreen(strip).Left == OnScreen(transcript).Left,
-                $"the tool strip starts {OnScreen(strip).Left - OnScreen(transcript).Left} px in from the transcript");
+            // Everything else is inside the card and clear of its outline.
+            foreach (var inner in new[] { strip, box, send })
+            {
+                var place = OnScreen(inner);
 
-            Assert.True(
-                OnScreen(strip).Right == OnScreen(transcript).Right,
-                $"the tool strip ends {OnScreen(transcript).Right - OnScreen(strip).Right} px short of the transcript");
+                Assert.True(
+                    place.Left >= OnScreen(card).Left + 4 && place.Right <= OnScreen(card).Right - 4,
+                    $"{inner.Name} is not inset inside the card: {place} against {OnScreen(card)}");
+            }
 
             // Widening the box must not shove anything out or overlap the two that share its row.
             Assert.True(OnScreen(box).Right <= OnScreen(send).Left + 1, "the wider box has moved under Send");
