@@ -633,9 +633,9 @@ public partial class ChatForm : Form
 
     private void LstMembers_DrawItem(object? sender, DrawItemEventArgs e)
     {
-        var line = e.Index >= 0 && e.Index < lstMembers.Items.Count ? lstMembers.Items[e.Index]?.ToString() : null;
+        var entry = e.Index >= 0 && e.Index < lstMembers.Items.Count ? lstMembers.Items[e.Index] : null;
 
-        if (line is not { Length: > 0 })
+        if (entry is not MemberGroups.Row person)
         {
             // A measure pass, or a list mid-refresh. Nothing to draw, and drawing the row above's name again is how
             // a member who left would keep their seat.
@@ -645,7 +645,15 @@ public partial class ChatForm : Form
         var graphics = e.Graphics;
         var row = e.Bounds;
         var chosen = (e.State & DrawItemState.Selected) != 0;
-        var (nickname, you) = SplitSelf(line);
+
+        if (person.IsGroup)
+        {
+            DrawMemberGroup(graphics, row, person.Label);
+            return;
+        }
+
+        var nickname = person.Nickname ?? person.Label;
+        var you = person.IsSelf;
 
         using (var paper = new SolidBrush(chosen ? Palette.SelectedOnLight : lstMembers.BackColor))
         {
@@ -681,7 +689,7 @@ public partial class ChatForm : Form
 
         TextRenderer.DrawText(
             graphics,
-            you ? nickname : line,
+            person.Label,
             lstMembers.Font,
             words,
             Palette.Heading,
@@ -747,13 +755,35 @@ public partial class ChatForm : Form
     }
 
     /// <summary>
-    /// Splits "Haitao (you)" into the person and the fact that they are you. The list has always carried the suffix
-    /// in its text; painting is what makes it something that can be drawn in another ink.
+    /// One of the two words the column is divided by: quiet, small, with the air of a label rather than a row of
+    /// the list - no disc, no status dot, no hairline. It is the fastest way the window says who to ask when
+    /// something is wrong, and a heading that wore a disc would read as a person with no name.
     /// </summary>
-    private static (string Nickname, bool IsYou) SplitSelf(string line)
-        => line.EndsWith(" (you)", StringComparison.Ordinal)
-            ? (line[..^" (you)".Length], true)
-            : (line, false);
+    private void DrawMemberGroup(Graphics graphics, Rectangle row, string label)
+    {
+        using (var paper = new SolidBrush(lstMembers.BackColor))
+        {
+            graphics.FillRectangle(paper, row);
+        }
+
+        TextRenderer.DrawText(
+            graphics,
+            label,
+            lstMembers.Font,
+            new Rectangle(row.Left + 10, row.Top, row.Width - 20, row.Height),
+            Palette.Quiet,
+            Color.Transparent,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+
+    /// <summary>A word about the list is not a row in it: pointing at "Clients" chooses nothing.</summary>
+    private void LstMembers_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (MemberGroups.IsGroup(lstMembers.SelectedItem))
+        {
+            lstMembers.ClearSelected();
+        }
+    }
 
     /// <summary>The same name gets the same disc, in every window and across a refresh.</summary>
     private static Color DiscOf(string nickname)
@@ -976,9 +1006,13 @@ public partial class ChatForm : Form
     {
         lstMembers.BeginUpdate();
         lstMembers.Items.Clear();
-        foreach (var user in Service.Members)
+
+        // Grouped, as the mockup writes the column: the person hosting the room, then everybody else, each under a
+        // quiet word. The two windows used to hold the same people in the same order and say nothing about who runs
+        // the chat, which is the one thing a person reading that column wants when a file has stopped moving.
+        foreach (var row in MemberGroups.RowsOf(Service))
         {
-            lstMembers.Items.Add(user.Nickname == Service.Nickname ? $"{user.Nickname} (you)" : user.Nickname);
+            lstMembers.Items.Add(row);
         }
 
         lstMembers.EndUpdate();

@@ -106,8 +106,12 @@ public class ChatFormTests
 
             Assert.True(send.Enabled);
             Assert.True(message.Enabled);
-            Assert.Equal(service.Members.Select(u => u.Nickname), members.Items.Cast<string>().Select(n => n.Replace(" (you)", string.Empty)));
-            Assert.Contains("Victory (you)", members.Items.Cast<string>());
+            Assert.Equal(
+                service.Members.Select(u => u.Nickname),
+                members.Items.Cast<Lantern.UI.MemberGroups.Row>()
+                    .Where(row => !row.IsGroup)
+                    .Select(row => row.Label.Replace(" (you)", string.Empty)));
+            Assert.Contains("Victory (you)", members.Items.Cast<Lantern.UI.MemberGroups.Row>().Select(row => row.Label));
         });
     }
 

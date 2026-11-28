@@ -42,6 +42,13 @@ public class MemberColumnTests
 
             for (var row = 0; row < members.Items.Count; row++)
             {
+                if (Lantern.UI.MemberGroups.IsGroup(members.Items[row]))
+                {
+                    // One of the two words the column is divided by. It wears no disc and no dot, and
+                    // MemberGroupsTests asks about that on purpose.
+                    continue;
+                }
+
                 var area = RowOf(members, row);
 
                 // The disc: a solid shape at the left of the row, wide enough to be a disc and not a smudge. The
@@ -64,8 +71,13 @@ public class MemberColumnTests
 
             // The rows are divided by hairlines rather than framed, which is how the mockup keeps a list of
             // people on the window's own paper from looking like a stack of cards.
+            // Under the first *person*, not the first row: the word over them is not divided from the person it
+            // is over, and a line there would make the heading look like another member with no name.
+            var firstPerson = Enumerable.Range(0, members.Items.Count)
+                .First(index => !Lantern.UI.MemberGroups.IsGroup(members.Items[index]));
+
             Assert.True(
-                LongestRun(shot, new Rectangle(8, RowOf(members, 0).Bottom - 2, members.Width - 16, 3), notPaper: false, colour: Palette.Mist) > members.Width / 2,
+                LongestRun(shot, new Rectangle(8, RowOf(members, firstPerson).Bottom - 2, members.Width - 16, 3), notPaper: false, colour: Palette.Mist) > members.Width / 2,
                 "there is no hairline under the first member");
 
             form.Dispose();
@@ -85,6 +97,11 @@ public class MemberColumnTests
 
             for (var row = 0; row < members.Items.Count; row++)
             {
+                if (Lantern.UI.MemberGroups.IsGroup(members.Items[row]))
+                {
+                    continue;
+                }
+
                 // Connected is the plain state, and the mockup marks it with a dot rather than a word: a dot is
                 // an icon, so the sheet's "pair a colour with a label or icon" is met, and the fifteen members of
                 // a room do not each need the word "connected" spelled out.
@@ -172,7 +189,11 @@ public class MemberColumnTests
 
             var members = (ListBox)Find(form, "lstMembers");
 
-            Assert.Equal(3, members.Items.Count);
+            // Three people, which is not the same number as rows in the column: the column is divided by who is
+            // hosting, and the two words it divides them with are rows too (MemberGroupsTests counts those).
+            var listed = MemberGroups.People(members.Items.Cast<object>().ToList()).Count;
+
+            Assert.Equal(3, listed);
             Assert.Contains("Haitao (you)", members.Items.Cast<object>().Select(row => row.ToString()));
             Assert.Contains("User 2", members.Items.Cast<object>().Select(row => row.ToString()));
 
@@ -199,7 +220,7 @@ public class MemberColumnTests
                 Thread.Sleep(10);
             }
 
-            Assert.Equal(2, members.Items.Count);
+            Assert.Equal(2, MemberGroups.People(members.Items.Cast<object>().ToList()).Count);
             Assert.DoesNotContain("User 3", members.Items.Cast<object>().Select(row => row.ToString()));
 
             // The header counts them, which is the one number anybody wants from that column.

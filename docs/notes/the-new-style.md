@@ -863,6 +863,31 @@ the tool is on instead of hedging.
 One trap worth writing down: `Color.FromArgb(0, 0, 0)` does not compare equal to `Color.Black`. A `Color` carries a
 name and a state as well as three numbers, and `==` compares the whole thing. The claim reads `ToArgb()`.
 
+## The members column is divided by who is hosting
+
+The mock writes two quiet words in that column - <c>Host</c> over one person, <c>Clients</c> over the rest - and
+the window had been listing four identical rows and saying nothing about which one to ask when a file stopped
+moving.
+
+**How a client window knows.** It was never told, and nothing had to be added to the wire: the host holds a
+connection to its own chat and that connection is named - <c>LocalParticipant.Id</c>, "the id reserved for the
+host's own window" - and a MEMBER_LIST frame carries the connection id of every member in it. The host is the
+member holding that connection, whichever window is asking. On the host's own window the same fact is known
+directly; both readings are allowed, and neither is the nickname match, because two people in a room can share a
+name and the domain was written knowing that.
+
+**Why the words live in the list rather than beside it.** The column is painted by hand already, so a heading can
+be a row of its own: one list, one scroll bar, one measure of a row, and a screen reader reading the column hears
+"Host", "Haitao (you)", "Clients", "User 2" in order. A label is drawn in <c>Palette.Quiet</c> with no disc, no
+status dot and no hairline under it - a heading wearing a disc would read as a member with no name, which is the
+confusion the division exists to remove. Pointing at one chooses nothing: the list clears that selection the
+moment it lands.
+
+Three claims about the column had to be re-asked, and one about the whole window. They used to count rows and
+treat every row as a person; they now ask about people, and the two words are counted separately, so a grouping
+that swallowed a member would still be caught. The hairline claim moved from "under the first row" to "under the
+first person": a line under the heading would make it look like another member.
+
 ## The window wears its role
 
 The mock's title band carries the name of the program and a pill beside it: pale amber #FDF1DC, the word HOST in

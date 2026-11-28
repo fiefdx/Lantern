@@ -400,6 +400,7 @@ partial class ChatForm
         lstMembers.IntegralHeight = false;
         lstMembers.ItemHeight = 34;
         lstMembers.DrawItem += LstMembers_DrawItem;
+        lstMembers.SelectedIndexChanged += LstMembers_SelectedIndexChanged;
         lstMembers.Location = new Point(814, 38);
         lstMembers.Name = "lstMembers";
         lstMembers.Size = new Size(164, 413);
