@@ -53,12 +53,19 @@ public class TranscriptLayoutTests
         Assert.Contains("14:05", TranscriptStyle.Headline(message), StringComparison.Ordinal);
 
         // ...and the date, which is what answers "was that today?", belongs to the day rather than to every entry:
-        // it is named once, in the middle of the card, where the day changes. Named in the reader's own words for a
-        // day - which is why the format is asserted rather than the English, and why TranscriptTypesettingTests
-        // checks the divider actually lands in the window rather than this test restating it.
+        // it is named once, in the middle of the card, where the day changes.
+        //
+        // This claim used to say the opposite: that the day is named "in the reader's own words", formatted with
+        // CurrentCulture. That is what put 星期六, 28 十一月 at the top of an English conversation on a Chinese
+        // Windows - two languages on one card, in writing nobody chose - and the window's own words are English,
+        // as the mockups are. The format is still asserted rather than the English spelling, so the claim is about
+        // the day being named in words at all; OneLanguageTests is where the language itself is pinned.
         Assert.Equal(
-            SentAt.ToString(TranscriptStyle.DayFormat, System.Globalization.CultureInfo.CurrentCulture),
+            SentAt.ToString(TranscriptStyle.DayFormat, System.Globalization.CultureInfo.InvariantCulture),
             TranscriptStyle.Day(SentAt));
+        Assert.True(
+            TranscriptStyle.Day(SentAt).All(character => character < 128),
+            $"the day is named in the machine's language after all: \"{TranscriptStyle.Day(SentAt)}\"");
         Assert.Contains("dddd", TranscriptStyle.DayFormat, StringComparison.Ordinal);
         Assert.Contains("MMMM", TranscriptStyle.DayFormat, StringComparison.Ordinal);
 

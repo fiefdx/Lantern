@@ -38,7 +38,7 @@ public static class TranscriptStyle
 
     /// <summary>The words a day is named by, written once where the day changes.</summary>
     public static string Day(DateTime sentAt)
-        => sentAt.ToString(DayFormat, System.Globalization.CultureInfo.CurrentCulture);
+        => sentAt.ToString(DayFormat, Ui.Culture);
 
     /// <summary>
     /// Who said it. A notice has no sender, and that is why a notice is not written with a headline at all: the
@@ -56,7 +56,7 @@ public static class TranscriptStyle
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        return message.SentAt.ToString(ClockFormat, System.Globalization.CultureInfo.CurrentCulture);
+        return message.SentAt.ToString(ClockFormat, Ui.Culture);
     }
 
     /// <summary>Who and when, in the order the mockup draws them: the name, then the clock.</summary>

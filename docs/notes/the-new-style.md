@@ -802,6 +802,37 @@ hanging indent is not for. It is `PersonMark.Size + 4 + 22` now: the mark, the s
 step the words take past the name. The mock keeps that step (its names at 52 and the words under them at 68); the
 window had simply stopped keeping it, and only a test that measures two x positions could notice.
 
+## The window speaks one language
+
+Reported as a defect in the conversation: an English transcript, opened on a Chinese Windows, opened its day as
+星期六, 28 十一月. No string in this program is Chinese - every literal is English, and the mockups it is built from
+are English. The Chinese came from the machine: `TranscriptStyle.Day` and `HeadlineClock` formatted with
+`CurrentCulture`, so the calendar words came from wherever Windows had been set up.
+
+The window has a culture of its own now (`Ui.Culture`, the invariant one, whose day and month names are the
+English the mockups show and whose digits are ASCII everywhere), applied to the thread the window starts on in
+`Program.Main` and asked for by name at the two places that turn a date into words. It is set on the thread rather
+than the process because words are made on the thread that shows them, and a process-wide default is something
+other code cannot undo - which a test discovered the hard way when one call leaked into its neighbours.
+
+### This supersedes an earlier decision, and it is worth saying which
+
+`TranscriptLayoutTests.TheTranscriptSaysWhatDayItWasAndWhatTimeItWas` used to assert the opposite, in these words:
+the day is "named in the reader's own words for a day - which is why the format is asserted rather than the
+English". That was a reasonable position while the rest of the window was the only thing in the card. It stopped
+being reasonable the moment the card had two languages on it, chosen by nobody. The claim is restated: the format
+is still asserted (naming a day in words is the point), and the language is pinned in `OneLanguageTests`.
+
+### The half that is not the window's
+
+What people typed arrives in the language they typed it. `WhatPeopleTypeArrivesInTheLanguageItWasTypedIn` keeps
+"Xin chào 已连接" intact in the transcript, and it exists to stop anyone fixing the chrome with a filter: the
+window belongs to one language, the people talking in it do not, and a window that rewrote other people's messages
+to match its own buttons would be editing what they said.
+
+Two claims went red before the change, and the second is the reported symptom verbatim: `the divider the window
+wrote reads "星期六, 28 十一月" on a Chinese (China) machine`.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
