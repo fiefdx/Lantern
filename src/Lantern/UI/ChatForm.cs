@@ -1259,8 +1259,9 @@ public partial class ChatForm : Form
             return;
         }
 
-        // Automatic carries no colour, so the run says nothing about colour, which is not the same as saying the
-        // colour it happens to look like here (T12.1): the reader's own window decides that.
+        // Every entry names a colour, so the run says what it was given. A run that says nothing about colour is
+        // still a thing that exists - it arrives from a peer that says nothing (T12.1) - but nothing in this menu
+        // makes one.
         brush = brush with { Color = ComposerStyle.Hex((Color?)item.Tag) };
 
         FormatSelection(run => run with { Color = brush.Color });
@@ -1342,11 +1343,15 @@ public partial class ChatForm : Form
         btnSize.Font = ComposerStyle.SizeFont(txtMessage.Font, here.Size);
         // The colour the tool is wearing, or the colour it is on: black. Not SystemColors.ControlText, which is a
         // colour the machine picks, and this window has stopped asking the machine to pick colours for it.
-        btnColor.ForeColor = ComposerStyle.Colour(here.Color) ?? ComposerStyle.Default.Color!.Value;
+        var ink = ComposerStyle.Colour(here.Color) ?? ComposerStyle.Default.Color!.Value;
 
-        // And the menus say where they are when they open, for the same reason the buttons do.
+        btnColor.ForeColor = ink;
+
+        // And the menus say where they are when they open, for the same reason the buttons do. The colour menu
+        // marks the ink the words stand in, not what the wire was told: words nobody coloured stand in this
+        // window's black, and that is what the menu says - which is also what the button beside it says.
         Mark(menuSizes?.Items, item => (int)item.Tag! == here.Size);
-        Mark(menuColors?.Items, item => ComposerStyle.Hex((Color?)item.Tag) == here.Color);
+        Mark(menuColors?.Items, item => (item.Tag as Color?)?.ToArgb() == ink.ToArgb());
 
         static void ShowTool(Button tool, bool on) => tool.BackColor = on ? ComposerStyle.ToolOnColor : ComposerStyle.ToolOffColor;
 

@@ -56,9 +56,11 @@ public static class ComposerStyle
     public static IReadOnlyList<Ink> Palette { get; } =
     [
         // Black first, because it is what the box writes words in when nothing has been chosen. The word
-        // "Automatic" used to stand at the front of this list, which made the tool's default a statement about the
-        // machine rather than a colour a person could see: they had to choose an entry to find out what unchosen
-        // words look like, and the answer was "the colour of whichever window reads them".
+        // "Automatic" used to stand in this list, at the front and later at the end, which made one offering of a
+        // colour tool a statement about the machine rather than a colour a person could see: choosing it put
+        // nothing on the wire, and what the words then looked like was settled by whichever window read them. The
+        // absence is still real - a run may arrive saying nothing about colour, and StyledTranscriptTests says what
+        // a window does then - but it is not something to reach for from a menu of colours.
         new Ink("Black", Color.FromArgb(0x00, 0x00, 0x00)),
         new Ink("Red", Color.FromArgb(0xC0, 0x00, 0x00)),
         new Ink("Orange", Color.FromArgb(0xC0, 0x60, 0x00)),
@@ -66,7 +68,6 @@ public static class ComposerStyle
         new Ink("Blue", Color.FromArgb(0x00, 0x00, 0xC0)),
         new Ink("Purple", Color.FromArgb(0x70, 0x30, 0xA0)),
         new Ink("Pink", Color.FromArgb(0xC0, 0x00, 0x80)),
-        new Ink("Automatic", null),
     ];
 
     /// <summary>The colour the tool is on before anybody chooses one.</summary>

@@ -589,13 +589,12 @@ public class StyledComposerTests
             var items = Menu(form, "btnColor").Items.Cast<ToolStripMenuItem>().ToList();
 
             // Every colour the composer can put on the wire is offered, each in the colour it stands for: black
-            // first, because it is what the box writes words in when nothing has been chosen, and Automatic last,
-            // because it is the one entry that is not a colour at all. A menu offering three of six leaves the rest
-            // to be found by cycling, which is what this replaced.
-            Assert.Equal(["Black", "Red", "Orange", "Green", "Blue", "Purple", "Pink", "Automatic"],
+            // first, because it is what the box writes words in when nothing has been chosen. A menu offering
+            // three of six leaves the rest to be found by cycling, which is what this replaced.
+            Assert.Equal(["Black", "Red", "Orange", "Green", "Blue", "Purple", "Pink"],
                 items.Select(i => i.Text));
 
-            foreach (var item in items.Where(i => i.Text != "Automatic"))
+            foreach (var item in items)
             {
                 Assert.Equal(item.Text, Palette().Single(p => p.Value == Hex(item.ForeColor)).Key);
             }
@@ -655,26 +654,63 @@ public class StyledComposerTests
         });
     }
 
+    /// <summary>
+    /// The colour menu holds colours. It used to close with the word "Automatic", which is not a colour but a
+    /// statement about the machine: choosing it put nothing on the wire, and what the words then looked like was
+    /// settled by whichever window read them.
+    /// <para>
+    /// The absence itself is not withdrawn - a run that says nothing about colour is still what arrives from a peer
+    /// that says nothing, and StyledTranscriptTests pins that such words are written in the reading window's own
+    /// ink. What is withdrawn is the offer of it, in a menu where every other entry is a colour somebody can see.
+    /// </para>
+    /// </summary>
     [Fact]
-    public void AutomaticColorIsTheOneThatSaysNothing()
+    public void TheColorMenuOffersNothingThatIsNotAColor()
     {
         Sta.Run(() =>
         {
-            var service = new FakeChatService("Haitao");
-            using var form = new Lantern.UI.HostForm(service);
+            using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
+            var items = Menu(form, "btnColor").Items.Cast<ToolStripMenuItem>().ToList();
+
+            Assert.True(
+                items.All(item => item.Tag is Color),
+                $"the colour menu offers {items.Count(i => i.Tag is not Color)} entries carrying no colour: {string.Join(", ", items.Where(i => i.Tag is not Color).Select(i => i.Text))}");
+
+            Assert.True(
+                items.All(item => !string.Equals(item.Text, "Automatic", StringComparison.OrdinalIgnoreCase)),
+                "the colour menu still offers the word Automatic");
+        });
+    }
+
+    /// <summary>
+    /// The menu marks the ink the words are in, which for words nothing has been said about is this window's own
+    /// black. The tool's face already wears black for that reason; a menu marking nothing would disagree with the
+    /// button it opens from.
+    /// </summary>
+    [Fact]
+    public void TheColorMenuMarksTheInkTheWordsAreIn()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
             var box = Box(form);
 
             Enter(form);
-            box.Text = "back to the window's own";
-            box.Select(0, 4);
-            Pick(form, "btnColor", "Blue");
-            box.Select(0, 4);
-            Pick(form, "btnColor", "Automatic");
-            Send(form);
+            box.Text = "plain and coloured";
+            box.Select(0, 5);
 
-            // Automatic is not a colour, it is the absence of one. On the wire an absence is an empty field, not a
-            // hex code that matches one person's theme and misarrives as another's.
-            Assert.All(Styles(service, "back to the window's own"), style => Assert.Null(style.Color));
+            Assert.True(
+                Item(form, "btnColor", "Black").Checked,
+                "words nobody has coloured are not marked black, which is the ink they stand in");
+
+            box.Select(0, 5);
+            Pick(form, "btnColor", "Blue");
+
+            Assert.True(Item(form, "btnColor", "Blue").Checked, "the colour just chosen is not the one the menu marks");
+            Assert.False(Item(form, "btnColor", "Black").Checked, "the menu marks black under words that are blue");
+
+            box.Select(11, 8);
+            Assert.True(Item(form, "btnColor", "Black").Checked, "the words left uncoloured lost their mark when the menu moved elsewhere");
         });
     }
 
