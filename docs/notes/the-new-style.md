@@ -809,6 +809,20 @@ index it used already steps over the mark (a picture the control hands back as a
 own on top of that landed on the middle of the sender's name, 21 px further along. A claim can be satisfied by the
 very sloppiness it is meant to catch.
 
+### And they stand in the corner of the column
+
+The strip holding them was 112 dots wide, docked to the right edge of the header, with its buttons laid out from
+its left edge - so the marks finished 51 dots short of the room list they manage (61 for the client's Leave
+button), and read as furniture of the heading rather than controls of the list.
+
+The strip is now as wide as the buttons in it: `ChatForm.FitRoomActions` adds their widths and margins up once,
+after the role has put them in, and the strip's own right inset went to zero so its right edge is the header's
+right edge, which is the list's right edge. `AutoSize` on the flow panel is still the wrong tool, for the reason
+already written above - docked right, it keeps its left edge and grows out through the right.
+
+Measured afterwards: a rail 190 dots wide, a strip of 58, and the list's right edge and the strip's right edge both
+at 190.
+
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes

@@ -335,6 +335,56 @@ public class RoomRailTests
         });
     }
 
+    /// <summary>
+    /// Where the two management buttons stand. The mock puts its "+" in the corner at the right of the ROOMS
+    /// heading, and the pair arrived left-grouped inside a strip that is itself docked to the right: fifty-four
+    /// dots of empty strip to their right, which reads as if they belonged to the label rather than to the column,
+    /// and on the client's narrower strip it pushed the Leave button towards the middle of the window.
+    /// </summary>
+    [Fact]
+    public void TheRoomButtonsStandInTheRightHandCornerOfTheRail()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.Show();
+            Settle(form);
+
+            var added = OnScreen(Control(form, "btnNew"));
+            var bin = OnScreen(Control(form, "btnDelete"));
+            var rooms = OnScreen(Control(form, "lstRooms"));
+
+            // The pair ends where the list under it ends. Within a few pixels, because the strip and the list are
+            // inset from the rail by their own margins and nobody is asking those two insets to be identical.
+            Assert.True(
+                Math.Abs(rooms.Right - bin.Right) <= 4,
+                $"the bin ends {bin.Right} and the room list ends {rooms.Right}: the buttons are {rooms.Right - bin.Right} px short of the right side of the column they manage");
+
+            Assert.True(
+                added.Right <= bin.Left + 1,
+                $"the plus (right edge {added.Right}) and the bin (left edge {bin.Left}) are not side by side");
+        });
+    }
+
+    /// <summary>The client's strip holds one word button, and it belongs in the same corner.</summary>
+    [Fact]
+    public void TheLeaveButtonStandsInTheRightHandCornerOfTheRail()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new ClientForm(new FakeChatService("Haitao"));
+            form.Show();
+            Settle(form);
+
+            var leave = OnScreen(Control(form, "btnLeave"));
+            var rooms = OnScreen(Control(form, "lstRooms"));
+
+            Assert.True(
+                Math.Abs(rooms.Right - leave.Right) <= 4,
+                $"the Leave button ends {leave.Right} and the room list ends {rooms.Right}: it is {rooms.Right - leave.Right} px short of the right side of the column it manages");
+        });
+    }
+
     private static void Settle(Form form)
     {
         form.BringToFront();

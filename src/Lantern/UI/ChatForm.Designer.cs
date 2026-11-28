@@ -311,7 +311,11 @@ partial class ChatForm
         pnlRoomActions.Dock = DockStyle.Right;
         pnlRoomActions.FlowDirection = FlowDirection.LeftToRight;
         pnlRoomActions.Location = new Point(178, 0);
-        pnlRoomActions.Margin = new Padding(0, 0, 6, 0);
+
+        // No inset of its own: the strip ends where the header ends, which is where the room list under it ends, so
+        // the buttons line up with the column they manage. ChatForm.FitRoomActions makes the strip the width of the
+        // buttons in it, so nothing is left of them but the "Rooms" label.
+        pnlRoomActions.Margin = new Padding(0, 0, 0, 0);
         pnlRoomActions.Name = "pnlRoomActions";
 
         // Not AutoSize: a flow panel docked to the right and told to size itself to its contents keeps its left

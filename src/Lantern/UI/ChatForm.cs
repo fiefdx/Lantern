@@ -920,6 +920,28 @@ public partial class ChatForm : Form
         ShowMembers();
     }
 
+    /// <summary>
+    /// Makes the room buttons' strip exactly as wide as the buttons in it.
+    /// </summary>
+    /// <remarks>
+    /// The strip is docked to the right edge of the rail's header, so a strip wider than its buttons leaves them
+    /// standing at the strip's left - fifty-one dots short of the column they manage, which reads as though they
+    /// belonged to the heading rather than to the list. AutoSize would be the obvious answer and is the wrong one:
+    /// a flow panel docked right and told to size itself keeps its left edge and grows out through the right. The
+    /// width is therefore added up here, once, after the role has put its buttons in.
+    /// </remarks>
+    protected void FitRoomActions()
+    {
+        var across = 0;
+
+        foreach (Control button in pnlRoomActions.Controls)
+        {
+            across += button.Width + button.Margin.Horizontal;
+        }
+
+        pnlRoomActions.Width = Math.Max(0, across);
+    }
+
     // ---------------------------------------------------------- member list
 
     private void ShowMembers()

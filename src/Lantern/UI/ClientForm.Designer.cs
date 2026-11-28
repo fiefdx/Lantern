@@ -37,7 +37,7 @@ partial class ClientForm
         //
         btnLeave.AutoSize = true;
         btnLeave.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        btnLeave.Location = new Point(3, 3);
+        btnLeave.Margin = new Padding(0, 2, 0, 2);
         btnLeave.MinimumSize = new Size(34, 0);
         btnLeave.Name = "btnLeave";
         btnLeave.Size = new Size(52, 26);

@@ -36,6 +36,7 @@ public partial class HostForm : ChatForm
         // identical layout (compare Figures 3 and 4).
         pnlRoomActions.Controls.Add(btnNew);
         pnlRoomActions.Controls.Add(btnDelete);
+        FitRoomActions();
 
         // Both are a raised dark shape on the rail rather than a chip the size of the control, and the rail is what
         // shows through their corners.

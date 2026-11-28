@@ -39,7 +39,7 @@ partial class HostForm
         // A square with a mark in it, as the mockup draws it, rather than a chip the width of the word "New":
         // the rail is a narrow column with two of these in a row of it. The words did not go - they moved to the
         // AccessibleName, where a screen reader says them, and the tooltip, where a hovering pointer reads them.
-        btnNew.Location = new Point(3, 3);
+        btnNew.Margin = new Padding(0, 2, 6, 2);
         btnNew.Name = "btnNew";
         btnNew.Size = new Size(26, 26);
         btnNew.TabIndex = 0;
@@ -59,7 +59,7 @@ partial class HostForm
         //
         // The bin, for the same reason as the plus. A plus and a bin are told apart at a glance in a rail this
         // narrow; two words of different lengths are not, and they push into the room list.
-        btnDelete.Location = new Point(35, 3);
+        btnDelete.Margin = new Padding(0, 2, 0, 2);
         btnDelete.Name = "btnDelete";
         btnDelete.Size = new Size(26, 26);
         btnDelete.TabIndex = 1;

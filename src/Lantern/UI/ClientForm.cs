@@ -32,6 +32,7 @@ public partial class ClientForm : ChatForm
     private void AddRoomButton()
     {
         pnlRoomActions.Controls.Add(btnLeave);
+        FitRoomActions();
 
         // The same shape as the host's two buttons: the rail is the surface, and the corners show it.
         DialogChrome.Round(btnLeave, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
