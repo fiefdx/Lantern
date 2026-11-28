@@ -255,7 +255,7 @@ public static class DialogChrome
     {
         var text = button.Text ?? string.Empty;
 
-        if (button.Image is not { } picture || text.Length == 0)
+        if (button.Image is not { } picture)
         {
             TextRenderer.DrawText(
                 graphics,
@@ -264,6 +264,21 @@ public static class DialogChrome
                 button.ClientRectangle,
                 ink,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+            return;
+        }
+
+        if (text.Length == 0)
+        {
+            // A mark on its own, with nothing beside it. The flat button painted its own image before this handler
+            // filled the shape over the top, so the mark is drawn here - centred, at the size it was made, which is
+            // the size the caller made it for the screen it is going onto.
+            graphics.DrawImage(
+                picture,
+                (button.Width - picture.Width) / 2,
+                (button.Height - picture.Height) / 2,
+                picture.Width,
+                picture.Height);
 
             return;
         }

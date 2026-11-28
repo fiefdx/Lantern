@@ -176,6 +176,215 @@ public class RoomRailTests
         });
     }
 
+    /// <summary>
+    /// The rail's room buttons are marks rather than words.
+    /// </summary>
+    /// <remarks>
+    /// <c>Chat window — redesign@1x.png</c> puts a "+" in a rounded square at the right of the ROOMS heading -
+    /// filled #22385A (<see cref="Palette.SelectedOnDark"/>) on the Midnight rail, the mark in #DDE3EA
+    /// (<see cref="Palette.OnDark"/>). Two reasons the mock is right and the words were wrong: the rail is a narrow
+    /// column with two buttons in a row of it, where "New" and "Delete" take the room a room name needs; and a
+    /// button that says "New" in English says it in the machine's language, which is the one thing the window
+    /// stopped doing when it chose its own culture. The words have not gone - they are where a person who cannot
+    /// see the screen and a person hovering the pointer both get them: <see cref="Control.AccessibleName"/> and the
+    /// tooltip.
+    /// </remarks>
+    [Theory]
+    [InlineData("btnNew")]
+    [InlineData("btnDelete")]
+    public void TheRoomButtonsSayNothing(string name)
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var button = (Button)Control(form, name);
+
+            Assert.True(
+                button.Text.Length == 0,
+                $"{name} still reads \"{button.Text}\": the rail's buttons are drawn as marks");
+
+            Assert.True(
+                !string.IsNullOrWhiteSpace(button.AccessibleName),
+                $"{name} has no AccessibleName - a button with no words has to say what it does somewhere a screen reader can read it");
+        });
+    }
+
+    /// <summary>
+    /// The mark on the add button is a plus: two arms crossing at the middle of the button.
+    /// </summary>
+    [Fact]
+    public void TheAddButtonIsDrawnAsAPlus()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var button = (Button)Control(form, "btnNew");
+
+            using var shot = Shot(button);
+
+            var middleX = button.Width / 2;
+            var middleY = button.Height / 2;
+
+            Assert.True(
+                IsLight(shot.GetPixel(middleX, middleY)),
+                $"the middle of the add button is #{shot.GetPixel(middleX, middleY).ToArgb() & 0xFFFFFF:X6}: a plus crosses there");
+
+            Assert.True(
+                RowRun(shot, middleY) >= 8,
+                $"the add button's horizontal arm is {RowRun(shot, middleY)} dots across");
+
+            Assert.True(
+                ColumnRun(shot, middleX) >= 8,
+                $"the add button's vertical arm is {ColumnRun(shot, middleX)} dots down");
+        });
+    }
+
+    /// <summary>
+    /// The mark on the remove button is a bin: a lid across the top and hollow beneath it, so it cannot be
+    /// mistaken for the plus beside it.
+    /// </summary>
+    [Fact]
+    public void TheRemoveButtonIsDrawnAsABin()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var button = (Button)Control(form, "btnDelete");
+
+            using var shot = Shot(button);
+
+            var middleX = button.Width / 2;
+            var middleY = button.Height / 2;
+
+            Assert.True(
+                !IsLight(shot.GetPixel(middleX, middleY)),
+                $"the middle of the remove button is lit: #new and #delete would look alike at a glance in a narrow rail");
+
+            // The lid: ink across a row in the upper half of the button. The mark is drawn at its own size in the
+            // middle of the button, so the row it lands on is the mark's business, not this claim's.
+            var lid = 0;
+
+            for (var y = button.Height / 5; y < button.Height / 2; y++)
+            {
+                lid = Math.Max(lid, RowRun(shot, y));
+            }
+
+            Assert.True(lid >= 7, $"the remove button has no lid across its top: its widest lit run up there is {lid} dots");
+
+            // The body: ink down each side, and air between them.
+            var left = 0;
+            var right = 0;
+
+            for (var x = button.Width / 4; x < button.Width * 3 / 4; x++)
+            {
+                if (IsLight(shot.GetPixel(x, middleY)))
+                {
+                    if (x < middleX)
+                    {
+                        left++;
+                    }
+                    else
+                    {
+                        right++;
+                    }
+                }
+            }
+
+            Assert.True(
+                left > 0 && right > 0,
+                $"the remove button's body has {left} dots of ink on its left and {right} on its right - a bin has sides");
+        });
+    }
+
+    /// <summary>
+    /// The add button stands out from the rail it is cut into, as the mock has it.
+    /// </summary>
+    [Fact]
+    public void TheAddButtonIsFilledAsTheMockFillsIt()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var button = (Button)Control(form, "btnNew");
+
+            using var shot = Shot(button);
+
+            // The fill has to be the most common thing in the square, which is how a mark, a focus ring and four
+            // rounded corners are all allowed to be in the way of a single pixel.
+            var filled = Count(shot, new Rectangle(0, 0, button.Width, button.Height), Palette.SelectedOnDark);
+
+            Assert.True(
+                filled >= button.Width * button.Height / 3,
+                $"of the {button.Width * button.Height} pixels in the add button, {filled} are the mock's fill #{Palette.SelectedOnDark.ToArgb() & 0xFFFFFF:X6} - the rail it is cut into is #{Palette.Midnight.ToArgb() & 0xFFFFFF:X6}");
+        });
+    }
+
+    private static void Settle(Form form)
+    {
+        form.BringToFront();
+        form.Activate();
+
+        for (var i = 0; i < 20; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+    }
+
+    private static Bitmap Shot(Button button)
+    {
+        var shot = new Bitmap(button.Width, button.Height);
+        button.DrawToBitmap(shot, new Rectangle(0, 0, button.Width, button.Height));
+
+        return shot;
+    }
+
+    private static bool IsLight(Color colour) => colour.G >= 150 && colour.B >= 140;
+
+    private static int RowRun(Bitmap shot, int y)
+    {
+        var best = 0;
+        var run = 0;
+
+        for (var x = 0; x < shot.Width; x++)
+        {
+            run = IsLight(shot.GetPixel(x, y)) ? run + 1 : 0;
+            best = Math.Max(best, run);
+        }
+
+        return best;
+    }
+
+    private static int ColumnRun(Bitmap shot, int x)
+    {
+        var best = 0;
+        var run = 0;
+
+        for (var y = 0; y < shot.Height; y++)
+        {
+            run = IsLight(shot.GetPixel(x, y)) ? run + 1 : 0;
+            best = Math.Max(best, run);
+        }
+
+        return best;
+    }
+
     private static void Check(Form form, params string[] names)
     {
         using (form)

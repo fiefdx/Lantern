@@ -339,4 +339,93 @@ public static class ToolIcons
 
         return bitmap;
     }
+
+    /// <summary>
+    /// A plus: two arms crossing in the middle of the square. The mark for "make another one", on the rail where the
+    /// rooms are listed. It is a mark rather than the word "New" because the rail is a narrow column with two
+    /// buttons in a row of it, and because a word in a button is the one place the machine's language can still get
+    /// into a window that has chosen its own.
+    /// </summary>
+    public static Bitmap Plus(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a plus smaller than ten pixels is a dot");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        var middle = pixels / 2f;
+        var arm = pixels * 0.31f;
+
+        // Heavier than a hairline: at sixteen dots a single-pixel cross reads as a smudge rather than as a mark,
+        // and this one sits on a dark fill where the eye expects mass.
+        using var pen = new Pen(ink, Math.Max(1.6f, pixels / 8f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+        };
+
+        graphics.DrawLine(pen, middle - arm, middle, middle + arm, middle);
+        graphics.DrawLine(pen, middle, middle - arm, middle, middle + arm);
+
+        return bitmap;
+    }
+
+    /// <summary>
+    /// A bin: a lid across the top and a body with sides and air in the middle. The mark for "take this one away".
+    /// </summary>
+    /// <remarks>
+    /// The hollow middle is not decoration. In a rail barely wider than two buttons, a plus and a bin are told apart
+    /// at a glance or not at all, and the one thing they cannot share is what is at their centre: ink for a plus,
+    /// nothing for a bin. The body is drawn as an open-topped can because a bin with a closed top is a box.
+    /// </remarks>
+    public static Bitmap Trash(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a bin smaller than ten pixels is a blob");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var pen = new Pen(ink, Math.Max(1.6f, pixels / 9f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round,
+        };
+
+        var left = pixels * 0.19f;
+        var right = pixels * 0.81f;
+        var lid = pixels * 0.31f;
+
+        // The lid, and the handle standing on it.
+        graphics.DrawLine(pen, left, lid, right, lid);
+        graphics.DrawLine(
+            pen,
+            pixels * 0.40f,
+            lid - (pixels * 0.10f),
+            pixels * 0.60f,
+            lid - (pixels * 0.10f));
+
+        // The body: down one side, across the bottom, up the other. Left open at the top, which is where the lid is.
+        var top = lid + (pixels * 0.10f);
+        var bottom = pixels * 0.82f;
+        var wall = pixels * 0.06f;
+
+        graphics.DrawLine(pen, left + wall, top, left + wall, bottom);
+        graphics.DrawLine(pen, left + wall, bottom, right - wall, bottom);
+        graphics.DrawLine(pen, right - wall, bottom, right - wall, top);
+
+        return bitmap;
+    }
 }

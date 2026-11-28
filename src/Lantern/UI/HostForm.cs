@@ -42,6 +42,14 @@ public partial class HostForm : ChatForm
         DialogChrome.Round(btnNew, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
         DialogChrome.Round(btnDelete, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
 
+        // The marks themselves: a plus for another room, a bin for the highlighted one. Drawn in code at the dots
+        // this screen uses, because a button's image is not scaled with the form - handed over at 16 pixels, it
+        // stays 16 pixels on a 150 percent screen and arrives as a small dark smudge.
+        var mark = Math.Max(12, (int)Math.Round(16 * (DeviceDpi / 96d)));
+
+        btnNew.Image = ToolIcons.Plus(mark, Palette.OnDark);
+        btnDelete.Image = ToolIcons.Trash(mark, Palette.OnDark);
+
         SetRoomEditingEnabled(Service.IsHost);
         btnNew.Enabled = Service.IsHost;
         btnDelete.Enabled = Service.IsHost;

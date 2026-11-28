@@ -36,17 +36,18 @@ partial class HostForm
         //
         // btnNew
         //
-        btnNew.AutoSize = true;
-        btnNew.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        // A square with a mark in it, as the mockup draws it, rather than a chip the width of the word "New":
+        // the rail is a narrow column with two of these in a row of it. The words did not go - they moved to the
+        // AccessibleName, where a screen reader says them, and the tooltip, where a hovering pointer reads them.
         btnNew.Location = new Point(3, 3);
-        btnNew.MinimumSize = new Size(34, 0);
         btnNew.Name = "btnNew";
-        btnNew.Size = new Size(34, 26);
+        btnNew.Size = new Size(26, 26);
         btnNew.TabIndex = 0;
 
         btnNew.FlatStyle = FlatStyle.Flat;
         btnNew.ForeColor = Palette.OnDark;
-        btnNew.Text = "New";
+        btnNew.Text = string.Empty;
+        btnNew.AccessibleName = "New room";
         toolTip.SetToolTip(btnNew, "Create a room (Ctrl+N)");
 
         // A button on a dark rail has to stop asking the visual style to paint itself, or its colour is set and
@@ -56,17 +57,17 @@ partial class HostForm
         //
         // btnDelete
         //
-        btnDelete.AutoSize = true;
-        btnDelete.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        btnDelete.Location = new Point(43, 3);
-        btnDelete.MinimumSize = new Size(34, 0);
+        // The bin, for the same reason as the plus. A plus and a bin are told apart at a glance in a rail this
+        // narrow; two words of different lengths are not, and they push into the room list.
+        btnDelete.Location = new Point(35, 3);
         btnDelete.Name = "btnDelete";
-        btnDelete.Size = new Size(52, 26);
+        btnDelete.Size = new Size(26, 26);
         btnDelete.TabIndex = 1;
 
         btnDelete.FlatStyle = FlatStyle.Flat;
         btnDelete.ForeColor = Palette.OnDark;
-        btnDelete.Text = "Delete";
+        btnDelete.Text = string.Empty;
+        btnDelete.AccessibleName = "Delete room";
         toolTip.SetToolTip(btnDelete, "Delete the highlighted room (Ctrl+D)");
         btnDelete.UseVisualStyleBackColor = false;
         btnDelete.Click += OnDeleteRoomClick;

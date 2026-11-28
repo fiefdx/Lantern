@@ -833,6 +833,39 @@ to match its own buttons would be editing what they said.
 Two claims went red before the change, and the second is the reported symptom verbatim: `the divider the window
 wrote reads "星期六, 28 十一月" on a Chinese (China) machine`.
 
+## The rail's room buttons are marks
+
+The mock puts a "+" in a rounded square at the right of the ROOMS heading - filled #22385A
+(`Palette.SelectedOnDark`) on the Midnight rail, the mark in `Palette.OnDark` - while the window had buttons that
+said "New" and "Delete". Three reasons the mock is right:
+
+- The rail is 112 dots across its action strip. "Delete" is 52 of them, and the room names one row below are
+  competing for the same few pixels.
+- A mark and its neighbour are told apart at a glance; two words of different lengths in a column that narrow are
+  not. The plus and the bin share nothing at their centres - ink for one, air for the other - and a test now
+  insists on exactly that, because it is the property that makes the pair readable.
+- A word in a button is a place the machine's language can still get into a window that has chosen its own. A
+  mark cannot.
+
+The words did not go: `btnNew.AccessibleName` is "New room" and `btnDelete`'s is "Delete room", and the tooltips
+they already had still say what the shortcut does. That is where a person who cannot see the screen gets them.
+
+### Three things that had to be done to put a picture in a button
+
+- `DialogChrome.Round` fills the button's shape in its `Paint` handler, which runs *after* the flat button has
+  drawn its own `Image` - so the mark was painted and then covered. `DrawWords` now draws the image itself when
+  the button has no text, centred at its own size.
+- WinForms does not scale a button's `Image` with the form, and does not grow the button for it either. A 16-pixel
+  mark handed over on a 150 percent screen stays 16 pixels inside a shape that has grown. The size is therefore
+  asked for at the screen: `Math.Round(16 * (DeviceDpi / 96d))`.
+- `AutoSize` went. A button that sizes itself to its text and has no text collapses to nothing, and the mock wants
+  a 26-dot square.
+
+Measuring the fill behind the mark turned out to need a weight rather than a pixel: the sample point first chosen,
+five dots in from the corner, sits on the focus ring - the button has focus, as the first control in the window
+does. The claim is now "the mock's fill is the most common colour in the square", which lets the mark, the ring and
+the four rounded corners be in the way.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
