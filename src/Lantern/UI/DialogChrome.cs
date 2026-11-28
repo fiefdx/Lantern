@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Lantern.UI;
@@ -390,6 +391,66 @@ public static class DialogChrome
     /// accent. The wash is not the message - the triangle and the words beside it are - which is the sheet's rule
     /// that a colour never stands on its own.
     /// </summary>
+    /// <summary>
+    /// Puts a field's line of words in the middle of the field rather than at the top of it.
+    /// <para>
+    /// A Windows edit control fills whatever height it is given and lays its first line at the top of that height,
+    /// so a field made taller than the words it holds - as the mockup's fields are, and as a field has to be to be
+    /// pointable - shows its words sitting on the floor. The control's own answer is the formatting rectangle:
+    /// EM_SETRECTNP moves the rectangle the text is laid out in and nothing else, and it works on a multiline
+    /// edit, which is why these one-line fields are marked multiline.
+    /// </para>
+    /// </summary>
+    public static void CentreLine(TextBox field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (!field.IsHandleCreated)
+        {
+            return;
+        }
+
+        var height = field.ClientSize.Height;
+        var line = field.Font.Height;
+
+        if (height <= line)
+        {
+            return;
+        }
+
+        var inset = (height - line) / 2;
+
+        // Asked for before it is moved, for two reasons: the rectangle the control chose carries its own insets at
+        // the sides, which are nobody's business to change; and a rectangle the edit has not worked out yet is not
+        // one it will accept a replacement for - setting it straight from thin air does nothing at all.
+        var area = new RECT();
+
+        SendMessage(field.Handle, EmGetRect, IntPtr.Zero, ref area);
+
+        // Not the mirror of the top: the edit refuses a rectangle no taller than one line, and a field only a line
+        // or two taller than its words produces exactly that when the inset is applied to both edges. The bottom
+        // gets its line and a little air, and the control clamps the rest.
+        area.Top = inset;
+        area.Bottom = Math.Min(height, inset + line + 4);
+
+        SendMessage(field.Handle, EmSetRect, IntPtr.Zero, ref area);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref RECT lParam);
+
+    private const int EmGetRect = 0x00B2;
+    private const int EmSetRect = 0x00B3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     public static void WarningBadge(Control surface, PaintEventArgs e)
     {
         var side = Math.Min(surface.Width, surface.Height);

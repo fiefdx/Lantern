@@ -21,6 +21,75 @@ namespace Lantern.Tests;
 [Collection("One window at a time")]
 public sealed class StartWindowStyleTests
 {
+    /// <summary>
+    /// The same claim the dialogs make: a field taller than the line it holds has to move that line into the middle
+    /// of itself, or the words sit on the floor of the box and the box reads as two pixels too tall.
+    /// </summary>
+    [Fact]
+    public void TheWordsTypedIntoTheNameFieldStandInTheMiddleOfIt()
+    {
+        Sta.Run(() =>
+        {
+            using var window = new Lantern.UI.StartupForm();
+            window.TopMost = true;
+            window.StartPosition = FormStartPosition.Manual;
+            window.Location = new Point(90, 90);
+            window.Show();
+
+            Pump();
+
+            var field = (TextBox)Painting.Require(window, "txtNickname");
+
+            field.Focus();
+            field.Text = "Haitao";
+
+            Pump();
+
+            using var shot = Painting.Painted(field);
+
+            var first = -1;
+            var last = -1;
+
+            for (var y = 0; y < shot.Height; y++)
+            {
+                var ink = 0;
+
+                for (var x = 0; x < shot.Width; x++)
+                {
+                    var here = shot.GetPixel(x, y);
+
+                    if (here.R + here.G + here.B < 420)
+                    {
+                        ink++;
+                    }
+                }
+
+                if (ink == 0)
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = y;
+                }
+
+                last = y;
+            }
+
+            Assert.True(first >= 0, "the name field shows no words at all");
+
+            var middle = (first + last) / 2;
+            var centre = (shot.Height - 1) / 2;
+
+            Assert.True(
+                Math.Abs(middle - centre) <= 2,
+                $"the words run from {first} to {last} in a field {shot.Height} dots tall: their middle is {middle}, the field's is {centre}");
+
+            window.Dispose();
+        });
+    }
+
     [Fact]
     public void TheWindowIntroducesTheProgram()
     {

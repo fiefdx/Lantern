@@ -47,6 +47,23 @@ public partial class NewRoomDialog : Form
         Present(title, initial);
     }
 
+    /// <summary>
+    /// The field holds one line in a box taller than that line, so the line is moved into the middle of the box.
+    /// </summary>
+    private void CentreFieldName(object? sender, EventArgs e) => DialogChrome.CentreLine(txtRoomName);
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+
+        // Once the window exists the field has its real height, and it is asked again whenever that height
+        // changes: the inset is half of whatever the difference between field and line happens to be now.
+        txtRoomName.ClientSizeChanged -= CentreFieldName;
+        txtRoomName.ClientSizeChanged += CentreFieldName;
+
+        CentreFieldName(this, EventArgs.Empty);
+    }
+
     private void Present(string title, string initial)
     {
         AppIcon.Apply(this);

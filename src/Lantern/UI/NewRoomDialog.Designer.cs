@@ -123,7 +123,12 @@ partial class NewRoomDialog
         //
         txtRoomName.BackColor = Palette.Card;
         txtRoomName.BorderStyle = BorderStyle.None;
+        // The field holds one line, and the control that can be told where that line sits is the multiline edit:
+        // its formatting rectangle (DialogChrome.CentreLine) is the only way a Windows text box will put a line in
+        // the middle of a box taller than the line. AutoSize stays off so the height the layout sets is the height
+        // the box keeps.
         txtRoomName.Multiline = true;
+        txtRoomName.AutoSize = false;
         txtRoomName.Dock = DockStyle.Fill;
         txtRoomName.MaxLength = 24;
         txtRoomName.Margin = new Padding(0);

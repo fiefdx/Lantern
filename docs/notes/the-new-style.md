@@ -906,6 +906,35 @@ The parity claim about the figure's four menus went back to being exactly that, 
 used to count the four dropdowns and then name the fifth thing by hand; "the figure's four are all here" was also
 true of four menus plus an uninvited fifth, which is how it came to be written that way in the first place.
 
+## A field's words stand in the middle of it
+
+The New Room field is 28 dots tall because a field has to be pointable, and its line of words is 16. A Windows
+edit control fills whatever height it is given and lays its first line at the top of that height, so the words
+sat on the floor of the box with a strip of empty field over their heads: the field read as too tall and the
+window as carelessly built. It is not a margin anyone set wrong - it is what the control does when the box is
+taller than the line.
+
+The control's own answer is the *formatting rectangle*: `EM_GETRECT` reads the rectangle the text is laid out in,
+and `EM_SETRECT` moves it. Nothing else about the field changes - not its caret, not its selection, not its
+placeholder - and the words move by the amount asked for. So `DialogChrome.CentreLine` asks the control what
+rectangle it chose (which carries insets at the sides that are nobody else's business), moves the top down by
+half the difference between the field and the line, and hands it back.
+
+Three things had to be discovered by probe rather than read off a page, and all three are why the mechanism is
+written the way it is:
+
+- the rectangle is **asked for before it is moved**. A rectangle the edit has not worked out yet is not one it
+  will accept a replacement for: setting it from thin air does nothing at all, silently.
+- it must be **taller than one line**. The edit refuses a rectangle of exactly the line's height, which is
+  precisely what mirroring the inset onto the bottom edge produces in a field only a line or two taller than
+  its words. The bottom therefore gets the line plus air, and the control clamps the rest.
+- it only applies to a **multiline** edit, which is why the one-line room-name field is marked multiline. Enter
+  is swallowed by the dialog's own key handler, so the multiline-ness is never seen.
+
+The test measures where the words land rather than what the layout asked for: the field is photographed, the rows
+holding dark ink are found, and the middle of those rows must be within two dots of the middle of the field. The
+same claim is made about the start window's nickname box, which already satisfied it - a field is not exempt from
+the rule because somebody happened to size it well.
 ## The window draws its own title
 
 `TitleBar` is the band along the top of a chat window: the program's name in `Palette.Heading`, the mock's pill -

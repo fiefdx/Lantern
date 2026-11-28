@@ -166,6 +166,15 @@ public class DialogStyleTests
         }
     }
 
+    private static void Pump(int beats)
+    {
+        for (var beat = 0; beat < beats; beat++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+    }
+
     private const int Badge = 44;
 
     private static Rectangle Outside(Bitmap sheet, Color color)
@@ -366,6 +375,77 @@ public class DialogStyleTests
     }
 
     /// <summary>The palette owns one warning ink. The reason a name is refused is written in it.</summary>
+    /// <summary>
+    /// A field a person types into should look as though the words belong in it. A text box whose height was set
+    /// by hand keeps its line of text at the top of that height, which leaves the words sitting on the floor of the
+    /// field with all the space above them - the field reads as two pixels too tall, and the window as sloppily
+    /// built. So the words are measured where they land, not where they were asked to be.
+    /// </summary>
+    [Fact]
+    public void TheWordsTypedIntoAFieldStandInTheMiddleOfIt()
+    {
+        Sta.Run(() =>
+        {
+            using var dialog = new NewRoomDialog();
+            dialog.TopMost = true;
+            dialog.StartPosition = FormStartPosition.Manual;
+            dialog.Location = new Point(80, 80);
+            dialog.Show();
+
+            Pump(12);
+
+            var field = (TextBox)Find(dialog, "txtRoomName");
+
+            field.Focus();
+            field.Text = "Lab 204";
+
+            Pump(12);
+
+            using var shot = Painting.Painted(field);
+
+            var first = -1;
+            var last = -1;
+
+            for (var y = 0; y < shot.Height; y++)
+            {
+                var ink = 0;
+
+                for (var x = 0; x < shot.Width; x++)
+                {
+                    var here = shot.GetPixel(x, y);
+
+                    if (here.R + here.G + here.B < 420)
+                    {
+                        ink++;
+                    }
+                }
+
+                if (ink == 0)
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = y;
+                }
+
+                last = y;
+            }
+
+            Assert.True(first >= 0, "the field shows no words at all");
+
+            var middle = (first + last) / 2;
+            var centre = (shot.Height - 1) / 2;
+
+            Assert.True(
+                Math.Abs(middle - centre) <= 2,
+                $"the words run from {first} to {last} in a field {shot.Height} dots tall: their middle is {middle}, the field's is {centre}");
+
+            dialog.Dispose();
+        });
+    }
+
     [Fact]
     public void TheReasonANameIsRefusedIsInThePalettesOwnWarningInk()
     {
