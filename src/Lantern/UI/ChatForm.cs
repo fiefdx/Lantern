@@ -689,7 +689,7 @@ public partial class ChatForm : Form
 
         TextRenderer.DrawText(
             graphics,
-            person.Label,
+            nickname,
             lstMembers.Font,
             words,
             Palette.Heading,

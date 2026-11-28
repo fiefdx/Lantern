@@ -230,6 +230,70 @@ public class MemberColumnTests
         });
     }
 
+    /// <summary>
+    /// The suffix that says which row is yours. It is set apart from the name by ink, not repeated beside it: the
+    /// list holds the whole phrase once and the column writes the name and the suffix in two passes.
+    /// </summary>
+    [Fact]
+    public void TheFactThatARowIsYoursIsSaidOnceAndMoreQuietlyThanTheName()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.Show();
+
+            ((ListBox)Find(form, "lstRooms")).SelectedIndex = 0;
+
+            for (var i = 0; i < 20; i++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
+            var members = (ListBox)Find(form, "lstMembers");
+            var row = RowIndexOf(members, "Haitao (you)");
+
+            Assert.True(row >= 0, "the column does not say which row is the one using this window");
+
+            using var shot = Paint(members);
+            var area = RowOf(members, row);
+
+            // The band the suffix stands in, measured the way the column measures it.
+            var disc = new Rectangle(area.Left + 8, area.Top + ((area.Height - 22) / 2), 22, 22);
+            var nameWidth = TextRenderer.MeasureText("Haitao", members.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+            var suffix = new Rectangle(
+                disc.Right + 8 + nameWidth + 5,
+                area.Top,
+                TextRenderer.MeasureText("(you)", members.Font, Size.Empty, TextFormatFlags.NoPrefix).Width + 6,
+                area.Height);
+
+            Assert.True(
+                Count(shot, suffix, Palette.Quiet) >= 8,
+                "nothing in the quiet ink a suffix is written in stands where it belongs, after the name");
+
+            var dark = 0;
+
+            for (var y = suffix.Top; y < Math.Min(suffix.Bottom, shot.Height); y++)
+            {
+                for (var x = suffix.Left; x < Math.Min(suffix.Right, shot.Width); x++)
+                {
+                    var pixel = shot.GetPixel(x, y);
+
+                    if ((pixel.R + pixel.G + pixel.B) / 3 < 120)
+                    {
+                        dark++;
+                    }
+                }
+            }
+
+            Assert.True(
+                dark <= 4,
+                $"the band where the suffix stands holds {dark} dots as dark as the name, which is the suffix written twice");
+
+            form.Dispose();
+        });
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static Bitmap Paint(ListBox members)
