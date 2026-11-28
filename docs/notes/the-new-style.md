@@ -823,6 +823,30 @@ already written above - docked right, it keeps its left edge and grows out throu
 Measured afterwards: a rail 190 dots wide, a strip of 58, and the list's right edge and the strip's right edge both
 at 190.
 
+## The transcript does not keep a caret
+
+Clicking in a transcript gave a blinking line waiting for text that can never be typed there. `RichTextBox` cannot
+be told not to make a caret - it is a rich text control, and a caret is what they do - so the caret is taken away
+again after each of the things that bring it out: `MouseDown`, `MouseUp`, `SelectionChanged`, `Enter`, `KeyDown`.
+`TabStop = false` already kept the Tab key out of it; the pointer was the way left in.
+
+### Windows reports a caret two ways, and only one of them is the question
+
+`GetGUIThreadInfo` says which window *owns* a caret and whether one is *being shown* (`GUICC_CARET`). The first is
+not the claim: after a click the transcript still owns a caret - it made one, as instructed - and the claim is that
+nothing is drawn. Asking the owner instead gave a test that failed on a working window, and a passing version of it
+would have meant a window with no caret anywhere.
+
+The second follows the blink, which is a system timer at roughly 530 ms on and 530 ms off: a single reading can be
+satisfied by the off beat. So the transcript is sampled twelve times across a blink cycle after each of three
+clicks - on the words, in the empty paper under the last entry, and at the left edge by the sender's mark - and no
+reading may find a caret showing.
+
+The other half of the claim is what stops the first from being cheap: the box where words are typed must still show
+a caret, *after* a click in the transcript has taken one away. Clicked in sequence - box, transcript, box - the
+probe read the box's caret lit, then the transcript's made but not shown, then the box's lit again, and the words
+typed after it arrived. That is the regression this fix could have caused and did not.
+
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes

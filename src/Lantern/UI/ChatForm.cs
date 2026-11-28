@@ -138,6 +138,10 @@ public partial class ChatForm : Form
     /// <summary>How many characters of transcript this window has written - where the next entry will start.</summary>
     private int TranscriptEnd => rtbChat.TextLength;
 
+    /// <summary>Takes the caret away from a box that has no use for one (see <see cref="SetUp"/>).</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool HideCaret(IntPtr hWnd);
+
     /// <summary>
     /// The window as the design surface builds it: over a chat that talks to nothing, because the designer has
     /// no chat to give it and still has to draw a room list, a member list and a transcript to put controls
@@ -196,6 +200,18 @@ public partial class ChatForm : Form
         // text box to its <c>MaxLength</c> - it accepts what it is handed anyway - and it counts UTF-16 units, which
         // is not the ruler this program's limit is measured in: a face is one character and two units (v1.4). So
         // the limit is applied to what arrived, in the units that matter, with a word said about what did not fit.
+        // A read box does not get a caret. RichEdit shows one whenever the box takes focus or its selection
+        // moves - which is what a click does - and a blinking line waiting for text that can never be typed in a
+        // transcript answers nothing. What it does answer is a question nobody asked: the caret says where the next
+        // character would go, and there is no next character here. RichEdit is not a control that can be told not
+        // to make one, so the caret is taken away again after each of the things that bring it out. The box below,
+        // where words are typed, keeps its own.
+        rtbChat.MouseDown += (_, _) => HideCaret(rtbChat.Handle);
+        rtbChat.MouseUp += (_, _) => HideCaret(rtbChat.Handle);
+        rtbChat.SelectionChanged += (_, _) => HideCaret(rtbChat.Handle);
+        rtbChat.Enter += (_, _) => HideCaret(rtbChat.Handle);
+        rtbChat.KeyDown += (_, _) => HideCaret(rtbChat.Handle);
+
         rtbChat.MouseDown += RtbChat_MouseDown;
         rtbChat.MouseMove += RtbChat_MouseMove;
         rtbChat.MouseLeave += (_, _) => rtbChat.Cursor = Cursors.IBeam;
