@@ -216,7 +216,13 @@ public static class TranscriptStyle
     /// the one thing a hanging indent is for. <c>Chat window — redesign@1x.png</c> keeps that step: its names sit at
     /// 52 and the words under them at 68.
     /// </remarks>
-    public const int BodyGutter = PersonMark.Size + 4 + 22;
+    /// <remarks>
+    /// It was made wider than this once - the mock steps the body a further line-length past the name - and that
+    /// reading was wrong for the window: a body standing that far in from its own name reads as a quotation rather
+    /// than as what that person said. The gutter is the mark and the space after it, so the name and its words
+    /// begin on one line down the page.
+    /// </remarks>
+    public const int BodyGutter = PersonMark.Size + 4;
 
     /// <summary> Not black, because the new style has no black in it - the darkest ink it owns is
     /// the Midnight of headings and dark surfaces, and a message on a white card is the most important text in the

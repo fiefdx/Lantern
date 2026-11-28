@@ -217,12 +217,17 @@ public sealed class TranscriptTypesettingTests
             var body = BodyIndex(chat, words);
             var name = HeadlineIndex(chat, body);
 
+            // HeadlineIndex already steps over the sender's mark (a picture the control hands back as a space) and
+            // lands on the first letter of the name, which is the edge this claim is about.
             var nameAt = chat.GetPositionFromCharIndex(name);
             var bodyAt = chat.GetPositionFromCharIndex(body);
 
+            // The body begins under the name, not a step further in. (It used to be asked for a step of 16-48
+            // pixels, on the reading that the mock indents the body past the name; the window is asked to line the
+            // two up instead, which is what the words of a conversation want.)
             Assert.True(
-                bodyAt.X - nameAt.X is >= 16 and <= 48,
-                $"the body begins {bodyAt.X - nameAt.X} px right of the name, which is neither under it nor near it");
+                Math.Abs(bodyAt.X - nameAt.X) <= 3,
+                $"the body begins {bodyAt.X - nameAt.X} px right of the name's first letter; they are meant to begin together");
 
             // The first character of the second visual line. A wrapped line starts where the x goes backwards.
             var second = -1;
