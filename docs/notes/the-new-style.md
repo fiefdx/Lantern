@@ -809,6 +809,22 @@ index it used already steps over the mark (a picture the control hands back as a
 own on top of that landed on the middle of the sender's name, 21 px further along. A claim can be satisfied by the
 very sloppiness it is meant to catch.
 
+## A name is cut by one rule
+
+A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes
+them. Longer than that a name stops carrying information: its front says what the file is, its tail says which
+draft. So `TranscriptStyle.ShortenName` keeps the first twenty-five text elements and puts three dots after them,
+and it is used in both places a name is written - the photograph's caption and the card's first line - rather than
+letting the card use the ellipsis its own text layout already knows how to draw. Two measures of *how much of a
+name fits* is how one name ends up cut three different ways.
+
+Counted in text elements, as everywhere else in the transcript: a face is two UTF-16 units, and half a face left
+at the end of a name is not a thing. A test cuts a name made of twenty-nine faces and counts what survives.
+
+The card's own ellipsis flag was left in as a last resort for a font this code has not met; the claim that the two
+rules have not drifted apart is a pixel comparison - the card drawn from a 36-character name and the card drawn
+from its shortened form are required to be identical, pixel for pixel.
+
 ## The window speaks one language
 
 Reported as a defect in the conversation: an English transcript, opened on a Chinese Windows, opened its day as

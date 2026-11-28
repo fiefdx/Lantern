@@ -185,7 +185,10 @@ public static class FileCard
         // the middle is still a name, while a size that lost its unit is a number nobody can use.
         using (var heading = new SolidBrush(Palette.Heading))
         {
-            graphics.DrawString(fileName, nameFace, heading, nameBounds, layout);
+            // The name is cut by the transcript's rule (TranscriptStyle.ShortenName), not by this card's own text
+            // layout: one measure of how much of a name fits, applied where a name is written. The layout's
+            // ellipsis stays underneath it as a last resort for a font this code has not met.
+            graphics.DrawString(TranscriptStyle.ShortenName(fileName), nameFace, heading, nameBounds, layout);
         }
 
         using (var body = new SolidBrush(Palette.Body))

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Lantern.Domain;
 
 namespace Lantern.UI;
@@ -108,7 +109,51 @@ public static class TranscriptStyle
     {
         ArgumentNullException.ThrowIfNull(picture);
 
-        return picture.FileName;
+        return ShortenName(picture.FileName);
+    }
+
+    /// <summary>How much of a name the window has room to write.</summary>
+    public const int NameCharacters = 25;
+
+    /// <summary>
+    /// A name with its front kept and the rest announced by three dots.
+    /// </summary>
+    /// <remarks>
+    /// A card 240 dots wide leaves about 140 dots for words, which is roughly twenty-five characters at the size the
+    /// card writes them at; a photograph's caption is one line of the same order. Past that a name stops being
+    /// information - the front of it says what the file is, the tail says which draft.
+    ///
+    /// Counted in text elements, not UTF-16 units, for the same reason the rest of the transcript counts that way:
+    /// a face is two units and half a face is not a thing. One rule, applied where a name is written (the caption and
+    /// the card), rather than a measure in each place, which is how one name comes to be cut three different ways.
+    /// </remarks>
+    public static string ShortenName(string name, int keep = NameCharacters)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return name;
+        }
+
+        if (new StringInfo(name).LengthInTextElements <= keep)
+        {
+            return name;
+        }
+
+        var elements = StringInfo.GetTextElementEnumerator(name);
+        var cut = name.Length;
+
+        for (var seen = 0; elements.MoveNext();)
+        {
+            seen++;
+
+            if (seen == keep)
+            {
+                cut = elements.ElementIndex + elements.GetTextElement().Length;
+                break;
+            }
+        }
+
+        return name[..cut] + "...";
     }
 
     /// <summary>
