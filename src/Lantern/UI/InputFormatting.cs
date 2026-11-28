@@ -188,7 +188,12 @@ public static class InputFormatting
         // the control would draw by inking the character with the background. That colour is furniture, and a
         // message that arrived in the room saying its emoji were white would be saying something nobody had said -
         // and would split a run of coloured words in two on the way. So a face is read as wearing no colour.
-        var furniture = ColorEmoji.IsEmoji(box.SelectedText);
+        // The ink that hides a face is the control's own ground: nothing was chosen, and a colour read off the
+        // ground would arrive in the next window as a choice nobody made. The composer wears the same ink a moment
+        // later - the caret inherits the colour of the character to its left - and white words on a white card are
+        // a colour tool that has disappeared. This palette offers no white, so the ground is never a colour.
+        var furniture = ColorEmoji.IsEmoji(box.SelectedText)
+            || colour.ToArgb() == box.BackColor.ToArgb();
 
         return new StyledRun(
             0,

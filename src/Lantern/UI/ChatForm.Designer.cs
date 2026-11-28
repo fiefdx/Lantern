@@ -508,7 +508,7 @@ partial class ChatForm
         // the menu's first word had to be "automatic" to cover for it.
         btnColor.ForeColor = ComposerStyle.Default.Color!.Value;
         btnColor.Text = "A ▼";
-        toolTip.SetToolTip(btnColor, "The colour of the next words - black is what they are now, automatic lets the room decide");
+        toolTip.SetToolTip(btnColor, "The colour of the next words - black is what they are now");
         btnColor.UseVisualStyleBackColor = false;
         btnColor.Click += BtnColor_Click;
         //

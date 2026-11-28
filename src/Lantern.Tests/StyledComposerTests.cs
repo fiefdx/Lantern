@@ -687,6 +687,58 @@ public class StyledComposerTests
     /// black. The tool's face already wears black for that reason; a menu marking nothing would disagree with the
     /// button it opens from.
     /// </summary>
+    /// <summary>
+    /// The ink that hides a face is furniture. The box cannot draw a picture where a character is, so it paints the
+    /// face over the character and inks the character with the control's background colour to keep its own glyph
+    /// from showing through. Read back as a colour, that white is a colour nobody chose - and the colour tool then
+    /// wears white words on a white card, which is a tool that has disappeared.
+    /// </summary>
+    [Fact]
+    public void TheInkThatHidesAFaceIsNeverWornByTheColourTool()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Lantern.UI.HostForm(service);
+            var box = Box(form);
+            var tool = (Button)Find(form, "btnColor")!;
+
+            Enter(form);
+
+            box.Text = "say " + Face;
+            box.Select(box.TextLength, 0);
+
+            Settle();
+
+            Assert.True(
+                tool.ForeColor.ToArgb() != tool.BackColor.ToArgb(),
+                $"the colour tool wears #{tool.ForeColor.R:X2}{tool.ForeColor.G:X2}{tool.ForeColor.B:X2} on a card of #{tool.BackColor.R:X2}{tool.BackColor.G:X2}{tool.BackColor.B:X2}: a face beside the caret made the tool invisible");
+
+            // Deleting it - a backspace with the caret after the face - must not leave the ink behind either. The
+            // box carries the colour of the character to the left of the caret into whatever is typed next, which
+            // is why the tool was still blank after the face had gone.
+            box.Select(box.TextLength - 1, 1);
+            box.SelectedText = string.Empty;
+
+            Settle();
+
+            Assert.True(
+                tool.ForeColor.ToArgb() != tool.BackColor.ToArgb(),
+                $"after the face was deleted the colour tool still wears #{tool.ForeColor.R:X2}{tool.ForeColor.G:X2}{tool.ForeColor.B:X2} on a card of #{tool.BackColor.R:X2}{tool.BackColor.G:X2}{tool.BackColor.B:X2}");
+        });
+    }
+
+    private const string Face = "☺️";
+
+    private static void Settle()
+    {
+        for (var beat = 0; beat < 12; beat++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+    }
+
     [Fact]
     public void TheColorMenuMarksTheInkTheWordsAreIn()
     {
