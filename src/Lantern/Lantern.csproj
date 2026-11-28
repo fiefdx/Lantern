@@ -46,6 +46,13 @@
     <Content Include="Media\icon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+
+    <!-- The same lantern again, at the size it was drawn. The .ico carries 32-dot and 48-dot copies for window
+         corners; the mark on the start window is wider than either, and stretching an icon turns a drawing into a
+         blur. See Logo. -->
+    <Content Include="Media\icon_trans.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

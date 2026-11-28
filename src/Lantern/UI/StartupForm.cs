@@ -542,7 +542,15 @@ public partial class StartupForm : Form
         btnScan.ImageAlign = ContentAlignment.MiddleLeft;
         btnScan.TextImageRelation = TextImageRelation.ImageBeforeText;
 
-        if (AppIcon.Current is { } icon)
+        // The lantern by the program's name is the artwork, not the window-corner picture: an .ico is sized for a
+        // title bar (32 dots) and this space is wider than that, so reading the icon here gives a blur with a shape
+        // in it. The taskbar and the corner of the window keep the icon - that is what they are sized for.
+        if (Logo.Current is { } artwork)
+        {
+            markImage = artwork;
+            picMark.Image = artwork;
+        }
+        else if (AppIcon.Current is { } icon)
         {
             markImage = icon.ToBitmap();
             picMark.Image = markImage;

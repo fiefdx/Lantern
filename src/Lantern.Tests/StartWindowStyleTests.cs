@@ -25,6 +25,36 @@ public sealed class StartWindowStyleTests
     /// The same claim the dialogs make: a field taller than the line it holds has to move that line into the middle
     /// of itself, or the words sit on the floor of the box and the box reads as two pixels too tall.
     /// </summary>
+    /// <summary>
+    /// The lantern by the program's name is the one picture in this window that is not words, and it is the one
+    /// that goes soft first: a picture read for a taskbar button is 32 dots across, and stretched over the 46-dot
+    /// space it fills here it is a blur with a shape in it. So the picture is asked how many dots it brings,
+    /// against the space it has to fill on this display.
+    /// </summary>
+    [Fact]
+    public void TheLanternOnTheStartWindowHasMoreDotsThanTheSpaceItFills()
+    {
+        Sta.Run(() =>
+        {
+            using var window = new Lantern.UI.StartupForm();
+            window.Show();
+
+            Pump();
+
+            var mark = (PictureBox)Painting.Require(window, "picMark");
+
+            Assert.NotNull(mark.Image);
+
+            var room = mark.ClientSize.Width * (window.DeviceDpi / 96d);
+
+            Assert.True(
+                mark.Image!.Width >= room * 2,
+                $"the picture behind the mark is {mark.Image.Width} dots across and the space it fills is {room:0} dots on this display: that is a small picture being stretched, not a drawing");
+
+            window.Dispose();
+        });
+    }
+
     [Fact]
     public void TheWordsTypedIntoTheNameFieldStandInTheMiddleOfIt()
     {

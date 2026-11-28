@@ -906,6 +906,22 @@ The parity claim about the figure's four menus went back to being exactly that, 
 used to count the four dropdowns and then name the fifth thing by hand; "the figure's four are all here" was also
 true of four menus plus an uninvited fifth, which is how it came to be written that way in the first place.
 
+## Two pictures of the lantern, sized for what asks for them
+
+`AppIcon` is a picture for window corners. An `.ico` carries a 16, 32 and 48 dot copy, which is what a title bar,
+a taskbar button and an alt-tab strip want - and it is what a 46-dot mark on the start window does **not** want.
+The mark was reading `Icon.ToBitmap()`, got the 32-dot copy, and `PictureBox` stretched it over a space wider
+than the picture: the lantern arrived with soft edges and a staircase where its handle should have been.
+
+So the artwork is kept beside the program at the size it was drawn (`Media/icon_trans.png`, 1254 dots square, a
+file a person can replace without touching the code like the two sounds and the icon) and `Lantern.UI.Logo` is
+how a window gets it. `AppIcon` stays in charge of the corners, which is what it is sized for.
+
+`Logo` reads the file into memory and hands back a copy that owns its pixels. Holding the file open for the length
+of a session - which is what `new Bitmap(path)` does - means the program cannot be rebuilt while it is running.
+
+The test asks the mark how many dots its picture brings against how much space it has to fill on this display, and
+demands at least twice as many. A stretched small picture fails that; a drawing never does.
 ## A field's words stand in the middle of it
 
 The New Room field is 28 dots tall because a field has to be pointable, and its line of words is 16. A Windows
