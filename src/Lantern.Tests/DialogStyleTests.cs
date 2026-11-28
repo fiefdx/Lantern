@@ -96,6 +96,144 @@ public class DialogStyleTests
     }
 
     /// <summary>Making a room is not a warning, so it is not allowed to borrow the warning's colour.</summary>
+    /// <summary>
+    /// The warning mark is three things standing inside one another: a disc of pale wash, a triangle drawn in the
+    /// ink, and an exclamation inside the triangle. The exclamation is the part that goes wrong, because a triangle
+    /// is only a few dots wide near its peak: a bar of fixed width laid on at that height runs out through both
+    /// sides, and a dot placed by arithmetic rather than by eye lands on the base line.
+    /// </summary>
+    [Fact]
+    public void TheWarningMarkIsATriangleWithAnExclamationInsideIt()
+    {
+        using var sheet = new Bitmap(Badge, Badge);
+        using var surface = new Panel { Size = new Size(Badge, Badge) };
+
+        using (var graphics = Graphics.FromImage(sheet))
+        {
+            DialogChrome.WarningBadge(surface, new PaintEventArgs(graphics, new Rectangle(0, 0, Badge, Badge)));
+        }
+
+        var disc = Outside(sheet, Palette.AccentWash);
+        var mark = Outside(sheet, Palette.AccentInk);
+
+        Assert.True(
+            disc.Width >= 40 && disc.Height >= 40,
+            $"the disc is {disc.Width} by {disc.Height} in a badge {Badge} dots across");
+
+        Assert.True(
+            mark.Left >= disc.Left + 3 && mark.Right <= disc.Right - 3 && mark.Top >= disc.Top + 3 && mark.Bottom <= disc.Bottom - 3,
+            $"the triangle {mark} stands against the edge of the disc {disc}");
+
+        // Straight down the middle the ink comes in four runs: the peak, the bar, the dot, the base. The two in the
+        // middle are the exclamation, and they are the two that have to have ground of their own.
+        var middle = Badge / 2;
+        var down = RunsDown(sheet, middle);
+        var exclamation = down.Skip(1).Take(Math.Max(0, down.Count - 2)).ToList();
+
+        Assert.True(
+            exclamation.Count == 2,
+            $"down the middle of the mark the ink comes in {down.Count} run(s) - {string.Join(", ", down)} - and the exclamation is the two between the peak and the base");
+
+        var bar = exclamation[0];
+        var dot = exclamation[1];
+
+        Assert.True(
+            dot.Item1 - bar.Item2 >= 2,
+            $"the bar and the dot are one blob: the bar runs to {bar.Item2}, the dot starts at {dot.Item1}");
+
+        Assert.True(
+            down[^1].Item1 - dot.Item2 >= 2,
+            $"the dot stands on the triangle's base: the base starts at {down[^1].Item1}, the dot ends at {dot.Item2}");
+
+        for (var y = bar.Item1; y <= bar.Item2; y++)
+        {
+            var across = RunsAcross(sheet, y);
+            var centre = across.FirstOrDefault(run => run.Item1 <= middle && middle <= run.Item2);
+
+            Assert.True(centre != default, $"row {y} of the exclamation holds no ink in the middle of the mark");
+
+            foreach (var side in across)
+            {
+                if (side == centre)
+                {
+                    continue;
+                }
+
+                Assert.True(
+                    side.Item2 + 2 <= centre.Item1 || side.Item1 - 2 >= centre.Item2,
+                    $"the exclamation runs out through the triangle's side at row {y}: {side} then {centre}");
+            }
+        }
+    }
+
+    private const int Badge = 44;
+
+    private static Rectangle Outside(Bitmap sheet, Color color)
+    {
+        var left = sheet.Width;
+        var top = sheet.Height;
+        var right = -1;
+        var bottom = -1;
+
+        for (var y = 0; y < sheet.Height; y++)
+        {
+            for (var x = 0; x < sheet.Width; x++)
+            {
+                if (!Stands(sheet, x, y, color))
+                {
+                    continue;
+                }
+
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y);
+            }
+        }
+
+        return new Rectangle(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    private static List<(int Start, int End)> RunsDown(Bitmap sheet, int x)
+        => Runs(index => Stands(sheet, x, index, Palette.AccentInk));
+
+    private static List<(int Start, int End)> RunsAcross(Bitmap sheet, int y)
+        => Runs(index => Stands(sheet, index, y, Palette.AccentInk));
+
+    private static List<(int Start, int End)> Runs(Func<int, bool> stands)
+    {
+        var runs = new List<(int Start, int End)>();
+        var from = -1;
+
+        for (var i = 0; i < Badge; i++)
+        {
+            if (stands(i) && from < 0)
+            {
+                from = i;
+            }
+
+            if (!stands(i) && from >= 0)
+            {
+                runs.Add((from, i - 1));
+                from = -1;
+            }
+        }
+
+        if (from >= 0)
+        {
+            runs.Add((from, Badge - 1));
+        }
+
+        return runs;
+    }
+
+    private static bool Stands(Bitmap sheet, int x, int y, Color color)
+    {
+        var here = sheet.GetPixel(x, y);
+
+        return Math.Abs(here.R - color.R) + Math.Abs(here.G - color.G) + Math.Abs(here.B - color.B) <= 90;
+    }
+
     [Fact]
     public void AQuestionThatBuildsSomethingWearsThePrimaryColour()
     {

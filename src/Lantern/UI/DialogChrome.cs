@@ -392,39 +392,47 @@ public static class DialogChrome
     /// </summary>
     public static void WarningBadge(Control surface, PaintEventArgs e)
     {
-        var disc = new Rectangle(0, 0, surface.Width, surface.Height);
+        var side = Math.Min(surface.Width, surface.Height);
         var smoothing = e.Graphics.SmoothingMode;
 
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
         using (var wash = new SolidBrush(Palette.AccentWash))
         {
-            e.Graphics.FillEllipse(wash, disc);
+            e.Graphics.FillEllipse(wash, 0, 0, side, side);
         }
 
-        // The triangle, a half of the disc wide and tall.
-        var mark = new Rectangle(
-            disc.Left + (disc.Width / 4),
-            disc.Top + (disc.Height / 5),
-            disc.Width / 2,
-            (disc.Height / 2) + 2);
+        // The triangle, set inside the disc rather than against it. Its base sits a little above the badge's middle
+        // so the disc's curve stays visible underneath, which is what makes the mark read as a warning rather than
+        // as a shape on a coloured square.
+        var middle = side / 2;
+        var peakY = (int)Math.Round(side * 0.25);
+        var baseY = (int)Math.Round(side * 0.70);
+        var halfBase = (int)Math.Round(side * 0.30);
 
-        var peak = new Point(mark.Left + (mark.Width / 2), mark.Top);
-        var left = new Point(mark.Left, mark.Bottom);
-        var right = new Point(mark.Right, mark.Bottom);
+        var peak = new Point(middle, peakY);
+        var left = new Point(middle - halfBase, baseY);
+        var right = new Point(middle + halfBase, baseY);
 
-        using (var warning = new Pen(Palette.AccentInk, 2f) { LineJoin = LineJoin.Round })
+        using (var warning = new Pen(Palette.AccentInk, Math.Max(1.6f, side * 0.045f)) { LineJoin = LineJoin.Round })
         {
             e.Graphics.DrawPolygon(warning, [peak, right, left]);
         }
 
-        // The stroke that makes it a warning rather than a shape: a short bar and the dot under it.
-        var bar = new Rectangle(peak.X - 1, peak.Y + 5, 3, mark.Bottom - peak.Y - 11);
+        // The stroke that makes it a warning rather than a shape: the bar and the dot under it, laid out inside the
+        // triangle rather than on top of it. Near the peak the triangle is only a few dots across, so a bar of any
+        // width laid on there runs out through both sides - and a dot placed by arithmetic rather than by eye ends
+        // up on the base line, where the two merge into one blob.
+        var height = baseY - peakY;
+        var barTop = peakY + (int)Math.Round(height * 0.42);
+        var barBottom = peakY + (int)Math.Round(height * 0.66);
+        var barWidth = Math.Max(2, (int)Math.Round(side * 0.07));
+        var dotWidth = Math.Max(3, (int)Math.Round(side * 0.07));
 
         using (var ink = new SolidBrush(Palette.AccentInk))
         {
-            e.Graphics.FillRectangle(ink, bar);
-            e.Graphics.FillEllipse(ink, peak.X - 1, bar.Bottom + 3, 3, 3);
+            e.Graphics.FillRectangle(ink, middle - barWidth / 2, barTop, barWidth, barBottom - barTop + 1);
+            e.Graphics.FillEllipse(ink, middle - dotWidth / 2, barBottom + 2, dotWidth, dotWidth);
         }
 
         e.Graphics.SmoothingMode = smoothing;
