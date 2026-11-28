@@ -383,6 +383,44 @@ public sealed class SharedFileCardTests
     }
 
     /// <summary>
+    /// The card starts on the line under the name, with no empty line between them.
+    /// </summary>
+    /// <remarks>
+    /// The entry used to write a line of words between its headline and its picture - the caption - and the line
+    /// stayed when the words moved inside the card. A blank row between a name and the thing the name shared reads
+    /// as two entries rather than one, and the mock has the card sitting straight under the sentence.
+    /// </remarks>
+    [Fact]
+    public void TheCardStartsOnTheLineUnderTheName()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var headline = chat.GetLineFromCharIndex(chat.Text.LastIndexOf("User 2", StringComparison.Ordinal));
+            var card = CardAt(chat, "User 2");
+
+            // A line carrying only a picture holds no text, so the card's line is found by its character; what is
+            // asked here is that it is the very next line.
+            var where = chat.GetLineFromCharIndex(card);
+
+            Assert.True(
+                where == headline + 1,
+                $"the name is on line {headline} and the card on line {where}: {where - headline - 1} empty line(s) between them");
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
     /// The download button asks where to put the file. A real click, at the pixels the card says the button is.
     /// </summary>
     [Fact]

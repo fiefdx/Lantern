@@ -2653,11 +2653,12 @@ public partial class ChatForm : Form
         else if (message is FileMessage file)
         {
             // The card, for the same reason a photo gets a thumbnail: an entry should look like the thing it is,
-            // and a person who wants it has something to point at rather than a sentence. The card goes in before
-            // the span is closed, so the clicks that land on it - the right click that offers the file, the left
-            // click on its button - belong to this file.
-            WriteRun(Environment.NewLine, content);
-
+            // and a person who wants it has something to point at rather than a sentence. It goes straight under
+            // the name, on the next line: the line break that used to separate a caption from the picture is left
+            // out, because the caption is inside the card now and the break would be a blank row between a name
+            // and the thing that name shared - which reads as two entries rather than one.
+            // The card goes in before the span is closed, so the clicks that land on it - the right click that
+            // offers the file, the left click on its button - belong to this file.
             var cell = -1;
             var across = 0;
             var down = 0;

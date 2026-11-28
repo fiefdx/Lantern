@@ -744,6 +744,13 @@ the first measure compared channels and failed on the palette itself (the window
 every fraction to zero and reporting 260 units of error for a pixel sitting on the line. 559 off-line pixels
 before, 0 after, and the same measure finds the same words drawn with ClearType full of pixels off the line.
 
+One more thing the card left behind: a blank row between the name and the card. The entry wrote a line break to
+separate its caption from its picture, and the break stayed when the caption moved inside the card - so the
+transcript had a name, an empty line, and a card, which reads as two entries rather than one. The break is left
+out for a file now; a photograph still wants it, because its caption is a line of text that the thumbnail has to
+come under. `TheCardStartsOnTheLineUnderTheName` asks which line the card is on: line 9 against line 8 before the
+fix, and it is a claim worth keeping because the extra break was a leftover rather than a decision.
+
 And one measurement that found nothing: at 96 dots the screen shows the card bitmap with **zero** pixels
 different, so nothing else in the window was doubling it. The resampling only bites on screens this test machine
 is not - which is worth writing down, because it is the sort of defect that is real for the person reporting it
