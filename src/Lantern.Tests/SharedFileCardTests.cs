@@ -161,6 +161,109 @@ public sealed class SharedFileCardTests
     }
 
     /// <summary>
+    /// The words on the card are drawn in grey, not in coloured subpixels.
+    /// </summary>
+    /// <remarks>
+    /// A card is a picture to the transcript, and a picture is written in twips measured at 96 dots to the inch -
+    /// so on any other screen the control stretches the bitmap it was given. Text drawn with the operating system's
+    /// subpixel antialiasing (what <c>TextRenderer</c> does) puts red and blue fringes on the left and right of
+    /// every stroke; stretched, those fringes separate and the word reads twice, which is what the report called
+    /// ghosting. Grey antialiasing survives a stretch: the edges soften evenly and the word stays one word.
+    /// </remarks>
+    [Fact]
+    public void TheWordsOnTheCardAreNotDrawnInColour()
+    {
+        using var card = Render("lab-results.xlsx", 49_152);
+
+        var words = FileCard.Words;
+        var offLine = OffInkLine(card, words, out var worst);
+
+        Assert.True(
+            offLine == 0,
+            $"{offLine} pixels of the card's words sit away from the line between their ink and the card's paper - "
+            + $"the furthest is {worst} - which is how subpixel text looks, and stretched by the transcript that is the ghosting");
+
+        // The measure has to be able to see the thing it forbids, or it measures nothing. Drawn the way the
+        // operating system draws text on a screen - ClearType, one colour on one side of a stroke and another on
+        // the other side - the same words in the same box are full of pixels off that line.
+        using var subpixel = new Bitmap(FileCard.Width, FileCard.Height);
+
+        using (var graphics = Graphics.FromImage(subpixel))
+        {
+            graphics.Clear(Palette.Paper);
+            graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            using var heading = new SolidBrush(Palette.Heading);
+
+            graphics.DrawString(
+                "lab-results.xlsx",
+                new Font("Segoe UI", 9.75f, FontStyle.Bold),
+                heading,
+                new PointF(words.Left, words.Top));
+        }
+
+        var drawn = OffInkLine(subpixel, words, out _);
+
+        Assert.True(
+            drawn > 50,
+            $"the measure found only {drawn} pixels off the ink line in text drawn with the operating system's own subpixel antialiasing, so it cannot tell the two ways of drawing apart");
+    }
+
+    /// <summary>
+    /// The card is made at the dots the screen will draw it at.
+    /// </summary>
+    /// <remarks>
+    /// RTF asks for a picture in twips measured at 96 dots to the inch, so a card made 240 dots wide is drawn 360
+    /// dots wide on a 150 percent screen - the control resamples every stroke of every letter, which is how small
+    /// text comes to look doubled. Asked for the same box in the same twips, a card drawn at the screen's own dots
+    /// needs no resampling at all.
+    /// </remarks>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void TheCardArrivesAtTheSizeTheControlWillDrawIt(double scale)
+    {
+        using var card = FileCard.Render(
+            "lab-results.xlsx",
+            TranscriptStyle.FileNote(new FileMessage("Harsha", "General", "lab-results.xlsx", 49_152)),
+            new Font("Segoe UI", 9.75f, FontStyle.Bold),
+            new Font("Segoe UI", 8.25f),
+            scale);
+
+        var across = (int)Math.Round(FileCard.Width * scale);
+        var down = (int)Math.Round(FileCard.Height * scale);
+
+        Assert.True(
+            card.Width == across && card.Height == down,
+            $"the transcript will draw the card {across} by {down} dots on this screen, and it was made {card.Width} by {card.Height} - the control resamples the difference");
+
+        // And the words, the mark and the button are where the window says they are, in the same proportion.
+        var button = new Rectangle(
+            (int)Math.Round(FileCard.Button.Left * scale),
+            (int)Math.Round(FileCard.Button.Top * scale),
+            (int)Math.Round(FileCard.Button.Width * scale),
+            (int)Math.Round(FileCard.Button.Height * scale));
+
+        var face = 0;
+
+        for (var x = button.Left + 3; x < button.Right - 3; x++)
+        {
+            for (var y = button.Top + 3; y < button.Top + 8; y++)
+            {
+                if (Painting.Distance(card.GetPixel(x, y), Palette.Card) <= 12)
+                {
+                    face++;
+                }
+            }
+        }
+
+        Assert.True(
+            face > 20,
+            $"at {scale:0.##} dots to the inch the download button is not where the window points clicks: {face} pixels of its face in its box");
+    }
+
+    /// <summary>
     /// Where the button is drawn is where the window says it is, because a click can only be answered in those
     /// terms: to the text control the whole card is one character.
     /// </summary>
@@ -518,6 +621,107 @@ public sealed class SharedFileCardTests
         return -1;
     }
 
+    /// <summary>
+    /// How many pixels in a box sit away from the straight line between the card's paper and the ink they are
+    /// written in.
+    /// </summary>
+    /// <remarks>
+    /// Grey antialiasing mixes ink with paper, and a mixture of two colours is always on the line between them.
+    /// Subpixel antialiasing lifts one channel at a stroke's left edge and another at its right, and a pixel like
+    /// that is off the line however the two colours are mixed - which is why this counts a way of drawing rather
+    /// than the window's palette, whose greys are themselves faintly blue.
+    /// </remarks>
+    private static int OffInkLine(Bitmap bitmap, Rectangle box, out string worst)
+    {
+        var inks = new[] { Palette.Heading, Palette.Body };
+        var count = 0;
+        var furthest = 0.0;
+        worst = "nothing";
+
+        for (var x = box.Left; x < box.Right; x++)
+        {
+            for (var y = box.Top; y < box.Bottom; y++)
+            {
+                var seen = bitmap.GetPixel(x, y);
+
+                if (Painting.Distance(seen, Palette.Paper) <= 12)
+                {
+                    continue;
+                }
+
+                var best = double.MaxValue;
+                var toward = Palette.Heading;
+
+                foreach (var ink in inks)
+                {
+                    var distance = AwayFromMix(seen, Palette.Paper, ink);
+
+                    if (distance < best)
+                    {
+                        best = distance;
+                        toward = ink;
+                    }
+                }
+
+                if (best > 30)
+                {
+                    count++;
+                }
+
+                if (best > furthest)
+                {
+                    furthest = best;
+                    worst = $"({x},{y}) #{seen.R:X2}{seen.G:X2}{seen.B:X2} against {Painting.Html(toward)} at {best:F1}";
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>How far a colour sits from the line drawn between two others, in colour space.</summary>
+    private static double AwayFromMix(Color seen, Color first, Color second)
+    {
+        var dx = second.R - first.R;
+        var dy = second.G - first.G;
+        var dz = second.B - first.B;
+
+        var px = seen.R - first.R;
+        var py = seen.G - first.G;
+        var pz = seen.B - first.B;
+
+        var length = (dx * dx) + (dy * dy) + (dz * dz);
+        // Not integer division: the projection is a fraction of the way along the line, and truncated to
+        // zero it would put every pixel at the line's start and call the whole card a measurement.
+        var along = length == 0 ? 0d : (double)((px * dx) + (py * dy) + (pz * dz)) / length;
+
+        var ox = px - (along * dx);
+        var oy = py - (along * dy);
+        var oz = pz - (along * dz);
+
+        return Math.Sqrt((ox * ox) + (oy * oy) + (oz * oz));
+    }
+
+    private static string Worst(Bitmap bitmap, Rectangle box)
+    {
+        var picks = new List<(int cast, string text)>();
+
+        for (var x = box.Left; x < box.Right; x++)
+        {
+            for (var y = box.Top; y < box.Bottom; y++)
+            {
+                var seen = bitmap.GetPixel(x, y);
+                var cast = Math.Max(Math.Abs(seen.R - seen.B), Math.Max(Math.Abs(seen.R - seen.G), Math.Abs(seen.G - seen.B)));
+
+                if (cast > 24)
+                {
+                    picks.Add((cast, $"({x},{y}) #{seen.R:X2}{seen.G:X2}{seen.B:X2}"));
+                }
+            }
+        }
+
+        return string.Join(" ", picks.OrderByDescending(p => p.cast).Take(6).Select(p => p.text));
+    }
     /// <summary>How many pixels in a box are within a few units of a colour.</summary>
     private static int CountInk(Bitmap bitmap, Rectangle box, Color wanted)
     {

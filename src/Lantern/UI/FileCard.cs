@@ -63,13 +63,22 @@ public static class FileCard
     /// <summary>
     /// The row for one file: card, tile, mark, name, size and kind, and the button that asks where to put it.
     /// </summary>
+    /// <param name="scale">
+    /// Dots per 96th of an inch on the screen this card is being made for. The card is drawn at the size the
+    /// control will draw it at, because RTF asks for a picture in twips measured at 96 dots to the inch: made at
+    /// one size and drawn at another, the control resamples every stroke of every letter, and small text that has
+    /// been resampled reads as two words lying one on top of the other.
+    /// </param>
     /// <remarks>
-    /// Caller owns the returned bitmap. It is stamped at 96 dots to the inch so <see cref="RtfPicture"/>'s mapping
-    /// (15 twips to the pixel) puts it on the screen exactly this many pixels wide and tall.
+    /// Caller owns the returned bitmap. Its size is <see cref="Width"/> and <see cref="Height"/> times the scale;
+    /// <see cref="InlineFor"/> asks for the unscaled box, so the two agree at every screen scale.
     /// </remarks>
-    public static Bitmap Render(string fileName, string details, Font nameFont, Font noteFont)
+    public static Bitmap Render(string fileName, string details, Font nameFont, Font noteFont, double scale = 1.0)
     {
-        var bitmap = new Bitmap(Width, Height);
+        var across = Dots(Width, scale);
+        var down = Dots(Height, scale);
+
+        var bitmap = new Bitmap(across, down);
         bitmap.SetResolution(96f, 96f);
 
         using var graphics = Graphics.FromImage(bitmap);
@@ -78,9 +87,9 @@ public static class FileCard
         // than a hole cut in it.
         graphics.Clear(Palette.Card);
 
-        var outline = new Rectangle(0, 0, Width - 1, Height - 1);
+        var outline = new Rectangle(0, 0, across - 1, down - 1);
 
-        using (var card = DialogChrome.Rounded(outline, Corner))
+        using (var card = DialogChrome.Rounded(outline, Math.Max(1, Dots(Corner, scale))))
         {
             using var fill = new SolidBrush(Palette.Paper);
             graphics.FillPath(fill, card);
@@ -89,71 +98,111 @@ public static class FileCard
             graphics.DrawPath(edge, card);
         }
 
-        DrawMark(graphics, fileName);
-        DrawWords(graphics, fileName, details, nameFont, noteFont);
-        DrawButton(graphics);
+        DrawMark(graphics, fileName, scale);
+        DrawWords(graphics, fileName, details, nameFont, noteFont, scale);
+        DrawButton(graphics, scale);
 
         return bitmap;
     }
+
+    /// <summary>The same face, sized for the screen the card is being drawn for.</summary>
+    private static Font Scale(Font face, double scale)
+        => scale == 1.0
+            ? (Font)face.Clone()
+            : new Font(face.Name, (float)(face.SizeInPoints * scale), face.Style, face.Unit);
+
+    /// <summary>A length on the card's own scale, in the dots of the screen it is being drawn for.</summary>
+    private static int Dots(int design, double scale)
+        => Math.Max(1, (int)Math.Round(design * scale));
+
+    private static Rectangle Placed(Rectangle design, double scale)
+        => new(Dots(design.Left, scale), Dots(design.Top, scale), Dots(design.Width, scale), Dots(design.Height, scale));
 
     /// <summary>
     /// RTF for the transcript, or null when GDI+ could not encode the card. Null is not a failure: an entry that
     /// cannot be drawn is still an entry that arrived, and a window that threw here would lose it and everything
     /// said after it.
     /// </summary>
-    public static string? InlineFor(string fileName, string details, Font nameFont, Font noteFont)
+    public static string? InlineFor(string fileName, string details, Font nameFont, Font noteFont, double scale = 1.0)
     {
-        using var card = Render(fileName, details, nameFont, noteFont);
+        using var card = Render(fileName, details, nameFont, noteFont, scale);
 
-        return RtfPicture.Inline(card);
+        // The box is said in the design's units whatever the pixels are, so the card is drawn one dot for one dot
+        // and the hit test, which knows the design, keeps its answer.
+        return RtfPicture.Inline(card, Width, Height);
     }
 
-    private static void DrawMark(Graphics graphics, string fileName)
+    private static void DrawMark(Graphics graphics, string fileName, double scale)
     {
-        var tile = Tile;
+        var tile = Placed(Tile, scale);
 
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        using (var shape = DialogChrome.Rounded(new Rectangle(tile.Left, tile.Top, tile.Width - 1, tile.Height - 1), 6))
+        using (var shape = DialogChrome.Rounded(new Rectangle(tile.Left, tile.Top, tile.Width - 1, tile.Height - 1), Math.Max(1, Dots(6, scale))))
         using (var wash = new SolidBrush(Palette.SelectedWash))
         {
             graphics.FillPath(wash, shape);
         }
 
         // The mark is drawn the size it is drawn: a bitmap blown up two percent loses the corner of a stroke.
-        var side = tile.Width - 10;
+        var side = Math.Max(1, Dots(TileSize - 10, scale));
         using var glyph = ToolIcons.Document(side, Palette.Primary);
 
         graphics.DrawImage(glyph, tile.Left + ((tile.Width - side) / 2), tile.Top + ((tile.Height - side) / 2), side, side);
     }
 
-    private static void DrawWords(Graphics graphics, string fileName, string details, Font nameFont, Font noteFont)
+    private static void DrawWords(Graphics graphics, string fileName, string details, Font nameFont, Font noteFont, double scale)
     {
-        var words = Words;
+        var words = Placed(Words, scale);
 
         // The name is the entry, and it is the one that gets room when there is not enough: a name shortened in
         // the middle is still a name, while a size that lost its unit is a number nobody can use. The words
         // themselves are said by TranscriptStyle, so a card and a sentence about the same file cannot disagree.
-        var noteHeight = TextRenderer.MeasureText("g", noteFont).Height;
-        var nameBounds = new Rectangle(words.Left, words.Top, words.Width, words.Height - noteHeight);
-        var noteBounds = new Rectangle(words.Left, nameBounds.Bottom, words.Width, noteHeight);
+        using var nameFace = Scale(nameFont, scale);
+        using var noteFace = Scale(noteFont, scale);
 
-        const TextFormatFlags flags = TextFormatFlags.SingleLine
-            | TextFormatFlags.EndEllipsis
-            | TextFormatFlags.Left
-            | TextFormatFlags.Top;
+        var noteHeight = (int)Math.Ceiling(noteFace.GetHeight(graphics));
+        var nameBounds = new RectangleF(words.Left, words.Top, words.Width, words.Height - noteHeight);
+        var noteBounds = new RectangleF(words.Left, nameBounds.Bottom, words.Width, noteHeight);
 
-        TextRenderer.DrawText(graphics, fileName, nameFont, nameBounds, Palette.Heading, flags);
-        TextRenderer.DrawText(graphics, details.TrimStart(' ', '·'), noteFont, noteBounds, Palette.Body, flags);
+        // Grey antialiasing, and the layout that comes with it. The operating system's own text drawer
+        // (TextRenderer) writes subpixel colour - a red edge on the left of a stroke, a blue one on the right -
+        // which is what makes text crisp on a fixed grid. A card is not on a fixed grid: it is a picture, written
+        // into RTF in twips at 96 dots to the inch, and the control stretches it on every other screen. Stretched,
+        // the two colours separate and each word reads twice. Grey has no sides to separate.
+        var hint = graphics.TextRenderingHint;
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+
+        using var layout = new StringFormat(StringFormat.GenericTypographic)
+        {
+            FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.LineLimit,
+            Trimming = StringTrimming.EllipsisCharacter,
+            Alignment = StringAlignment.Near,
+            LineAlignment = StringAlignment.Near,
+        };
+
+        // The name is the entry, and it is the one that gets room when there is not enough: a name shortened in
+        // the middle is still a name, while a size that lost its unit is a number nobody can use.
+        using (var heading = new SolidBrush(Palette.Heading))
+        {
+            graphics.DrawString(fileName, nameFace, heading, nameBounds, layout);
+        }
+
+        using (var body = new SolidBrush(Palette.Body))
+        {
+            graphics.DrawString(details.TrimStart(' ', '·'), noteFace, body, noteBounds, layout);
+        }
+
+        graphics.TextRenderingHint = hint;
     }
 
-    private static void DrawButton(Graphics graphics)
+    private static void DrawButton(Graphics graphics, double scale)
     {
-        var button = Button;
+        var button = Placed(Button, scale);
 
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        using var shape = DialogChrome.Rounded(new Rectangle(button.Left, button.Top, button.Width - 1, button.Height - 1), 6);
+        using var shape = DialogChrome.Rounded(new Rectangle(button.Left, button.Top, button.Width - 1, button.Height - 1), Math.Max(1, Dots(6, scale)));
 
         using (var face = new SolidBrush(Palette.Card))
         {
@@ -166,7 +215,7 @@ public static class FileCard
         }
 
         // Drawn at the size it is seen at: made larger and shrunk, an arrow this size arrives as a smudge.
-        var side = 18;
+        var side = Math.Max(1, Dots(18, scale));
 
         using var arrow = ToolIcons.Download(side, Palette.Primary);
 

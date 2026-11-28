@@ -2662,7 +2662,9 @@ public partial class ChatForm : Form
             var across = 0;
             var down = 0;
 
-            if (FileCard.InlineFor(file.FileName, TranscriptStyle.FileNote(file), CardNameFace(), CardNoteFace()) is { } rtf)
+            var onThisScreen = rtbChat.DeviceDpi / 96d;
+
+            if (FileCard.InlineFor(file.FileName, TranscriptStyle.FileNote(file), CardNameFace(), CardNoteFace(), onThisScreen) is { } rtf)
             {
                 cell = TranscriptEnd;
                 across = FileCard.Width;

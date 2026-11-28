@@ -30,6 +30,17 @@ public static class RtfPicture
     public static string? Inline(Image image) => Group(image) is { } group ? Document([group]) : null;
 
     /// <summary>
+    /// A picture written into a box of the window's choosing rather than its own pixel size.
+    /// </summary>
+    /// <remarks>
+    /// The box is what the control draws in - twips at 96 dots to the inch - and the pixels are what it has to
+    /// draw with. Asking for a box and handing over pixels made for that box keeps the drawing one-to-one on the
+    /// screen it is meant for, which is the difference between a card with words on it and a card of grey smudges.
+    /// </remarks>
+    public static string? Inline(Image image, int across, int down)
+        => Group(image, across, down) is { } group ? Document([group]) : null;
+
+    /// <summary>
     /// RTF for several pictures side by side, or null if any of them cannot be encoded.
     /// <para>
     /// <b>Several pictures in one document, which is not the same as one document per picture.</b> This is the
@@ -72,7 +83,14 @@ public static class RtfPicture
     {
         ArgumentNullException.ThrowIfNull(image);
 
+        return Group(image, image.Width, image.Height);
+    }
+
+    /// <summary>The one picture group, in the box it asks to be drawn in.</summary>
+    private static string? Group(Image image, int across, int down)
+    {
         byte[] png;
+
         try
         {
             using var buffer = new MemoryStream();
@@ -96,8 +114,8 @@ public static class RtfPicture
         rtf.Append(@"{\pict\pngblip");
         rtf.Append(@"\picw").Append(width);
         rtf.Append(@"\pich").Append(height);
-        rtf.Append(@"\picwgoal").Append(width * TwipsPerPixel);
-        rtf.Append(@"\pichgoal").Append(height * TwipsPerPixel);
+        rtf.Append(@"\picwgoal").Append(Math.Max(1, across) * TwipsPerPixel);
+        rtf.Append(@"\pichgoal").Append(Math.Max(1, down) * TwipsPerPixel);
         rtf.Append(' ');
 
         foreach (var b in png)

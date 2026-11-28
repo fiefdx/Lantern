@@ -726,6 +726,29 @@ Six things the measurements said:
 * **A regex in a verbatim string is spelled twice.** `@"\pict"` is not a pattern but a `RegexParseException`;
   the suite's other files write `@"\\pict"` and the new assertion had to be told to as well.
 
+### The words on the card were ghosts, and the fix is two measurements deep
+
+A card is a picture, and a picture is asked for in twips measured at 96 dots to the inch. The card was made 240
+dots wide and asked to be drawn in a 240-dot box, so on a 125 or 150 percent screen the control stretched every
+stroke of every letter. It is made at the screen's own dots now (`ChatForm` passes `rtbChat.DeviceDpi / 96`),
+while `RtfPicture` is told to ask for the design's box - `Group(image, across, down)` - so the control draws one
+dot for one dot wherever it runs, and the hit test is untouched because it has always known the design and scaled
+it itself.
+
+The words were also drawn with subpixel antialiasing: a red edge on one side of a stroke, a blue edge on the
+other, crisp only where the glyph lands exactly. Stretched, the colours separate. They are drawn in grey now, and
+the claim is that every word pixel lies on the straight line between its ink and the card's paper - a mixture of
+two colours is always on that line, a subpixel pixel is off it however the pair is mixed. Two traps on the way:
+the first measure compared channels and failed on the palette itself (the window's greys are faintly blue -
+`#4A5568` differs by 30 units between its red and its blue), and the projection divided two integers, truncating
+every fraction to zero and reporting 260 units of error for a pixel sitting on the line. 559 off-line pixels
+before, 0 after, and the same measure finds the same words drawn with ClearType full of pixels off the line.
+
+And one measurement that found nothing: at 96 dots the screen shows the card bitmap with **zero** pixels
+different, so nothing else in the window was doubling it. The resampling only bites on screens this test machine
+is not - which is worth writing down, because it is the sort of defect that is real for the person reporting it
+and invisible where it is being tested.
+
 Red first: 26 of the 27 claims in `SharedFileCardTests` failed against the caption-and-page window - the one that
 passed asked `310 bytes` of a size, which the old byte count happened to say. `FilePlaceholderTests` is deleted
 rather than restated: its four surviving claims (a right click at the start, the middle and the far corner of a
