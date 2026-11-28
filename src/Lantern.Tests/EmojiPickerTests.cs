@@ -366,7 +366,13 @@ public sealed class EmojiPickerTests
 
             using var png = new MemoryStream(Convert.FromHexString(hex));
             using var image = Image.FromStream(png);
-            found.Add((image.Width, image.Height));
+
+            // The sender's mark opens every entry and is a picture too; this claim is about the face that was
+            // chosen. SenderMarkTests measures the mark.
+            if (!TranscriptPictures.IsMark(image))
+            {
+                found.Add((image.Width, image.Height));
+            }
         }
 
         return found;

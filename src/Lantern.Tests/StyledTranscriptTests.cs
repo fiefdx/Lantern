@@ -144,6 +144,9 @@ public class StyledTranscriptTests
             // recedes. Neither takes anything from what the message asked for: a nickname that came out large, red
             // and bold would read as somebody shouting their own name, and the message's red would mean two things
             // at once - "this person" and "this bit matters".
+            // The mark stands at the start of the line as a picture, which the control hands back as a space.
+            at = Words(chat, at);
+
             Assert.Equal("User 2", chat.Text.Substring(at, "User 2".Length));
             Assert.True(BoldAt(chat, at), "the name is not in the window's own bold");
             Assert.Equal(TranscriptStyle.NameColor, ColourAt(chat, at));
@@ -174,7 +177,9 @@ public class StyledTranscriptTests
             Receive(service, Styled("User 2", "Room 1", "all of this \U0001F600",
                 new StyledRun(13, Bold: true, Color: "#0000C0")));
 
-            var pictures = Rtf(form).Split(@"\pict").Length - 1;
+            // The face the message asked for, and nothing else the entry brought. The sender's mark opens the line
+            // as well, and it is measured in SenderMarkTests.
+            var pictures = TranscriptPictures.Content(Chat(form));
 
             Assert.Equal(1, pictures);
             Assert.True(BoldAt(chat, BodyIndex(chat, "all of this")), "the run stopped at the face");
@@ -497,8 +502,10 @@ public class StyledTranscriptTests
 
         // The control writes a picture's bytes back out in lines, so the hex of one face is several runs with line
         // breaks between them rather than one: a picture is known by its hex end to end, breaks taken back out.
-        return Regex.Matches(chat.SelectedRtf, @"pichgoal\d+[0-9a-f]+(?:\s*[0-9a-f]+)*")
-            .Select(m => Regex.Replace(m.Value, @"\s", ""))
+        // The sender's mark is a picture in every entry and would be counted as a face here; its box gives it away.
+        return Regex.Matches(chat.SelectedRtf, @"pichgoal(\d+)((?:\s*[0-9a-f]+)*)")
+            .Where(m => int.Parse(m.Groups[1].Value) != PersonMark.Size * 15)
+            .Select(m => Regex.Replace(m.Groups[2].Value, @"\s", ""))
             .ToList();
     }
 
@@ -507,6 +514,17 @@ public class StyledTranscriptTests
     /// ink inside it. The height comes out of the RTF because that is what the control is told; the ink is measured
     /// on the decoded artwork, because the RTF says nothing about where inside a picture the face actually is.
     /// </summary>
+    /// <summary>The first word on the line that starts at <paramref name="at"/>.</summary>
+    private static int Words(RichTextBox chat, int at)
+    {
+        while (at < chat.TextLength && (chat.Text[at] == ' ' || chat.Text[at] == '\uFFFC'))
+        {
+            at++;
+        }
+
+        return at;
+    }
+
     private static List<(int Told, Rectangle Ink)> Pictures(RichTextBox chat)
     {
         chat.SelectAll();
@@ -516,6 +534,13 @@ public class StyledTranscriptTests
         foreach (Match picture in Regex.Matches(
             chat.SelectedRtf, @"pichgoal(\d+)((?:\s*[0-9a-f]+)*)"))
         {
+            // The sender's mark opens every entry - asked for in the mark's own box, in twips - and is not one of
+            // the faces these claims are about.
+            if (int.Parse(picture.Groups[1].Value) == PersonMark.Size * 15)
+            {
+                continue;
+            }
+
             var png = Convert.FromHexString(Regex.Replace(picture.Groups[2].Value, @"\s", ""));
 
             using var stream = new MemoryStream(png);
@@ -556,11 +581,28 @@ public class StyledTranscriptTests
 
     private static List<int> PictureHeights(Form form)
     {
+        var rtf = Rtf(form);
         var heights = new List<int>();
 
-        foreach (Match picture in Regex.Matches(Rtf(form), @"\\pich(\d+)"))
+        // Each picture is a group of its own, and the control writes two sizes for it: how big its pixels are
+        // (\pich, in whatever unit it chooses to write them back in) and the box it is drawn in (\pichgoal, in
+        // twips). The box is the one that says what a picture was asked to be, and the mark's box is the mark's
+        // own - so the mark is set aside by its box and the heights left are the faces the message brought.
+        foreach (var group in rtf.Split(new[] { "\\pict" }, StringSplitOptions.RemoveEmptyEntries))
         {
-            heights.Add(int.Parse(picture.Groups[1].Value));
+            var box = Regex.Match(group, "pichgoal(\\d+)");
+
+            if (!box.Success || int.Parse(box.Groups[1].Value) == PersonMark.Size * 15)
+            {
+                continue;
+            }
+
+            var told = Regex.Match(group, @"\\pich(\d+)");
+
+            if (told.Success)
+            {
+                heights.Add(int.Parse(told.Groups[1].Value));
+            }
         }
 
         return heights;

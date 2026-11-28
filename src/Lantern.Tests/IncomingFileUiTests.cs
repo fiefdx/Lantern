@@ -68,8 +68,8 @@ public sealed class IncomingFileUiTests
             var chat = (RichTextBox)Find(form, "rtbChat")!;
 
             Assert.True(
-                System.Text.RegularExpressions.Regex.Matches(chat.Rtf ?? string.Empty, @"\\pict").Count == 1,
-                $"the card did not arrive with the offer: {System.Text.RegularExpressions.Regex.Matches(chat.Rtf ?? string.Empty, @"\\pict").Count} pictures, and the transcript reads [{chat.Text.Replace((char)10, (char)32).Trim()}]");
+                TranscriptPictures.Content(chat) == 1,
+                $"the card did not arrive with the offer: {TranscriptPictures.Content(chat)} pictures apart from the sender's marks, and the transcript reads [{chat.Text.Replace((char)10, (char)32).Trim()}]");
             Assert.True(!chat.Text.Contains("[file]", StringComparison.Ordinal), "the entry carries the log marker");
 
             // Nothing has been written anywhere yet, and nothing will be until a folder is chosen.

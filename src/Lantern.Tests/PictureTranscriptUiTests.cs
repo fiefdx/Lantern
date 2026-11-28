@@ -70,7 +70,9 @@ public sealed class PictureTranscriptUiTests
 
             // The caption alone would satisfy F7 on paper and fail it in practice: the picture has to be
             // in the same window, above the fold of scrolling, without anybody opening anything.
-            Assert.Contains(@"\pict", chat.Rtf, StringComparison.Ordinal);
+            Assert.True(
+                TranscriptPictures.Content(chat) >= 1,
+                $"the thumbnail did not arrive: {TranscriptPictures.Content(chat)} pictures apart from the sender's marks");
         });
     }
 
@@ -93,7 +95,11 @@ public sealed class PictureTranscriptUiTests
             service.SimulateIncoming(new PictureMessage("User 2", "Room 1", "notes.txt", System.Text.Encoding.UTF8.GetBytes("not a picture")));
 
             Assert.Contains(chat.Lines, line => line.Contains("notes.txt · picture", StringComparison.Ordinal));
-            Assert.DoesNotContain(@"\pict", chat.Rtf, StringComparison.Ordinal);
+            // Nothing was decoded, so nothing was drawn - and the only pictures in the transcript are the marks
+            // that open each entry, which came from the senders rather than from the file.
+            Assert.True(
+                TranscriptPictures.Content(chat) == 0,
+                $"an undecodable picture still left {TranscriptPictures.Content(chat)} pictures in the transcript");
 
             // And the window is still a window afterwards: the next message arrives normally.
             service.SimulateIncoming(new TextMessage("User 2", "Room 1", "the part I typed"));
@@ -191,7 +197,7 @@ public sealed class PictureTranscriptUiTests
             // sender, in the same minute - has exactly the same headline. Matching transcript text to decide
             // which message a click meant is how the wrong photo gets opened, which is why the window works in
             // positions and this test has to say which occurrence it means.
-            var headline = chat.Lines.Last(line => line.StartsWith("User 2", StringComparison.Ordinal));
+            var headline = chat.Lines.Select(TranscriptPictures.Opens).Last(line => line.StartsWith("User 2", StringComparison.Ordinal));
             Assert.True(form.TryOpenPictureAt(chat.Text.LastIndexOf(headline, StringComparison.Ordinal)));
 
             form.ClearOpened();

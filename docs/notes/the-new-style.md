@@ -764,6 +764,44 @@ file's picture, and a double click that opens no viewer) are in the card suite, 
 or searched for the old caption. **779 tests, none failing, no warnings.**
 
 
+## Every entry opens with the sender
+
+The mock gives each entry in the conversation a mark before the name: a filled disc in one of the window's three
+blues with the first letter of the name in it. The people column had been drawing that disc since increment 3, so
+the mark went into a class of its own - `PersonMark` - and the column now asks it the same questions it used to
+answer for itself: one person, one mark, drawn in one place.
+
+Inside a rich text box a shape can only be a picture, so the mark is written as one: `PersonMark.InlineFor` draws
+the disc at the screen's own dots and asks for it in the design's box - the same trick the file card learned in the
+previous section. The bitmap keeps air at its corners, because a picture is a rectangle and only transparency
+keeps a round mark from arriving square.
+
+### The cost of a mark, and it is a real cost
+
+Every entry that has a sender now carries a picture. That is not free, and three things broke the moment it was
+true:
+
+- **Claims that counted pictures.** Twenty-odd tests asked how many pictures a message brought, and the answer
+  went up by one for every entry. Rather than sprinkle `+ 1` through the suite, the tests gained
+  `TranscriptPictures`: `Content` for the pictures an entry brought (a face, a thumbnail, a card), `Marks` for the
+  marks, and `Opens(line)` for a line whose leading picture the control hands back as a space. A claim about three
+  faces now says so, and the mark is measured where it belongs - `SenderMarkTests`.
+- **Where a picture's size is written back.** The control writes `\pichgoal330` for the mark and `\pich582` for
+  its pixels: the goal is twips, and the other is the control's own unit - not pixels, and never was.
+  `PictureHeights` had been reading `\pich` as pixels since v1.7 without any test caring; setting the marks aside
+  by their **box** rather than their height is what holds.
+- **A regex that ate a digit.** `pichgoal(\d+)([0-9a-f]+...)` reports the height as `33` and hands the `0` to the
+  hex, because `0` is a digit and a hex digit at once and nothing separates them. The pattern that works lets the
+  hex run start with optional whitespace (`((?:\s*[0-9a-f]+)*)`). Found by printing what follows `\pichgoal`.
+
+### The gutter had to be asked for again
+
+`BodyGutter` was 26: enough for a body to hang under a name. With a 22-dot mark standing in front of the name, 26
+became the name's own left edge, and the body came out exactly under the name - zero offset, the one thing a
+hanging indent is not for. It is `PersonMark.Size + 4 + 22` now: the mark, the space the name stands on, and the
+step the words take past the name. The mock keeps that step (its names at 52 and the words under them at 68); the
+window had simply stopped keeping it, and only a test that measures two x positions could notice.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,

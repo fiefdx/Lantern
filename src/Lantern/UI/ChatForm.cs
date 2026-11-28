@@ -586,7 +586,7 @@ public partial class ChatForm : Form
     // make the two windows of one room look like two different rooms.
 
     /// <summary>The disc beside a name: big enough to be a person, small enough for a 164 px column.</summary>
-    private const int MemberDisc = 22;
+    private const int MemberDisc = PersonMark.Size;
 
     /// <summary>A dot for "this person is here", which is the ordinary state and needs no words.</summary>
     private const int MemberDot = 7;
@@ -638,7 +638,7 @@ public partial class ChatForm : Form
 
         TextRenderer.DrawText(
             graphics,
-            char.ToUpperInvariant(nickname[0]).ToString(),
+            PersonMark.Initial(nickname).ToString(),
             MembersBoldFace(),
             disc,
             Palette.Outline,
@@ -737,7 +737,7 @@ public partial class ChatForm : Form
             fold = unchecked((fold * 31) + character);
         }
 
-        return MemberDiscs[Math.Abs(fold) % MemberDiscs.Length];
+        return PersonMark.Of(nickname);
     }
 
     /// <summary>Is a file still on its way from this person? Their row says so while it is.</summary>
@@ -2831,6 +2831,17 @@ public partial class ChatForm : Form
 
         if (name.Length > 0)
         {
+            // The sender's mark, standing in the gutter their words already hang under. It is the same
+            // disc the people column paints - one person, one mark - and it is written as a picture because
+            // a shape cannot live inside a rich text box any other way. Null means GDI+ could not encode it,
+            // and an entry without its mark is still an entry: the name simply starts at the edge of the
+            // gutter instead of beside the disc.
+            if (PersonMark.InlineFor(message.SenderNickname, rtbChat.DeviceDpi / 96d) is { } mark)
+            {
+                AppendRtf(mark);
+                WriteRun(" ", TranscriptStyle.HeadlineColor);
+            }
+
             WriteRun(name, TranscriptStyle.NameColor, NamesFace());
             WriteRun(" ", TranscriptStyle.HeadlineColor);
         }

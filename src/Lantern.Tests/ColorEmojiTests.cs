@@ -311,7 +311,13 @@ public sealed class ColorEmojiTests
 
             using var png = new MemoryStream(Convert.FromHexString(hex));
             using var image = Image.FromStream(png);
-            found.Add((image.Width, image.Height));
+
+            // The sender's mark rides at the start of every entry and is a picture too; the claims here are about
+            // the pictures a message brought with it. SenderMarkTests is where the mark itself is measured.
+            if (!TranscriptPictures.IsMark(image))
+            {
+                found.Add((image.Width, image.Height));
+            }
         }
 
         return found;

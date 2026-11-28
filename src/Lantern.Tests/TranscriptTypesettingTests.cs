@@ -42,8 +42,9 @@ public sealed class TranscriptTypesettingTests
             var body = BodyIndex(chat, "Connected.");
             var headline = LineAbove(chat, body);
 
+            // The sender's mark stands before the name as a picture, which the control hands back as a space.
             Assert.True(
-                headline.StartsWith("Amira", StringComparison.Ordinal),
+                TranscriptPictures.Opens(headline).StartsWith("Amira", StringComparison.Ordinal),
                 $"the entry opens with \"{headline}\" rather than with who said it");
 
             var clock = headline.IndexOf(':');
@@ -281,6 +282,13 @@ public sealed class TranscriptTypesettingTests
         while (at > 0 && chat.Text[at - 1] != '\n' && chat.Text[at - 1] != '\r')
         {
             at--;
+        }
+
+        // The sender's mark stands at the start of the line as a picture, which the control hands back as a space,
+        // and the claims this index serves are about the words of the headline - who said it, and when.
+        while (at < chat.TextLength && (chat.Text[at] == ' ' || chat.Text[at] == '\uFFFC'))
+        {
+            at++;
         }
 
         Assert.True(at < bodyIndex, $"there is no line above offset {bodyIndex} in the transcript");

@@ -35,8 +35,9 @@ public sealed class ShareButtonUiTests
                 Assert.Equal(File.ReadAllBytes(file), sent.Data);
 
                 // The sender sees their own photo, because nothing is echoed back and the window is what
-                // puts it on the screen.
-                Assert.Contains(chat.Lines, line => line.StartsWith("Haitao", StringComparison.Ordinal));
+                // puts it on the screen. The mark that opens the line is a picture rather than a character, so the
+                // claim is about the line's words.
+                Assert.Contains(chat.Lines, line => TranscriptPictures.Opens(line).StartsWith("Haitao", StringComparison.Ordinal));
                 Assert.Contains(chat.Lines, line => line.Contains("sunset.png · picture", StringComparison.Ordinal));
                 Assert.Contains("sunset.png", form.StatusText, StringComparison.Ordinal);
             }
@@ -306,7 +307,13 @@ public sealed class ShareButtonUiTests
 
             using var png = new MemoryStream(Convert.FromHexString(hex));
             using var image = Image.FromStream(png);
-            found.Add((image.Width, image.Height));
+
+            // The sender's mark opens every entry and is a picture too; these claims are about what the share
+            // brought. SenderMarkTests measures the mark.
+            if (!TranscriptPictures.IsMark(image))
+            {
+                found.Add((image.Width, image.Height));
+            }
         }
 
         return found;

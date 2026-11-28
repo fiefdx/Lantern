@@ -209,7 +209,14 @@ public static class TranscriptStyle
     /// against the margin. Pixels, because that is what a rich text box asks for: far enough to clear a short name,
     /// not so far that a narrow window loses a quarter of every line.
     /// </summary>
-    public const int BodyGutter = 26;
+    /// <remarks>
+    /// The gutter holds three things now: the sender's mark (22 dots), the space the name stands on (4), and the
+    /// step the words take past the name (22). It was 26 before the mark arrived - and when the mark was added
+    /// without asking for it again, the words ended up exactly under the name rather than a step past it, which is
+    /// the one thing a hanging indent is for. <c>Chat window — redesign@1x.png</c> keeps that step: its names sit at
+    /// 52 and the words under them at 68.
+    /// </remarks>
+    public const int BodyGutter = PersonMark.Size + 4 + 22;
 
     /// <summary> Not black, because the new style has no black in it - the darkest ink it owns is
     /// the Midnight of headings and dark surfaces, and a message on a white card is the most important text in the

@@ -368,7 +368,9 @@ public sealed class SharedFileCardTests
                 !chat.Text.Contains("4,096", StringComparison.Ordinal),
                 $"the entry counts bytes at the reader: {Quote(chat.Text)}");
 
-            Assert.True(EmbeddedPictures(chat) == 1, $"the entry left {EmbeddedPictures(chat)} pictures in the transcript, and a card is one");
+            Assert.True(
+                TranscriptPictures.Content(chat) == 1,
+                $"the entry left {TranscriptPictures.Content(chat)} pictures besides the sender's mark, and a card is one");
 
             // The card is something a right click can do something about, which is what the old caption's
             // "or the line of a shared file" was papering over.
@@ -613,7 +615,9 @@ public sealed class SharedFileCardTests
                 $"a photograph's entry still carries the log marker: {Quote(chat.Text)}");
 
             // Two pictures in the transcript: the photograph's own thumbnail, and one card. Not two cards.
-            Assert.True(EmbeddedPictures(chat) == 2, $"a photograph and a file together left {EmbeddedPictures(chat)} pictures, and they should be two");
+            Assert.True(
+                TranscriptPictures.Content(chat) == 2,
+                $"a photograph and a file together left {TranscriptPictures.Content(chat)} pictures besides their marks, and they should be two");
 
             form.Dispose();
         });

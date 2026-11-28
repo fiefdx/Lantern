@@ -26,7 +26,8 @@ public class TranscriptLayoutTests
     {
         Sta.Run(() =>
         {
-            var lines = TranscriptOf(new TextMessage("User 2", "Room 1", "the body", sentAt: SentAt));
+            // The mark opens the line and the control hands back a space for it, so the claims are about words.
+            var lines = TranscriptPictures.Opened(TranscriptOf(new TextMessage("User 2", "Room 1", "the body", sentAt: SentAt)));
 
             var headline = TranscriptStyle.Headline(new TextMessage("User 2", "Room 1", "the body", sentAt: SentAt));
 
@@ -340,7 +341,7 @@ public class TranscriptLayoutTests
     /// </summary>
     private static void AssertHeadlineAbove(RichTextBox chat, string body, string sender)
     {
-        var lines = chat.Lines;
+        var lines = TranscriptPictures.Opened(chat.Lines);
         var at = Array.FindIndex(lines, line => line == body);
 
         Assert.True(at > 0, "the transcript does not contain " + body + " on a line of its own");
