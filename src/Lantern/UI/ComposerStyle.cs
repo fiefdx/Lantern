@@ -55,6 +55,11 @@ public static class ComposerStyle
     /// </summary>
     public static IReadOnlyList<Ink> Palette { get; } =
     [
+        // Black first, because it is what the box writes words in when nothing has been chosen. The word
+        // "Automatic" used to stand at the front of this list, which made the tool's default a statement about the
+        // machine rather than a colour a person could see: they had to choose an entry to find out what unchosen
+        // words look like, and the answer was "the colour of whichever window reads them".
+        new Ink("Black", Color.FromArgb(0x00, 0x00, 0x00)),
         new Ink("Red", Color.FromArgb(0xC0, 0x00, 0x00)),
         new Ink("Orange", Color.FromArgb(0xC0, 0x60, 0x00)),
         new Ink("Green", Color.FromArgb(0x00, 0x80, 0x00)),
@@ -63,6 +68,9 @@ public static class ComposerStyle
         new Ink("Pink", Color.FromArgb(0xC0, 0x00, 0x80)),
         new Ink("Automatic", null),
     ];
+
+    /// <summary>The colour the tool is on before anybody chooses one.</summary>
+    public static Ink Default => Palette[0];
 
     /// <summary>
     /// The three sizes the size tool offers, smallest first: the order a menu reads in, which is not the order a

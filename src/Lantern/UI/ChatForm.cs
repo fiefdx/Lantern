@@ -1294,7 +1294,9 @@ public partial class ChatForm : Form
         // to give, because "Aa" and "A" in the room's own font and colour would be two buttons saying "something
         // about ink" and nothing about which.
         btnSize.Font = ComposerStyle.SizeFont(txtMessage.Font, here.Size);
-        btnColor.ForeColor = ComposerStyle.Colour(here.Color) ?? SystemColors.ControlText;
+        // The colour the tool is wearing, or the colour it is on: black. Not SystemColors.ControlText, which is a
+        // colour the machine picks, and this window has stopped asking the machine to pick colours for it.
+        btnColor.ForeColor = ComposerStyle.Colour(here.Color) ?? ComposerStyle.Default.Color!.Value;
 
         // And the menus say where they are when they open, for the same reason the buttons do.
         Mark(menuSizes?.Items, item => (int)item.Tag! == here.Size);

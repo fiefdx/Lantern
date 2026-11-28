@@ -501,8 +501,13 @@ partial class ChatForm
         btnColor.Name = "btnColor";
         btnColor.Size = new Size(58, 24);
         btnColor.TabIndex = 4;
+
+        // The "A" wears the colour it is on, and that is black - the ink of the box these words are typed in. Left
+        // alone it inherited the panel's graphite, so the tool's resting face was a colour nobody had chosen and
+        // the menu's first word had to be "automatic" to cover for it.
+        btnColor.ForeColor = ComposerStyle.Default.Color!.Value;
         btnColor.Text = "A ▼";
-        toolTip.SetToolTip(btnColor, "The colour of the next words, or automatic to put it back");
+        toolTip.SetToolTip(btnColor, "The colour of the next words - black is what they are now, automatic lets the room decide");
         btnColor.UseVisualStyleBackColor = false;
         btnColor.Click += BtnColor_Click;
         //

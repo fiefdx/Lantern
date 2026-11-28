@@ -588,15 +588,70 @@ public class StyledComposerTests
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
             var items = Menu(form, "btnColor").Items.Cast<ToolStripMenuItem>().ToList();
 
-            // Every colour the composer can put on the wire is offered, each in the colour it stands for, Automatic
-            // last. A menu offering three of six leaves the rest to be found by cycling, which is what this replaced.
-            Assert.Equal(["Red", "Orange", "Green", "Blue", "Purple", "Pink", "Automatic"],
+            // Every colour the composer can put on the wire is offered, each in the colour it stands for: black
+            // first, because it is what the box writes words in when nothing has been chosen, and Automatic last,
+            // because it is the one entry that is not a colour at all. A menu offering three of six leaves the rest
+            // to be found by cycling, which is what this replaced.
+            Assert.Equal(["Black", "Red", "Orange", "Green", "Blue", "Purple", "Pink", "Automatic"],
                 items.Select(i => i.Text));
 
             foreach (var item in items.Where(i => i.Text != "Automatic"))
             {
                 Assert.Equal(item.Text, Palette().Single(p => p.Value == Hex(item.ForeColor)).Key);
             }
+        });
+    }
+
+    /// <summary>
+    /// What the colour tool starts on. "Automatic" is a word about the machine, and a tool whose first offering is a
+    /// word rather than a colour leaves a person to guess what their words will look like; the box writes unchosen
+    /// words in black, so black is what it offers first and what its face wears.
+    /// </summary>
+    [Fact]
+    public void TheColorToolOpensOnBlackRatherThanOnTheWordAutomatic()
+    {
+        var ink = ComposerStyle.Default;
+
+        Assert.True(ink.Name == "Black", $"the colour tool's default is called \"{ink.Name}\"");
+
+        Assert.True(
+            // Compared by channels, not as Color structs: Color.Black carries a name and a state, and a colour made
+            // from the same three numbers does not compare equal to it.
+            ink.Color?.ToArgb() == Color.Black.ToArgb(),
+            $"\"{ink.Name}\" is #{(ink.Color?.R ?? 0):X2}{(ink.Color?.G ?? 0):X2}{(ink.Color?.B ?? 0):X2}, not black");
+
+        Sta.Run(() =>
+        {
+            using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
+            var button = (Button)Find(form, "btnColor")!;
+
+            Assert.True(
+                button.ForeColor.ToArgb() == Color.Black.ToArgb(),
+                $"the colour tool's face wears #{button.ForeColor.R:X2}{button.ForeColor.G:X2}{button.ForeColor.B:X2} before anything is chosen");
+        });
+    }
+
+    /// <summary>And the black it opens on is a colour that travels, not a word that means nothing.</summary>
+    [Fact]
+    public void ChoosingBlackPutsBlackOnTheWire()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Lantern.UI.HostForm(service);
+            var box = Box(form);
+
+            Enter(form);
+            box.Text = "ink on purpose";
+            box.Select(0, box.TextLength);
+            Pick(form, "btnColor", "Black");
+            Send(form);
+
+            var colours = Styles(service, "ink on purpose").Select(style => style.Color).ToList();
+
+            Assert.True(
+                colours.Count > 0 && colours.All(colour => colour == "#000000"),
+                $"the words made black carried {string.Join(", ", colours.Select(colour => colour ?? "nothing"))} on the wire");
         });
     }
 

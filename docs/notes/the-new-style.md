@@ -847,6 +847,22 @@ a caret, *after* a click in the transcript has taken one away. Clicked in sequen
 probe read the box's caret lit, then the transcript's made but not shown, then the box's lit again, and the words
 typed after it arrived. That is the regression this fix could have caused and did not.
 
+## The colour tool opens on black
+
+Its menu used to end with an entry called Automatic and the tool rested on the word: the "A" on the button had
+never been given a colour, so it inherited the panel's graphite, and the menu needed a word that meant "whatever
+the window does anyway" to explain it. A tool whose resting state is a statement about the machine makes a person
+choose an entry to find out what their unchosen words look like.
+
+`Black` is now the first ink in `ComposerStyle.Palette`, `ComposerStyle.Default` names it, and the button wears it
+from the moment it is built rather than inheriting. Choosing it sends `#000000` on the wire like any other colour.
+Automatic stays, last, because it is not a colour but an absence - a run with no colour field is drawn in the
+reader's own ink, which is a real choice and the one the protocol was built on. The tooltip now says which entry
+the tool is on instead of hedging.
+
+One trap worth writing down: `Color.FromArgb(0, 0, 0)` does not compare equal to `Color.Black`. A `Color` carries a
+name and a state as well as three numbers, and `==` compares the whole thing. The claim reads `ToArgb()`.
+
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes
