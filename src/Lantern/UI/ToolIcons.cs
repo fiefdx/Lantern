@@ -302,6 +302,34 @@ public static class ToolIcons
     /// The ring is left open at the top right and the arrowhead is put in the gap. A closed ring with an arrowhead
     /// somewhere on it reads as a clock, and a clock on a button is a promise about time rather than about searching.
     /// </remarks>
+    /// <summary>
+    /// A ring with a quarter of it left open, turned to <paramref name="degrees"/>: the mark a window wears while
+    /// it is waiting for something with no known duration.
+    /// <para>
+    /// It does not turn itself. Whoever wears it turns it - a timer, a few degrees a tick - and the turning is the
+    /// whole message: a ring that keeps still is just a ring. The gap is what makes the turn visible at all, which
+    /// is why this is not the refresh glyph next door.
+    /// </para>
+    /// </summary>
+    public static Bitmap Sweep(int pixels, double degrees, Color ink)
+    {
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var weight = Math.Max(1.6f, pixels / 9f);
+        var inset = weight * 1.6f;
+        var ring = new RectangleF(inset, inset, pixels - (2 * inset), pixels - (2 * inset));
+
+        using var stroke = new Pen(ink, weight) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+
+        graphics.DrawArc(stroke, ring, (float)degrees, 270f);
+
+        return bitmap;
+    }
+
     public static Bitmap Refresh(int pixels, Color ink)
     {
         var bitmap = new Bitmap(pixels, pixels);

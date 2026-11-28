@@ -11,9 +11,17 @@ partial class StartupForm
     /// <param name="disposing">true if managed resources are disposed; otherwise, false.</param>
     protected override void Dispose(bool disposing)
     {
-        if (disposing && components is not null)
+        if (disposing)
         {
-            components.Dispose();
+            // A timer outliving the window it was started for ticks against a button that is no longer there.
+            ticker?.Stop();
+            ticker?.Dispose();
+            ticker = null;
+
+            if (components is not null)
+            {
+                components.Dispose();
+            }
         }
 
         base.Dispose(disposing);

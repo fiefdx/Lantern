@@ -23,6 +23,13 @@ public partial class StartupForm : Form
     private IReadOnlyList<ServerEndpoint> discovered = [];
     private CancellationTokenSource? scan;
 
+    // The ring the Scan button wears while a scan is in the air: a timer and an angle, both put away when it is not.
+    private System.Windows.Forms.Timer? ticker;
+
+    private int spin;
+
+    private const int MarkSize = 16;
+
     /// <summary>The service the chat window currently away was built on, so it can be disposed once that window has gone.</summary>
     private IChatService? lastService;
 
@@ -154,6 +161,7 @@ public partial class StartupForm : Form
         SetBusy(true);
         btnScan.Enabled = true;              // still clickable, because it is now the cancel
         btnScan.Text = "Scanning…";
+        TurnScanButton();
         SetStatus($"scanning {transport.Name}…");
 
         var client = transport.NewClient();
@@ -200,7 +208,61 @@ public partial class StartupForm : Form
         scan = null;
 
         btnScan.Text = "Scan";
+        StillScanButton();
         Resume();
+    }
+
+    /// <summary>
+    /// The Scan button turns a ring while the radio is looking.
+    /// <para>
+    /// A radio inquiry takes seconds and may never come back, and while it is in the air the window is otherwise
+    /// silent: one word on a button is the only sign of anything happening, and a silent window looks like a
+    /// finished one. The ring's open quarter is what makes the turn legible; the word beside it still says what is
+    /// going on, so the movement is a second way of saying it rather than the only one.
+    /// </para>
+    /// </summary>
+    private void TurnScanButton()
+    {
+        spin = 0;
+        Wear(ToolIcons.Sweep(MarkSize, spin, Palette.Primary));
+
+        ticker = new System.Windows.Forms.Timer { Interval = 90 };
+
+        ticker.Tick += (_, _) =>
+        {
+            if (btnScan.IsDisposed)
+            {
+                return;
+            }
+
+            spin = (spin + 30) % 360;
+            Wear(ToolIcons.Sweep(MarkSize, spin, Palette.Primary));
+        };
+
+        ticker.Start();
+    }
+
+    /// <summary>The button's own mark back, and the timer that turned it gone with it.</summary>
+    private void StillScanButton()
+    {
+        if (ticker is { } ticking)
+        {
+            ticking.Stop();
+            ticking.Dispose();
+            ticker = null;
+        }
+
+        Wear(ToolIcons.Refresh(MarkSize, Palette.OnOutline));
+    }
+
+    /// <summary>Hands the button a picture and lets go of the one it was holding.</summary>
+    private void Wear(Image picture)
+    {
+        var previous = btnScan.Image;
+
+        btnScan.Image = picture;
+
+        previous?.Dispose();
     }
 
     /// <summary>Greyed things back on, and hands the Join button back if there is still something selected.</summary>
@@ -700,5 +762,13 @@ public partial class StartupForm : Form
 
         markImage?.Dispose();
         markImage = null;
+
+        // A timer that outlives the window it was started for ticks against a button that is no longer there.
+        if (ticker is { } ticking)
+        {
+            ticking.Stop();
+            ticking.Dispose();
+            ticker = null;
+        }
     }
 }

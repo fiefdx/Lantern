@@ -935,6 +935,28 @@ So the artwork is borrowed. `Logo.Current` is handed to `picMark.Image` and neve
 cleans up - the same rule `AppIcon` states for the one `Icon` every window shares. The test closes one start
 window and opens another, asks whether the second mark holds the very same picture (by reference), and then asks
 the picture for a pixel: the second question is the one a disposed bitmap cannot answer.
+## A scan says it is still looking
+
+A radio inquiry takes seconds and may never come back. While it runs, the start window changes one word on one
+button - "Scan" becomes "Scanning…" - and goes otherwise silent, and a silent window looks exactly like a window
+that has finished. The person standing in front of it cannot tell "still looking" from "nothing there", which is
+how a working program gets pressed at again and again.
+
+`ToolIcons.Sweep` is a ring with a quarter of it left open, drawn at an angle. The open quarter is the whole point:
+a closed ring can be still or turning and looks identical either way, so the gap is what lets a few degrees a tick
+be seen at all. The button wears it while the scan is in the air - turned by a 90 ms timer, 30 degrees a tick - and
+takes back its refresh glyph when the scan is reported. The word still says what is happening; the movement is a
+second way of saying it, for the person who is not reading.
+
+A timer is a promise to touch the window later, and the window may not be there later: it is stopped and disposed
+when the scan ends, when the window closes, and when the window is disposed without closing (which is how most of
+the suite lets go of a form). The tick also asks whether the button still exists, because the order of those two
+cleanups is not something to rely on.
+
+The test cannot assert that pixels moved in one photograph, so it takes three during a scan that is held open for
+two seconds and demands that two of them differ; then it waits for the scan to be reported and demands that two
+more, a second and a half apart, are identical. A mark that keeps turning after the answer arrived would be a
+window claiming to still be working when it is not.
 ## A field's words stand in the middle of it
 
 The New Room field is 28 dots tall because a field has to be pointable, and its line of words is 16. A Windows

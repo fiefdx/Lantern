@@ -201,6 +201,99 @@ public class StartupScanUiTests
     private static Control? Find(Control parent, string name)
         => parent.Controls.Find(name, searchAllChildren: true).FirstOrDefault();
 
+    /// <summary>
+    /// A radio inquiry takes seconds. While it runs the only thing that changes in this window is a word on the
+    /// button, and a window that has gone quiet looks exactly like a window that has finished: the person standing
+    /// in front of it cannot tell "still looking" from "nothing there". So while the scan is in the air the button
+    /// turns a circle, and the circle stops when the scan does - a window in flight says so without being read.
+    /// </summary>
+    [Fact]
+    public void WhileTheRadioIsLookingTheButtonTurnsAndWhenItStopsTheCircleStops()
+    {
+        Sta.Run(() =>
+        {
+            var transport = new FakeTransport(when: "over Bluetooth");
+
+            transport.Scan = cancel => Task.Delay(TimeSpan.FromSeconds(2), cancel)
+                .ContinueWith(_ => (IReadOnlyList<ServerEndpoint>)[], TaskScheduler.Default);
+
+            using var form = new StartupForm(transport);
+            form.Show();
+
+            Pump(12);
+
+            var button = Assert.IsType<Button>(Find(form, "btnScan"));
+
+            Click(form, "btnScan");
+
+            var frames = new List<Bitmap>();
+
+            for (var beat = 0; beat < 3; beat++)
+            {
+                Pump(6);
+                frames.Add(Shot(button));
+            }
+
+            Assert.True(
+                Moved(frames[0], frames[1]) || Moved(frames[1], frames[2]),
+                "nothing turns while the radio is looking: the button holds the same picture through the whole scan");
+
+            foreach (var frame in frames)
+            {
+                frame.Dispose();
+            }
+
+            PumpUntil(() => Status(form).Contains("no Lantern chat found", StringComparison.Ordinal), "the scan to be reported");
+
+            Pump(10);
+            using var rest = Shot(button);
+
+            Pump(14);
+            using var still = Shot(button);
+
+            Assert.False(Moved(rest, still), "the circle is still turning after the scan is over");
+
+            form.Dispose();
+        });
+    }
+
+    private static Bitmap Shot(Control control)
+    {
+        var sheet = new Bitmap(control.Width, control.Height);
+        control.DrawToBitmap(sheet, new Rectangle(0, 0, control.Width, control.Height));
+        return sheet;
+    }
+
+    private static bool Moved(Bitmap left, Bitmap right)
+    {
+        var different = 0;
+
+        for (var y = 0; y < left.Height; y++)
+        {
+            for (var x = 0; x < left.Width; x++)
+            {
+                var a = left.GetPixel(x, y);
+                var b = right.GetPixel(x, y);
+
+                if (Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 30)
+                {
+                    different++;
+                }
+            }
+        }
+
+        return different >= 8;
+    }
+
+    private static void Pump(int beats)
+    {
+        for (var beat = 0; beat < beats; beat++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+    }
+
     private static void Click(Form form, string name) => Assert.IsType<Button>(Find(form, name)).PerformClick();
 
     private static string Status(Control parent)
