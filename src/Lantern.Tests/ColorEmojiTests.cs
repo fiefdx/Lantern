@@ -220,8 +220,8 @@ public sealed class ColorEmojiTests
             var sizes = EmbeddedPictures(Rt(form));
 
             Assert.Equal(2, sizes.Count);
-            Assert.Contains(sizes, s => s.Width == FilePlaceholder.Width && s.Height == FilePlaceholder.Height);
-            Assert.Contains(sizes, s => s.Width == s.Height && s.Width != FilePlaceholder.Width);
+            Assert.Contains(sizes, s => s.Width == FileCard.Width && s.Height == FileCard.Height);
+            Assert.Contains(sizes, s => s.Width == s.Height && s.Width != FileCard.Width);
         });
     }
 

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+
 using Lantern.Core;
 using Lantern.Domain;
 using Lantern.UI;
@@ -61,8 +62,15 @@ public sealed class IncomingFileUiTests
             Assert.True(((Button)Find(form, "btnSend")!).Enabled);
 
             // The transcript says a file is coming from the moment it is announced - the sender's window
-            // wrote its line at the same instant, and the room should read the same in both.
-            Assert.Contains("notes.txt · TXT", ((RichTextBox)Find(form, "rtbChat")!).Text, StringComparison.Ordinal);
+            // wrote its line at the same instant, and the room should read the same in both. The file's name and
+            // size live inside the card now, where the mock puts them, so what the text can show is that the card
+            // arrived and that the log marker did not.
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
+
+            Assert.True(
+                System.Text.RegularExpressions.Regex.Matches(chat.Rtf ?? string.Empty, @"\\pict").Count == 1,
+                $"the card did not arrive with the offer: {System.Text.RegularExpressions.Regex.Matches(chat.Rtf ?? string.Empty, @"\\pict").Count} pictures, and the transcript reads [{chat.Text.Replace((char)10, (char)32).Trim()}]");
+            Assert.True(!chat.Text.Contains("[file]", StringComparison.Ordinal), "the entry carries the log marker");
 
             // Nothing has been written anywhere yet, and nothing will be until a folder is chosen.
             Assert.Empty(service.SaveRequests);

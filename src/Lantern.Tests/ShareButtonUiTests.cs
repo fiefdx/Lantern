@@ -69,17 +69,17 @@ public sealed class ShareButtonUiTests
                 Assert.Equal(new FileInfo(file).Length, sent.SizeBytes);
 
                 // A file is not a picture: no PictureMessage is made, and the one image in the transcript is the
-                // page drawn from the file's NAME - an icon - and not a rendering of bytes that were never an
-                // image. This used to be asserted as "no \pict at all", which was true only until a file was given
-                // a placeholder to look at; the claim worth keeping is that nothing in the window pretends to show
-                // what is inside the file, so the embedded pixels are now compared with the page itself.
+                // card drawn from the file's NAME and SIZE - furniture - and not a rendering of bytes that were
+                // never an image. This used to be asserted as "no \pict at all", which was true only until a file
+                // was given something to look at; the claim worth keeping is that nothing in the window pretends to
+                // show what is inside the file, so the embedded pixels are compared with the card itself.
                 Assert.Empty(RoomTranscript(service).OfType<PictureMessage>());
 
                 var pictures = EmbeddedPictures((RichTextBox)Find(form, "rtbChat")!);
 
                 var picture = Assert.Single(pictures);
-                Assert.Equal(Lantern.UI.FilePlaceholder.Width, picture.Width);
-                Assert.Equal(Lantern.UI.FilePlaceholder.Height, picture.Height);
+                Assert.Equal(Lantern.UI.FileCard.Width, picture.Width);
+                Assert.Equal(Lantern.UI.FileCard.Height, picture.Height);
             }
             finally
             {

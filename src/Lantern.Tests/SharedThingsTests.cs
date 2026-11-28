@@ -193,7 +193,7 @@ public sealed class SharedThingsTests
             var job = service.SimulateIncomingFile("notes.txt", 4_096);
             service.AdvanceFile(job, 4_096);
 
-            var caret = Transcript(form).IndexOf("notes.txt", StringComparison.Ordinal);
+            var caret = LastEntryStart(form);
 
             // The offer strip comes down as soon as the file is answered; the entry stays. "I want that in my
             // Documents folder after all" is asked of the transcript, not of a strip that has gone away.
@@ -228,12 +228,14 @@ public sealed class SharedThingsTests
 
                 Click(form, "btnShare");
 
-                var caret = Transcript(form).IndexOf("deck.pdf", StringComparison.Ordinal);
+                // The card, not the caption: the file's name is drawn inside it now, so the entry is pointed at by
+                // its headline.
+                var caret = LastEntryStart(form);
                 Assert.True(caret >= 0);
                 Assert.True(form.CanSaveSharedAt(caret));
 
                 // It says "a copy", because that is what it is: the file that was sent stays where it is.
-                var menu = RightClickOn(form, "deck.pdf");
+                var menu = RightClickAt(form, caret);
 
                 Assert.True(menu.Visible, "a file this window sent can be copied somewhere else");
                 Assert.Equal("Save a copy to…", menu.Items[0].Text);
@@ -274,7 +276,7 @@ public sealed class SharedThingsTests
 
                 Click(form, "btnShare");
 
-                var caret = Transcript(form).IndexOf("deck.pdf", StringComparison.Ordinal);
+                var caret = LastEntryStart(form);
 
                 // The stick is out, the file is on the desktop no more. Lantern kept no copy of what it sent, so
                 // this is the honest answer - and it names the file and the place, rather than doing nothing.
@@ -309,7 +311,7 @@ public sealed class SharedThingsTests
             var job = service.SimulateIncomingFile("notes.txt", 4_096);
             service.AdvanceFile(job, 4_096);
 
-            var caret = Transcript(form).IndexOf("notes.txt", StringComparison.Ordinal);
+            var caret = LastEntryStart(form);
 
             // First time: the offer strip, which is what has always asked.
             form.Folder = folder;
@@ -354,7 +356,7 @@ public sealed class SharedThingsTests
 
             var rtb = (RichTextBox)Find(form, "rtbChat")!;
 
-            rtb.SelectionStart = Transcript(form).IndexOf("notes.txt", StringComparison.Ordinal);
+            rtb.SelectionStart = LastEntryStart(form);
             rtb.SelectionLength = 0;
 
             Cursor.Position = new Point(-32000, -32000);
@@ -423,7 +425,7 @@ public sealed class SharedThingsTests
             var job = service.SimulateIncomingFile("notes.txt", 4_096);
             service.AdvanceFile(job, 4_096);
 
-            var menu = RightClickOn(form, "notes.txt");
+            var menu = RightClickAt(form, LastEntryStart(form));
 
             Assert.True(menu.Visible, "a file that came in can be saved from where it is written");
             Assert.Equal("Save file to…", menu.Items[0].Text);
@@ -540,6 +542,37 @@ public sealed class SharedThingsTests
         var rtb = (RichTextBox)Find(form, "rtbChat")!;
         var index = Transcript(form).IndexOf(text, StringComparison.Ordinal);
         Assert.True(index >= 0, $"there is no {text} in the transcript to click on");
+
+        return RightClickAt(form, index);
+    }
+
+    /// <summary>
+    /// The first character of the entry that was added last.
+    /// </summary>
+    /// <remarks>
+    /// A shared file used to be pointed at by its name, which sat in the transcript as text. The name is inside the
+    /// card now, and a card is one character to a text control, so the entry is pointed at by its headline instead -
+    /// the line above the card, which is the only part of it a search can find. These tests append the file they
+    /// care about last, so the last entry is the file's entry.
+    /// </remarks>
+    private static int LastEntryStart(Control form)
+    {
+        var rtb = (RichTextBox)Find(form, "rtbChat")!;
+
+        for (var line = rtb.Lines.Length - 1; line >= 0; line--)
+        {
+            if (rtb.Lines[line].Trim().Length > 0)
+            {
+                return rtb.GetFirstCharIndexFromLine(line);
+            }
+        }
+
+        throw new InvalidOperationException("the transcript holds nothing to point at");
+    }
+
+    private static ContextMenuStrip RightClickAt(Control form, int index)
+    {
+        var rtb = (RichTextBox)Find(form, "rtbChat")!;
 
         var onScreen = rtb.PointToScreen(rtb.GetPositionFromCharIndex(index));
 

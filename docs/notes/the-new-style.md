@@ -604,6 +604,13 @@ the arrangement is the one a text control can hold.
 Nine claims in `SharedFileCardTests` went first and all failed, including the four sizes; `310 bytes` passed
 against the old wording by accident of phrasing, which is what a byte count and a spoken size have in common.
 
+### Superseded, a few days later
+
+The argument under *"Where it departs from the mock, on purpose"* - that the caption must stay text - did not
+survive the mock. The card won, the words moved inside it, and the cost named there is now paid for real: a
+shared file's name is no longer selectable, searchable text. What it bought is the button, which no sentence
+can carry. See *"A shared file is a card, and the card has a button"* below.
+
 ## The pointer, the ring, and the line
 
 Two things were reported by hand after the corners went round: **the hovered shadow is not
@@ -663,6 +670,69 @@ never faint; the reading that they were came from looking at a magnified photogr
 line looks thin. The claim stays as a guard, since a fifth dialog could still draw its edges a
 pixel heavier than the first four, and it is recorded here because a test that passes before the
 fix is information rather than a win.
+
+## A shared file is a card, and the card has a button
+
+The mock's attachment row was still wrong in the window. It read `deck.pdf · PDF · 4 KB` beside a page outlined
+in navy - the wording from the previous increment, the mark from v1.4 - while `Chat window — redesign@1x.png`
+draws the same entry as a **card**: 240 × 46, corners of 8, filled `#F6F7F9` (`Palette.Paper`) with a `#E8ECF1`
+edge, a 30-pixel tile of `#E3ECFB` (`Palette.SelectedWash`) at the left carrying a document mark in `#1F5ED6`
+(`Palette.Primary`), the name in `#0E1A2B` (`Palette.Heading`) with `48 KB · Excel workbook` under it in
+`#4A5568` (`Palette.Body`), and a white 28-pixel square at the right with a blue arrow pointing down into a
+tray. Measured off the mockup at its 1.415 scale and matched to this window's tokens, as every other increment
+did.
+
+`FileCard` draws that bitmap and nothing else - it is handed the name and the words, so a card and a sentence
+about the same file cannot disagree; `TranscriptStyle` says the words (`48 KB · Excel workbook`, with
+`KindWord` turning `xlsx` into "Excel workbook" and leaving `deck.psd` as a "PSD file" because a word nobody
+chose is still truer than a word nobody recognises). `FilePlaceholder` is gone: 56 pixels of navy page with a
+blue that appears nowhere in the palette.
+
+**The button is why the card is worth the trouble, and a text control cannot have a button.** To a
+`RichTextBox` the whole card is one character. So the span for a file entry remembers where the card was drawn -
+`Cell`, `Across`, `Down`, filled in once when the card was made - and a click is answered by walking those
+boxes: `DownloadAt` scales them by `DeviceDpi / 96` (RTF measures a picture in twips at 96 dots to the inch, so
+on this screen the card is that many dots bigger) and asks whether the point is inside the button. A left click
+there asks for a folder, exactly as the menu does; a move over it turns the pointer into a hand. The same rule
+`PictureAtPixel` uses for a photograph, for the same reason: past a picture's middle the control stops reporting
+the picture's character, so the pixels have to be asked directly.
+
+**What that costs, said plainly.** A shared file's name is no longer text in the transcript. It cannot be
+selected, it cannot be found by searching the window's text, and four suites that used to point at a file by
+searching for its name now point at the entry by its headline (`LastEntryStart`) or by the card's own character.
+A card is one character to a text control, and that is the price of the mock's row.
+
+Six things the measurements said:
+
+* **The arrow arrived as a smudge.** `ToolIcons.Download(16, Primary)` puts a pen of `pixels / 12` - 1.33
+  pixels - onto 16 cells, and the card measured 8 pixels of `#1f5ed6` in the button with everything else reading
+  `#6591e3`: a line a third of a pixel wide, all edge and no core. The glyph now strokes at `max(1.6, pixels/9)`
+  (2.0 at eighteen cells) and the button reads as an arrow.
+* **Near-white cannot show anti-aliasing to this suite.** The card's paper is six units from the ground it stands
+  on, and its hairline is fifteen from the white outside it; the suite calls a pixel a different colour at ten
+  units. So the blend along the card's arcs is invisible here, and `TheCardIsRoundAndHasAnEdge` says so in
+  comment rather than asserting it: the corners are the ground's colour, and the hairline runs the whole way
+  round each side - which a region clip would not leave.
+* **The card is not on the line under the headline.** A `RichTextBox` keeps an embedded picture out of its plain
+  text, so the line carrying the card reads as a space; and `GetPositionFromCharIndex` reports the card starting
+  at x 27, not x 1, because the transcript's hanging indent applies to it like any other content. The helpers
+  walk to the first line after the headline with nothing typed on it.
+* **The hit test is the measurement.** `TheButtonIsWhereTheHitTestThinksItIs` walks a row of the bitmap for where
+  the card stops being paper, and compares that with the rectangle `DownloadAt` points clicks at; if the drawing
+  and the pointer drift apart by more than two pixels, a click on a card is answered as a click on a button.
+* **A pointer shape needs a quiet screen.** `ThePointerTurnsToAHandOverTheButton` reads the control's cursor
+  after a real move; it passed alone and failed in a full run, because another test's window was under the
+  cursor. The suite joins the `"One window at a time"` collection, like every other suite that moves a pointer.
+* **A regex in a verbatim string is spelled twice.** `@"\pict"` is not a pattern but a `RegexParseException`;
+  the suite's other files write `@"\\pict"` and the new assertion had to be told to as well.
+
+Red first: 26 of the 27 claims in `SharedFileCardTests` failed against the caption-and-page window - the one that
+passed asked `310 bytes` of a size, which the old byte count happened to say. `FilePlaceholderTests` is deleted
+rather than restated: its four surviving claims (a right click at the start, the middle and the far corner of a
+file's picture, and a double click that opens no viewer) are in the card suite, pointing at a card.
+`ColorEmojiTests`, `ShareButtonUiTests` and `SharedThingsTests` were restated where they measured the old page
+or searched for the old caption. **779 tests, none failing, no warnings.**
+
 
 ## What the mockups show that the code cannot do yet, or cannot do at all
 

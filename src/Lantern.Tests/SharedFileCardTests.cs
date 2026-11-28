@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Lantern.Core;
 using Lantern.Domain;
 using Lantern.UI;
@@ -6,64 +8,241 @@ using Xunit;
 namespace Lantern.Tests;
 
 /// <summary>
-/// What a shared file looks like in the conversation, under the new style.
+/// A shared file in the conversation: a card with its mark, its name, its size, and a button to put it somewhere.
 /// </summary>
 /// <remarks>
-/// <c>Chat window — redesign@1x.png</c> shows the one entry that is not a sentence: a pale rounded card (measured
-/// #DDE3EA, which is this window's <see cref="Palette.Mist"/>) with a slate mark drawn on it (#4A5568, which is
-/// <see cref="Palette.Body"/>) and the caption <c>whiteboard.jpg · picture</c> under it. The entry the program
-/// actually draws had been decided in v1.4, before any of these colours existed: a page outlined in #1F4E79 on a
-/// white ground, beside the words <c>[file] deck.pdf (4,096 bytes)</c>. It is the last part of the transcript still
-/// wearing the old window.
 /// <para>
-/// The mock's card centres its mark above its caption, which is a layout a text control cannot do and still keep the
-/// words as words. Here the caption stays real text - selectable, right-clickable, readable by anything that reads a
-/// screen - and the card becomes the tile the mark is drawn on. That much of the mock is kept: the pale round card,
-/// the slate mark on it, the caption naming the file and what it is.
+/// <c>Chat window — redesign@1x.png</c> shows the one entry that is not a sentence - <c>lab-results.xlsx</c> - as a
+/// row inside a pale card: a document mark on a blue-tinted tile at the left, the name in the darkest ink with
+/// <c>48 KB · Excel workbook</c> under it in grey, and a square download button at the right. Measured from the
+/// mock and matched to this window's tokens - card #F6F7F9 (<see cref="Palette.Paper"/>) with a #E8ECF1 edge
+/// (<see cref="Palette.Hairline"/>), tile #E3ECFB (<see cref="Palette.SelectedWash"/>), mark and arrow #1F5ED6
+/// (<see cref="Palette.Primary"/>), name #0E1A2B (<see cref="Palette.Heading"/>), details #4A5568
+/// (<see cref="Palette.Body"/>), button white, 240 × 46 with corners of about 8.
+/// </para>
+/// <para>
+/// Before this, the same entry was the words <c>[file] deck.pdf (4,096 bytes)</c> beside a page outlined in a blue
+/// that appears nowhere in the palette. The words are inside the card now, which costs something and the cost is
+/// stated where the card is drawn: the name is no longer text in the transcript, so it cannot be selected or found
+/// by searching the window's text. What it buys is the button - and a button is the thing the mock has and the
+/// window did not.
 /// </para>
 /// </remarks>
+[Collection("One window at a time")]
 public sealed class SharedFileCardTests
 {
+    private const uint WmLButtonDown = 0x0201;
+    private const uint WmLButtonUp = 0x0202;
+    private const uint WmContextMenu = 0x007B;
+    private const uint WmMouseMove = 0x0200;
+    private const int MkLButton = 0x0001;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    // ------------------------------------------------------------------ the words
+
+    [Theory]
+    [InlineData("lab-results.xlsx", "Excel workbook")]
+    [InlineData("deck.pdf", "PDF")]
+    [InlineData("notes.docx", "Word document")]
+    [InlineData("slides.pptx", "PowerPoint presentation")]
+    [InlineData("plain.txt", "text file")]
+    [InlineData("holiday.JPG", "picture")]
+    [InlineData("everything.zip", "archive")]
+    [InlineData("cover.psd", "PSD file")]      // not in the list: it keeps its own name
+    [InlineData("noextension", "file")]        // and nothing to keep
+    public void TheKindIsSaidTheWayAPersonSaysIt(string fileName, string expected)
+        => Assert.Equal(expected, TranscriptStyle.KindWord(fileName));
+
+    [Theory]
+    [InlineData(310, "310 bytes")]
+    [InlineData(4_096, "4 KB")]
+    [InlineData(46_080, "45 KB")]
+    [InlineData(4_200_000, "4.0 MB")]
+    [InlineData(2_147_483_648, "2.0 GB")]
+    public void TheSizeIsSaidTheWayAPersonWouldSayIt(long bytes, string expected)
+    {
+        var file = new FileMessage("Haitao", "General", "deck.pdf", bytes);
+
+        Assert.Contains(expected, TranscriptStyle.FileNote(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCardSaysItsSizeAndThenWhatItIs()
+    {
+        var file = new FileMessage("Harsha", "General", "lab-results.xlsx", 49_152);
+
+        Assert.Equal("48 KB · Excel workbook", TranscriptStyle.FileNote(file));
+    }
+
+    // ------------------------------------------------------------------ the card
+
     /// <summary>
-    /// A file is named, told what it is, and sized in words a person would say out loud.
+    /// The card is a card: paper, a hairline, and four corners that turn.
     /// </summary>
     [Fact]
-    public void AFileIsNamedAndToldInWords()
+    public void TheCardIsRoundAndHasAnEdge()
     {
-        Sta.Run(() =>
+        using var card = Render("deck.pdf", 4_096);
+
+        foreach (var corner in new[] { new Point(0, 0), new Point(FileCard.Width - 1, 0), new Point(0, FileCard.Height - 1), new Point(FileCard.Width - 1, FileCard.Height - 1) })
         {
-            var service = new FakeChatService("Haitao");
-            using var form = new HostForm(service);
-
-            form.Show();
-            Rooms(form).SelectedIndex = 0;
-
-            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
-            service.AdvanceFile(job, 4_096);
-
-            var chat = Rt(form).Text;
+            var seen = card.GetPixel(corner.X, corner.Y);
 
             Assert.True(
-                chat.Contains("deck.pdf · PDF · 4 KB", StringComparison.Ordinal),
-                $"the entry says {Quote(chat)}: it should name the file, say what it is, and give its size the way a person would");
+                Painting.Same(seen, TranscriptStyle.BackgroundColor),
+                $"the card's corner at ({corner.X},{corner.Y}) is {Painting.Html(seen)} and the conversation it stands on is {Painting.Html(TranscriptStyle.BackgroundColor)} - the card is a rectangle");
+        }
+
+        var edge = card.GetPixel(FileCard.Width / 2, 0);
+
+        Assert.True(
+            Painting.Same(edge, Palette.Hairline),
+            $"the card has no edge: along its top it is {Painting.Html(edge)} and the window's hairline is {Painting.Html(Palette.Hairline)}");
+
+        // The edge runs all the way round. A card cut to shape with a region would have corners gone and no line
+        // anywhere, so this is the claim that it was drawn.
+        // Half-way along each side, where the arcs cannot interfere with the line.
+        foreach (var where in new[]
+                 {
+                     new Point(FileCard.Width / 2, 0),
+                     new Point(FileCard.Width / 2, FileCard.Height - 1),
+                     new Point(0, FileCard.Height / 2),
+                     new Point(FileCard.Width - 1, FileCard.Height / 2),
+                 })
+        {
+            var seen = card.GetPixel(where.X, where.Y);
 
             Assert.True(
-                !chat.Contains("[file]", StringComparison.Ordinal),
-                $"the entry still carries the log marker: {Quote(chat)}");
+                Painting.Distance(seen, Palette.Hairline) <= 14,
+                $"the card has no edge at ({where.X},{where.Y}): {Painting.Html(seen)}, and the window's hairline is {Painting.Html(Palette.Hairline)}");
+        }
 
-            Assert.True(
-                !chat.Contains("4,096", StringComparison.Ordinal),
-                $"the entry counts bytes at the reader: {Quote(chat)}");
-
-            form.Dispose();
-        });
+        // What cannot be shown, and is said rather than asserted: the seam where the card's paper meets the ground
+        // it stands on is six units of colour, and the seam where its hairline meets the white outside it is
+        // fifteen. Both are inside the ten units a pixel has to move before this suite calls it a different
+        // colour, so the anti-aliasing along the arcs is invisible here. The corners being white, and the line
+        // running the whole way round, is what the window can prove about them.
     }
 
     /// <summary>
-    /// The name is the ink of the entry and everything else about it is quieter, the way the clock beside a name is.
+    /// The three things the mock puts in the card are in it: a mark on a tinted tile, words, and a button.
     /// </summary>
     [Fact]
-    public void TheNameIsInkAndItsDetailsAreQuieter()
+    public void TheCardCarriesItsMarkItsWordsAndItsButton()
+    {
+        using var card = Render("lab-results.xlsx", 49_152);
+
+        var tile = CountInk(card, FileCard.Tile, Palette.SelectedWash);
+        var mark = CountInk(card, FileCard.Tile, Palette.Primary);
+
+        Assert.True(tile >= FileCard.Tile.Width * FileCard.Tile.Height / 3, $"the tile the mark stands on is barely there: {tile} pixels of {Painting.Html(Palette.SelectedWash)}");
+        Assert.True(mark > 24, $"the document mark is not drawn in the window's own blue: {mark} pixels of {Painting.Html(Palette.Primary)}");
+
+        var button = FileCard.Button;
+
+        var face = CountInk(card, button, Palette.Card);
+        var arrow = CountInk(card, button, Palette.Primary);
+
+        Assert.True(face > 200, $"the download button has no face: {face} pixels of {Painting.Html(Palette.Card)} inside its box");
+        Assert.True(arrow > 20, $"the download button has no arrow: {arrow} pixels of {Painting.Html(Palette.Primary)} inside its box");
+
+        // Words, in the two inks the mock uses.
+        var words = FileCard.Words;
+        var name = CountInk(card, new Rectangle(words.Left, words.Top, words.Width, 14), Palette.Heading);
+        var note = CountInk(card, new Rectangle(words.Left, words.Top + 16, words.Width, 14), Palette.Body);
+
+        Assert.True(name > 60, $"the file's name is not written in the window's darkest ink: {name} pixels of {Painting.Html(Palette.Heading)}");
+        Assert.True(note > 40, $"what the file is and how big it is are not written in the window's body ink: {note} pixels of {Painting.Html(Palette.Body)}");
+    }
+
+    /// <summary>
+    /// Where the button is drawn is where the window says it is, because a click can only be answered in those
+    /// terms: to the text control the whole card is one character.
+    /// </summary>
+    [Fact]
+    public void TheButtonIsWhereTheHitTestThinksItIs()
+    {
+        using var card = Render("deck.pdf", 4_096);
+
+        var stated = FileCard.Button;
+
+        // Where the card stops being paper and starts being the button, along a line through the button's middle.
+        // The box the window points at is where that happens; if it drifted, a click would land on a card and be
+        // answered as a button, or the other way about.
+        var row = stated.Top + (stated.Height / 2);
+
+        var left = EdgeFrom(card, new Point(stated.Left - 8, row), right: true);
+        var right = EdgeFrom(card, new Point(stated.Right + 3, row), right: false);
+
+        Assert.True(
+            Math.Abs(left - stated.Left) <= 2,
+            $"the window points clicks at x {stated.Left} for the download button, but the button begins at x {left}");
+
+        Assert.True(
+            Math.Abs(right - (stated.Right - 1)) <= 2,
+            $"the window points clicks up to x {stated.Right - 1} for the download button, but the button ends at x {right}");
+    }
+
+    /// <summary>
+    /// The words on the card come from the file, not from a picture somebody drew once.
+    /// </summary>
+    [Fact]
+    public void TheWordsOnTheCardComeFromTheFile()
+    {
+        using var one = Render("lab-results.xlsx", 49_152);
+        using var other = Render("deck.pdf", 4_096);
+
+        var words = FileCard.Words;
+
+        Assert.True(
+            Differs(one, other, new Rectangle(words.Left, words.Top, words.Width, 14)) > 40,
+            "two different file names produce the same words on the card");
+
+        Assert.True(
+            Differs(one, other, new Rectangle(words.Left, words.Top + 16, words.Width, 14)) > 30,
+            "a spreadsheet and a PDF are described with the same words on the card");
+    }
+
+    /// <summary>
+    /// A long name stops short of the button instead of running under it.
+    /// </summary>
+    [Fact]
+    public void ALongNameStopsBeforeTheButton()
+    {
+        using var card = Render("quarterly-comparison-of-laboratory-results-across-all-sites.xlsx", 49_152);
+
+        var words = FileCard.Words;
+        var button = FileCard.Button;
+
+        var inked = 0;
+
+        for (var x = button.Left; x < button.Right; x++)
+        {
+            for (var y = words.Top; y < words.Bottom; y++)
+            {
+                if (Painting.Same(card.GetPixel(x, y), Palette.Heading))
+                {
+                    inked++;
+                }
+            }
+        }
+
+        Assert.True(inked == 0, $"{inked} pixels of the file's name are painted where the download button is");
+    }
+
+    // ------------------------------------------------------------------ in the window
+
+    /// <summary>
+    /// The entry a shared file leaves in the conversation is a card: one picture, no log marker, and something a
+    /// pointer can land on.
+    /// </summary>
+    [Fact]
+    public void ASharedFileIsACardInTheConversation()
     {
         Sta.Run(() =>
         {
@@ -78,41 +257,198 @@ public sealed class SharedFileCardTests
 
             var chat = Rt(form);
 
-            var name = chat.Text.IndexOf("deck.pdf", StringComparison.Ordinal);
-            var details = chat.Text.IndexOf("· PDF · 4 KB", StringComparison.Ordinal);
-
-            Assert.Multiple(
-                () => Assert.True(name >= 0, $"there is no file name in the transcript: {Quote(chat.Text)}"),
-                () => Assert.True(details >= 0, $"the transcript does not say what the file is and how big it is: {Quote(chat.Text)}"));
-
-            chat.Select(name, "deck.pdf".Length);
-            var inName = chat.SelectionColor;
-
-            chat.Select(details, "· PDF · 4 KB".Length);
-            var inDetails = chat.SelectionColor;
+            Assert.True(
+                !chat.Text.Contains("[file]", StringComparison.Ordinal),
+                $"the entry still carries the log marker: {Quote(chat.Text)}");
 
             Assert.True(
-                Painting.Same(inName, TranscriptStyle.ContentColor),
-                $"the file's name is written in {Painting.Html(inName)} rather than the entry's ink, {Painting.Html(TranscriptStyle.ContentColor)}");
+                !chat.Text.Contains("4,096", StringComparison.Ordinal),
+                $"the entry counts bytes at the reader: {Quote(chat.Text)}");
+
+            Assert.True(EmbeddedPictures(chat) == 1, $"the entry left {EmbeddedPictures(chat)} pictures in the transcript, and a card is one");
+
+            // The card is something a right click can do something about, which is what the old caption's
+            // "or the line of a shared file" was papering over.
+            var card = CardAt(chat, "User 2");
 
             Assert.True(
-                Painting.Same(inDetails, TranscriptStyle.NoteColor),
-                $"what a file is and how big it is is written in {Painting.Html(inDetails)} rather than the window's quiet ink, {Painting.Html(TranscriptStyle.NoteColor)}");
+                form.CanSaveSharedAt(card),
+                "the card is in the transcript but the window does not know it belongs to a file");
 
             form.Dispose();
         });
     }
 
     /// <summary>
-    /// A photograph is captioned the same way, and the mockup's own word for it.
+    /// The download button asks where to put the file. A real click, at the pixels the card says the button is.
     /// </summary>
-    /// <remarks>
-    /// The mock's attachment caption is <c>whiteboard.jpg · picture</c>. The program writes <c>[image] sunset.png
-    /// (68 bytes)</c> - the same log marker a file had. One caption shape for both kinds of entry is what keeps a
-    /// transcript from reading like a protocol trace whenever somebody shares a thing instead of a sentence.
-    /// </remarks>
     [Fact]
-    public void APictureIsNamedAndToldAsAPicture()
+    public void ClickingTheDownloadButtonAsksWhereToPutTheFile()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Asking(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var on = ButtonPoint(chat, CardAt(chat, "User 2"));
+
+            LeftClick(chat, on);
+
+            Assert.True(
+                form.Asked.Contains("deck.pdf"),
+                $"a click on the download button asked for nothing: the window was asked for nothing at all");
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// A click beside the button is a click on the card, not on the button: it asks for nothing.
+    /// </summary>
+    [Fact]
+    public void AClickBesideTheButtonAsksForNothing()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Asking(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var corner = chat.GetPositionFromCharIndex(CardAt(chat, "User 2"));
+
+            LeftClick(chat, new Point(corner.X + 6, corner.Y + (FileCard.Height / 2)));
+
+            Assert.Empty(form.Asked);
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// Over the button the pointer turns into a hand, and off it it turns back.
+    /// </summary>
+    [Fact]
+    public void ThePointerTurnsToAHandOverTheButton()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var card = CardAt(chat, "User 2");
+            var button = ButtonPoint(chat, card);
+
+            // The pointer is a real thing in a real screen, and another window in another test can be under it.
+            form.BringToFront();
+            form.Activate();
+            Pump();
+
+            Hover(chat, new Point(button.X + 4, button.Y + 4));
+            var over = chat.Cursor;
+
+            Hover(chat, new Point(chat.GetPositionFromCharIndex(card).X + 6, chat.GetPositionFromCharIndex(card).Y + (FileCard.Height / 2)));
+            var off = chat.Cursor;
+
+            Assert.Multiple(
+                () => Assert.True(over == Cursors.Hand, $"the pointer stays {over} over the download button, which should say what it is before it is used"),
+                () => Assert.True(off != Cursors.Hand, $"the pointer stays a hand off the button too, so nothing distinguishes the target"));
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// A right click on the card still offers the file, in its middle as well as at its start.
+    /// </summary>
+    [Fact]
+    public void ARightClickOnTheCardOffersToSaveThatFile()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var corner = chat.GetPositionFromCharIndex(CardAt(chat, "User 2"));
+
+            foreach (var where in new[]
+                     {
+                         new Point(corner.X + 2, corner.Y + 2),
+                         new Point(corner.X + (FileCard.Width / 2), corner.Y + (FileCard.Height / 2)),
+                         new Point(corner.X + FileCard.Width - 2, corner.Y + FileCard.Height - 2),
+                     })
+            {
+                var menu = RightClick(chat, where);
+
+                Assert.True(menu.Visible, $"a right click at ({where.X},{where.Y}) offers nothing, though the card is there");
+                Assert.Equal("Save file to…", menu.Items[0].Text);
+
+                menu.Close();
+            }
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// A file is not a picture, and the viewer is for pictures.
+    /// </summary>
+    [Fact]
+    public void ADoubleClickOnTheCardOpensNoViewer()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("deck.pdf", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            var chat = Rt(form);
+            var corner = chat.GetPositionFromCharIndex(CardAt(chat, "User 2"));
+
+            DoubleClickAt(chat, new Point(corner.X + (FileCard.Width / 2), corner.Y + (FileCard.Height / 2)));
+
+            Assert.Equal(0, form.OwnedForms.Count(f => f is PictureViewerForm));
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// A photograph keeps its thumbnail, and does not get a card as well.
+    /// </summary>
+    [Fact]
+    public void APictureEntryGetsItsThumbnailAndNotACard()
     {
         Sta.Run(() =>
         {
@@ -123,145 +459,192 @@ public sealed class SharedFileCardTests
             Rooms(form).SelectedIndex = 0;
 
             service.SimulateIncoming(new PictureMessage("User 2", "Room 1", "sunset.png", OnePixelPng()));
+            service.SimulateIncomingFile("deck.pdf", 4_096);
 
-            var chat = Rt(form).Text;
-
-            Assert.True(
-                chat.Contains("sunset.png · picture", StringComparison.Ordinal),
-                $"the entry says {Quote(chat)}: a photograph should be named and called a picture");
+            var chat = Rt(form);
 
             Assert.True(
-                !chat.Contains("[image]", StringComparison.Ordinal),
-                $"the entry still carries the log marker: {Quote(chat)}");
+                chat.Text.Contains("sunset.png · picture", StringComparison.Ordinal),
+                $"a photograph's caption is missing: {Quote(chat.Text)}");
+
+            Assert.True(
+                !chat.Text.Contains("[image]", StringComparison.Ordinal),
+                $"a photograph's entry still carries the log marker: {Quote(chat.Text)}");
+
+            // Two pictures in the transcript: the photograph's own thumbnail, and one card. Not two cards.
+            Assert.True(EmbeddedPictures(chat) == 2, $"a photograph and a file together left {EmbeddedPictures(chat)} pictures, and they should be two");
 
             form.Dispose();
         });
     }
 
-    private static byte[] OnePixelPng() => Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==");
-
-    /// <summary>
-    /// Sizes are said the way a person says them, and never in bytes.
-    /// </summary>
-    [Theory]
-    [InlineData(310, "310 bytes")]
-    [InlineData(4_096, "4 KB")]
-    [InlineData(46_080, "45 KB")]
-    [InlineData(4_200_000, "4.0 MB")]
-    [InlineData(2_147_483_648, "2.0 GB")]
-    public void TheSizeIsSaidTheWayAPersonWouldSayIt(long bytes, string expected)
-    {
-        var file = new FileMessage("Haitao", "General", "deck.pdf", bytes);
-
-        Assert.Contains(expected, TranscriptStyle.FileNote(file), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The page is drawn in the window's own inks, on the window's own pale card.
-    /// </summary>
-    [Fact]
-    public void ThePageIsDrawnInTheWindowsOwnInks()
-    {
-        using var page = FilePlaceholder.Bitmap("deck.pdf");
-
-        var body = 0;
-        var quiet = 0;
-        Color? strayed = null;
-
-        for (var y = 0; y < page.Height; y++)
-        {
-            for (var x = 0; x < page.Width; x++)
-            {
-                var seen = page.GetPixel(x, y);
-
-                if (Painting.Distance(seen, Palette.Body) <= 12)
-                {
-                    body++;
-                }
-                else if (Painting.Distance(seen, Palette.Quiet) <= 12)
-                {
-                    quiet++;
-                }
-                else if (Painting.Distance(seen, Color.FromArgb(0x1F, 0x4E, 0x79)) <= 24
-                         || Painting.Distance(seen, Color.FromArgb(0x6E, 0x6E, 0x6E)) <= 12)
-                {
-                    strayed = seen;
-                }
-            }
-        }
-
-        Assert.True(body > 40, $"the page has hardly any ink in the window's own body colour: {body} pixels");
-        Assert.True(quiet > 10, $"the page's suggested lines of writing are not in the window's quiet ink: {quiet} pixels");
-
-        Assert.True(
-            strayed is null,
-            $"the page is drawn in {Painting.Html(strayed ?? Color.Transparent)}, which is a colour from before this window had a palette");
-
-        // And it can be read where it sits.
-        var onTheCard = Palette.Contrast(Palette.Body, FilePlaceholder.TileColor);
-        var onPage = Palette.Contrast(Palette.Body, Palette.Card);
-
-        Assert.True(
-            onTheCard >= 4.5 && onPage >= 4.5,
-            $"the page's ink against its two grounds is {onTheCard:0.##}:1 on the card and {onPage:0.##}:1 on the page, below what reading costs");
-    }
-
-    /// <summary>
-    /// The page sits on a pale rounded card, as the mockup's attachment does.
-    /// </summary>
-    [Fact]
-    public void ThePageSitsOnAPaleRoundedCard()
-    {
-        using var page = FilePlaceholder.Bitmap("deck.pdf");
-
-        var surface = TranscriptStyle.BackgroundColor;
-
-        var corners = new[]
-        {
-            new Point(0, 0),
-            new Point(page.Width - 1, 0),
-            new Point(0, page.Height - 1),
-            new Point(page.Width - 1, page.Height - 1),
-        };
-
-        foreach (var corner in corners)
-        {
-            var seen = page.GetPixel(corner.X, corner.Y);
-
-            Assert.True(
-                Painting.Same(seen, surface),
-                $"the mark's card is a rectangle: its corner at ({corner.X},{corner.Y}) is {Painting.Html(seen)} and the transcript it stands on is {Painting.Html(surface)}");
-        }
-
-        var atTheEdge = Down(page, 0, FilePlaceholder.TileColor, 8);
-        var aCornerIn = Down(page, 8, FilePlaceholder.TileColor, 8);
-
-        Assert.True(
-            aCornerIn > atTheEdge,
-            $"the mark's card does not turn at its corner: column 0 holds {atTheEdge} card pixels and column 8 holds {aCornerIn}");
-
-        Assert.True(
-            Painting.Blends(page, FilePlaceholder.TileColor, surface),
-            "the mark's card has no grey along its edge, so it was cut out rather than drawn");
-    }
-
     // ------------------------------------------------------------------ harness
 
-    /// <summary>How many pixels in a column, from the top down, are the card's own colour.</summary>
-    private static int Down(Bitmap bitmap, int x, Color card, int asFarAs)
+    /// <summary>A window that says what it was asked to save, instead of opening a folder dialog in a test run.</summary>
+    private sealed class Asking : HostForm
     {
-        var run = 0;
-
-        for (var y = 0; y <= asFarAs; y++)
+        public Asking(IChatService service)
+            : base(service)
         {
-            if (Painting.Same(bitmap.GetPixel(x, y), card))
+        }
+
+        public List<string> Asked { get; } = new();
+
+        protected override string? AskForFolder(string fileName)
+        {
+            Asked.Add(fileName);
+            return null;
+        }
+    }
+
+    private static Bitmap Render(string fileName, long bytes)
+        => FileCard.Render(fileName, TranscriptStyle.FileNote(new FileMessage("Harsha", "General", fileName, bytes)), new Font("Segoe UI", 9.75f, FontStyle.Bold), new Font("Segoe UI", 8.25f));
+
+    /// <summary>
+    /// The first pixel along a row that is not the card's own paper, walked from <paramref name="from"/>.
+    /// </summary>
+    private static int EdgeFrom(Bitmap bitmap, Point from, bool right)
+    {
+        for (var step = 0; step < 24; step++)
+        {
+            var x = from.X + (right ? step : -step);
+
+            if (Painting.Distance(bitmap.GetPixel(x, from.Y), Palette.Paper) > 10)
             {
-                run++;
+                return x;
             }
         }
 
-        return run;
+        return -1;
+    }
+
+    /// <summary>How many pixels in a box are within a few units of a colour.</summary>
+    private static int CountInk(Bitmap bitmap, Rectangle box, Color wanted)
+    {
+        var count = 0;
+
+        for (var x = box.Left; x < box.Right; x++)
+        {
+            for (var y = box.Top; y < box.Bottom; y++)
+            {
+                if (Painting.Distance(bitmap.GetPixel(x, y), wanted) <= 24)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private static int Differs(Bitmap one, Bitmap other, Rectangle box)
+    {
+        var count = 0;
+
+        for (var x = box.Left; x < box.Right; x++)
+        {
+            for (var y = box.Top; y < box.Bottom; y++)
+            {
+                if (Painting.Distance(one.GetPixel(x, y), other.GetPixel(x, y)) > 60)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>The character the card for the entry naming this sender was written on.</summary>
+    private static int CardAt(RichTextBox chat, string senderInTheEntry)
+    {
+        var index = chat.Text.LastIndexOf(senderInTheEntry, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"there is no {senderInTheEntry} in the transcript");
+
+        // Which of the lines after the headline holds the card is not worth knowing: a RichTextBox keeps an
+        // embedded picture out of its plain text, so a line holding only a card reads as empty. The first line
+        // after the headline that holds nothing a person typed is the one the card was written on.
+        for (var line = chat.GetLineFromCharIndex(index) + 1; line < chat.Lines.Length; line++)
+        {
+            var start = chat.GetFirstCharIndexFromLine(line);
+
+            if (start <= index || chat.Lines[line].TrimEnd().Length > 0 || chat.Text[start] == (char)10)
+            {
+                continue;
+            }
+
+            return start;
+        }
+
+        throw new InvalidOperationException($"no card was written below {senderInTheEntry}");
+    }
+
+    /// <summary>
+    /// A point inside the card's download button, in the control's own pixels: the RTF asked for the card at 96
+    /// dots to the inch, so on this screen it is drawn that many dots bigger or smaller.
+    /// </summary>
+    private static Point ButtonPoint(RichTextBox chat, int cardAt)
+    {
+        var corner = chat.GetPositionFromCharIndex(cardAt);
+        var each = chat.DeviceDpi / 96d;
+
+        return new Point(
+            corner.X + (int)Math.Round((FileCard.Button.Left + (FileCard.Button.Width / 2)) * each),
+            corner.Y + (int)Math.Round((FileCard.Button.Top + (FileCard.Button.Height / 2)) * each));
+    }
+
+    private static void LeftClick(RichTextBox chat, Point client)
+    {
+        var screen = chat.PointToScreen(client);
+        Cursor.Position = screen;
+
+        var packed = (IntPtr)(((client.Y << 16) | (client.X & 0xFFFF)));
+
+        PostMessage(chat.Handle, WmMouseMove, IntPtr.Zero, packed);
+        Pump();
+        PostMessage(chat.Handle, WmLButtonDown, (IntPtr)MkLButton, packed);
+        Pump();
+        PostMessage(chat.Handle, WmLButtonUp, (IntPtr)MkLButton, packed);
+        Pump();
+    }
+
+    private static void Hover(RichTextBox chat, Point client)
+    {
+        Cursor.Position = chat.PointToScreen(client);
+        PostMessage(chat.Handle, WmMouseMove, IntPtr.Zero, (IntPtr)(((client.Y << 16) | (client.X & 0xFFFF))));
+        Pump();
+    }
+
+    private static ContextMenuStrip RightClick(RichTextBox chat, Point client)
+    {
+        var screen = chat.PointToScreen(client);
+        Cursor.Position = screen;
+
+        PostMessage(chat.Handle, WmContextMenu, chat.Handle, (IntPtr)(((screen.Y << 16) | (screen.X & 0xFFFF))));
+        Pump();
+
+        return chat.ContextMenuStrip ?? throw new InvalidOperationException("the transcript has no menu attached");
+    }
+
+    private static void DoubleClickAt(RichTextBox chat, Point client)
+    {
+        var raise = typeof(Control).GetMethod("OnMouseDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(raise);
+
+        raise!.Invoke(chat, new object?[] { new MouseEventArgs(MouseButtons.Left, 2, client.X, client.Y, 0) });
+        Pump();
+    }
+
+    private static int EmbeddedPictures(RichTextBox chat)
+        => System.Text.RegularExpressions.Regex.Matches(chat.Rtf ?? string.Empty, @"\\pict").Count;
+
+    private static void Pump()
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(15);
+        }
     }
 
     private static string Quote(string text)
@@ -270,4 +653,7 @@ public sealed class SharedFileCardTests
     private static RichTextBox Rt(Control form) => (RichTextBox)form.Controls.Find("rtbChat", true)[0];
 
     private static ListBox Rooms(Control form) => (ListBox)form.Controls.Find("lstRooms", true)[0];
+
+    private static byte[] OnePixelPng() => Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==");
 }

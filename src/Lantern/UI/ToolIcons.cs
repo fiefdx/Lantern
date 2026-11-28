@@ -136,6 +136,113 @@ public static class ToolIcons
     /// its own, and a status line that is only a coloured dot is a status line that means different things to
     /// different people.
     /// </remarks>
+    /// <summary>
+    /// A sheet of paper with a folded corner and two ruled lines on it, in a colour the caller chooses: the mark a
+    /// shared file carries in the transcript. <see cref="Page"/> is the same shape in the window's text colour, for
+    /// the composer's tool strip.
+    /// </summary>
+    public static Bitmap Document(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a document smaller than ten pixels is a smudge");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var pen = new Pen(ink, Math.Max(1f, pixels / 16f)) { LineJoin = LineJoin.Miter };
+
+        var edge = (pen.Width / 2f) + 0.5f;
+        var left = edge;
+        var top = edge;
+        var right = pixels - 1 - edge;
+        var bottom = pixels - 1 - edge;
+        var fold = Math.Max(3f, (right - left) * 0.34f);
+
+        graphics.DrawLines(pen,
+        [
+            new PointF(left, top),
+            new PointF(right - fold, top),
+            new PointF(right, top + fold),
+            new PointF(right, bottom),
+            new PointF(left, bottom),
+            new PointF(left, top),
+        ]);
+
+        graphics.DrawLines(pen,
+        [
+            new PointF(right - fold, top),
+            new PointF(right - fold, top + fold),
+            new PointF(right, top + fold),
+        ]);
+
+        // Two lines of writing, short and long, so the sheet is a document rather than a blank rectangle. They are
+        // kept inside the sheet's own width; a line drawn to the edge reads as a table, not as text.
+        var writing = Math.Max(1f, pen.Width);
+        var first = top + fold + ((bottom - top - fold) * 0.30f);
+        var second = first + ((bottom - first) * 0.34f);
+
+        graphics.DrawLine(pen, left + writing * 2f, first, right - writing * 2f, first);
+        graphics.DrawLine(pen, left + writing * 2f, second, right - ((right - left) * 0.38f), second);
+
+        return bitmap;
+    }
+
+    /// <summary>
+    /// An arrow pointing down into a shelf: the window's word for "put these bytes where I choose".
+    /// </summary>
+    /// <remarks>
+    /// The shelf matters. An arrow on its own is any arrow, and this one has to say that something comes down and
+    /// is caught, which is what a download is. Drawn as strokes rather than a filled shape so the same geometry
+    /// works at the 24 pixels the mock's button is and at whatever a bigger scale asks for.
+    /// </remarks>
+    public static Bitmap Download(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "an arrow smaller than ten pixels is a dot");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        // A little heavier than the other glyphs: this one lives inside a button eighteen pixels across, and a
+        // line a third of a pixel wide arrives as a smudge rather than an arrow.
+        using var pen = new Pen(ink, Math.Max(1.6f, pixels / 9f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round,
+        };
+
+        var edge = (pen.Width / 2f) + 0.5f;
+        var middle = (pixels - 1) / 2f;
+        var top = edge + (pixels * 0.08f);
+        var shaftBottom = pixels - 1 - edge - (pixels * 0.26f);
+        var wings = Math.Max(2f, pixels * 0.16f);
+
+        graphics.DrawLine(pen, middle, top, middle, shaftBottom);
+
+        graphics.DrawLines(pen,
+        [
+            new PointF(middle - wings, shaftBottom - wings),
+            new PointF(middle, shaftBottom),
+            new PointF(middle + wings, shaftBottom - wings),
+        ]);
+
+        // The shelf, with a pixel of air above it so the arrow is not sitting on the line it points at.
+        graphics.DrawLine(pen, edge + (pixels * 0.14f), pixels - 1 - edge, pixels - 1 - edge - (pixels * 0.14f), pixels - 1 - edge);
+
+        return bitmap;
+    }
+
     public static Bitmap Dot(int pixels, Color ink)
     {
         var bitmap = new Bitmap(pixels, pixels);

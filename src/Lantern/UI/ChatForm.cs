@@ -71,7 +71,15 @@ public partial class ChatForm : Form
     /// <summary>Where each file's entry was written, for the same reason pictures are tracked: a right click has to know what it landed on.</summary>
     private readonly List<FileSpan> files = new();
 
-    private sealed record FileSpan(int Start, int End, FileMessage File);
+    /// <param name="Cell">Where the card's own character sits, or -1 when the card could not be drawn.</param>
+    /// <param name="Across">How many pixels wide the card was drawn, before the control scales it for the screen.</param>
+    /// <param name="Down">How many pixels tall it was drawn.</param>
+    /// <remarks>
+    /// The card carries a download button, and a button that cannot be pointed at is a picture. A text control
+    /// knows the card as one character, so the only way to answer "was that click on the button" is to remember
+    /// where the button was drawn - which is knowable once, when the card is made.
+    /// </remarks>
+    private sealed record FileSpan(int Start, int End, FileMessage File, int Cell, int Across, int Down);
 
     /// <summary>
     /// Every transfer this window has seen, either way, by id.
@@ -180,12 +188,18 @@ public partial class ChatForm : Form
             roomsBoldFace?.Dispose();
             membersBoldFace?.Dispose();
             namesFace?.Dispose();
+            cardNameFace?.Dispose();
+            cardNoteFace?.Dispose();
         };
 
         // How long a message may be is said here rather than left to the control. A RichTextBox does not hold a
         // text box to its <c>MaxLength</c> - it accepts what it is handed anyway - and it counts UTF-16 units, which
         // is not the ruler this program's limit is measured in: a face is one character and two units (v1.4). So
         // the limit is applied to what arrived, in the units that matter, with a word said about what did not fit.
+        rtbChat.MouseDown += RtbChat_MouseDown;
+        rtbChat.MouseMove += RtbChat_MouseMove;
+        rtbChat.MouseLeave += (_, _) => rtbChat.Cursor = Cursors.IBeam;
+
         txtMessage.TextChanged += (_, _) => EnforceLength();
         txtMessage.SelectionChanged += (_, _) => ShowToolStates();
         txtMessage.PasteRequested += (_, _) => PastePlain(ClippedText);
@@ -2082,6 +2096,66 @@ public partial class ChatForm : Form
     /// headline, its caption or the thumbnail itself - opens the picture itself (F14), because "share a photo"
     /// that nobody can actually look at is only half a feature.
     /// </summary>
+    /// <summary>
+    /// The card's download button, in the transcript's own pixels, with the span it belongs to.
+    /// </summary>
+    /// <remarks>
+    /// RTF measures a picture in twips at 96 dots to the inch, so the box the card was written into is this many
+    /// dots on this screen - the same rule <see cref="PictureAtPixel"/> uses for a photograph, for the same reason:
+    /// past a picture's middle the control stops reporting the picture's character, so the pixels have to be asked
+    /// directly. Asking is cheap because the card's box was measured once, when it was drawn.
+    /// </remarks>
+    private (FileSpan Span, Rectangle Button)? DownloadAt(Point at)
+    {
+        var each = rtbChat.DeviceDpi / 96d;
+
+        var across = (int)Math.Round(FileCard.Width * each);
+        var down = (int)Math.Round(FileCard.Height * each);
+
+        foreach (var span in files)
+        {
+            if (span.Cell < 0)
+            {
+                continue;
+            }
+
+            var corner = rtbChat.GetPositionFromCharIndex(span.Cell);
+
+            if (at.X < corner.X || at.X >= corner.X + across || at.Y < corner.Y || at.Y >= corner.Y + down)
+            {
+                continue;
+            }
+
+            var button = new Rectangle(
+                corner.X + (int)Math.Round(FileCard.Button.Left * each),
+                corner.Y + (int)Math.Round(FileCard.Button.Top * each),
+                (int)Math.Round(FileCard.Button.Width * each),
+                (int)Math.Round(FileCard.Button.Height * each));
+
+            if (at.X >= button.Left && at.X < button.Right && at.Y >= button.Top && at.Y < button.Bottom)
+            {
+                return (span, button);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A left click on a card's button asks where to put that file, the same way the menu does.</summary>
+    private void RtbChat_MouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left || DownloadAt(e.Location) is not { } target)
+        {
+            return;
+        }
+
+        _ = SaveSharedAtAsync(target.Span.Start);
+    }
+
+    /// <summary>The pointer turns into a hand over the button, so the target says what it is before it is used.</summary>
+    private void RtbChat_MouseMove(object? sender, MouseEventArgs e)
+        => rtbChat.Cursor = DownloadAt(e.Location) is not null ? Cursors.Hand : Cursors.IBeam;
+
     private void RtbChat_MouseDoubleClick(object? sender, MouseEventArgs e)
     {
         var caret = rtbChat.GetCharIndexFromPosition(e.Location);
@@ -2536,12 +2610,10 @@ public partial class ChatForm : Form
         // been asked at all.
         pendingIndent = notice ? 0 : TranscriptStyle.BodyGutter;
 
-        if (message is FileMessage entry)
+        if (message is FileMessage)
         {
-            // The name is the entry; what the file is and how big it is comes after it in the quieter ink, the way
-            // the clock sits beside a name rather than in it.
-            WriteContentRun(TranscriptStyle.FileName(entry), content, null);
-            WriteRun(TranscriptStyle.FileNote(entry), TranscriptStyle.NoteColor);
+            // Nothing written between the headline and the card. The card says what the sentence used to - the
+            // name, the size, what the file is - and it carries the button, which a sentence cannot.
         }
         else if (message is PictureMessage shown)
         {
@@ -2580,18 +2652,26 @@ public partial class ChatForm : Form
         }
         else if (message is FileMessage file)
         {
-            // A small page, for the same reason a photo gets a thumbnail: an entry should look like the thing it
-            // is, and a person who wants to save it has something to point at rather than a sentence. The page is
-            // written before the span is closed, so the right click that lands on the placeholder belongs to this
-            // file - which is what makes "Save file to…" reachable from the icon, not only from the words.
+            // The card, for the same reason a photo gets a thumbnail: an entry should look like the thing it is,
+            // and a person who wants it has something to point at rather than a sentence. The card goes in before
+            // the span is closed, so the clicks that land on it - the right click that offers the file, the left
+            // click on its button - belong to this file.
             WriteRun(Environment.NewLine, content);
 
-            if (FilePlaceholder.InlineFor(file.FileName) is { } rtf)
+            var cell = -1;
+            var across = 0;
+            var down = 0;
+
+            if (FileCard.InlineFor(file.FileName, TranscriptStyle.FileNote(file), CardNameFace(), CardNoteFace()) is { } rtf)
             {
+                cell = TranscriptEnd;
+                across = FileCard.Width;
+                down = FileCard.Height;
+
                 AppendRtf(rtf);
             }
 
-            files.Add(new FileSpan(start, TranscriptEnd, file));
+            files.Add(new FileSpan(start, TranscriptEnd, file, cell, across, down));
         }
 
         WriteRun(Environment.NewLine, content);
@@ -2754,6 +2834,21 @@ public partial class ChatForm : Form
 
         WriteRun(TranscriptStyle.HeadlineClock(message), TranscriptStyle.HeadlineColorFor(message));
     }
+
+    /// <summary>
+    /// The faces a shared file's card is written in: the transcript's own font, bold for the name and a step
+    /// smaller for what the file is. Taken from the control rather than chosen, so the words on a card are the
+    /// same words as the sentences around them - and disposed with the window, like the other faces.
+    /// </summary>
+    private Font? cardNameFace;
+
+    private Font? cardNoteFace;
+
+    private Font CardNameFace()
+        => cardNameFace ??= new Font(rtbChat.Font, FontStyle.Bold);
+
+    private Font CardNoteFace()
+        => cardNoteFace ??= new Font(rtbChat.Font.Name, rtbChat.Font.SizeInPoints - 1.5f);
 
     /// <summary>The face a sender's name is written in: the transcript's own, bold.</summary>
     private Font? namesFace;

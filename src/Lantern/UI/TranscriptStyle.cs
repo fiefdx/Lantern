@@ -82,17 +82,12 @@ public static class TranscriptStyle
     }
 
     /// <summary>
-    /// The name of a shared file, which is the part of the entry a person reads.
+    /// What a shared file is and how big it is, said under its name inside the card.
     /// </summary>
-    public static string FileName(FileMessage file)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-
-        return file.FileName;
-    }
-
-    /// <summary>
-    /// What a shared file is and how big it is, after the name, in the quieter ink.
+    /// <remarks>
+    /// A shared file has no name in the transcript text: the card carries it, and a card is one character to a
+    /// text control. That is the price of the mock row, and it is paid where the card is drawn.
+    /// </remarks>
     /// </summary>
     /// <remarks>
     /// The mockup's attachment caption is <c>whiteboard.jpg · picture</c>: the name, a middle dot, and what the
@@ -105,7 +100,7 @@ public static class TranscriptStyle
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        return $" · {FilePlaceholder.Label(file.FileName)} · {SizeInWords(file.SizeBytes)}";
+        return $"{SizeInWords(file.SizeBytes)} · {KindWord(file.FileName)}";
     }
 
     /// <summary>A photograph's name, which is the part of the entry a person reads.</summary>
@@ -125,6 +120,37 @@ public static class TranscriptStyle
         ArgumentNullException.ThrowIfNull(picture);
 
         return $" · picture · {SizeInWords(picture.SizeBytes)}";
+    }
+
+    /// <summary>
+    /// What a file is, in words. The mock's row reads <c>48 KB · Excel workbook</c>, and a person who shares a
+    /// spreadsheet says "spreadsheet", not "xlsx".
+    /// </summary>
+    /// <remarks>
+    /// The names in the list are the ones the people on this project use out loud. Anything not in it keeps its
+    /// own extension rather than being called "file" - a <c>deck.psd</c> is a "PSD file" - because a word nobody
+    /// chose is still truer than a word nobody recognises.
+    /// </remarks>
+    public static string KindWord(string fileName)
+    {
+        var extension = Path.GetExtension(fileName ?? string.Empty).TrimStart('.').ToLowerInvariant();
+
+        return extension switch
+        {
+            "pdf" => "PDF",
+            "doc" or "docx" => "Word document",
+            "xls" or "xlsx" => "Excel workbook",
+            "csv" => "spreadsheet",
+            "ppt" or "pptx" => "PowerPoint presentation",
+            "txt" or "log" or "md" => "text file",
+            "zip" or "rar" or "7z" or "tar" or "gz" => "archive",
+            "png" or "jpg" or "jpeg" or "gif" or "bmp" or "webp" or "heic" => "picture",
+            "mp3" or "wav" or "m4a" or "flac" => "audio",
+            "mp4" or "mov" or "avi" or "mkv" or "webm" => "video",
+            _ when extension.Length > 0 && extension.Length <= 5 && extension.All(char.IsLetterOrDigit)
+                => $"{extension.ToUpperInvariant()} file",
+            _ => "file",
+        };
     }
 
     /// <summary>
