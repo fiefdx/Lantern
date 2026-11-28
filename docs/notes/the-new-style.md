@@ -922,6 +922,19 @@ of a session - which is what `new Bitmap(path)` does - means the program cannot 
 
 The test asks the mark how many dots its picture brings against how much space it has to fill on this display, and
 demands at least twice as many. A stretched small picture fails that; a drawing never does.
+### A borrowed picture is not the borrower's to throw away
+
+Immediately after the above was written, the test suite went from two and a half minutes to never finishing, with
+`MSBUILD : error MSB4166: child node exited prematurely` - the test process dying, not a test failing. The start
+window had put the shared drawing in the field it disposes on close (`markImage`), so the first start window to
+close disposed the picture every other window was holding. A disposed `Bitmap` looks entirely normal until
+something asks it for a pixel, and a window painting itself dies rather than reporting anything: no assertion,
+no message, just the process going away.
+
+So the artwork is borrowed. `Logo.Current` is handed to `picMark.Image` and never put in a field the window
+cleans up - the same rule `AppIcon` states for the one `Icon` every window shares. The test closes one start
+window and opens another, asks whether the second mark holds the very same picture (by reference), and then asks
+the picture for a pixel: the second question is the one a disposed bitmap cannot answer.
 ## A field's words stand in the middle of it
 
 The New Room field is 28 dots tall because a field has to be pointable, and its line of words is 16. A Windows

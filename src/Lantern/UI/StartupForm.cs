@@ -547,7 +547,9 @@ public partial class StartupForm : Form
         // in it. The taskbar and the corner of the window keep the icon - that is what they are sized for.
         if (Logo.Current is { } artwork)
         {
-            markImage = artwork;
+            // The drawing belongs to Logo, not to this window: every window that shows the lantern asks the same
+            // question and gets the same picture, and one window closing must not take it from the others - which
+            // is also why it is not put in markImage, the field this window disposes when it goes away.
             picMark.Image = artwork;
         }
         else if (AppIcon.Current is { } icon)

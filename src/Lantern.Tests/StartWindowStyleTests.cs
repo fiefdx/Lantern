@@ -31,6 +31,52 @@ public sealed class StartWindowStyleTests
     /// space it fills here it is a blur with a shape in it. So the picture is asked how many dots it brings,
     /// against the space it has to fill on this display.
     /// </summary>
+    /// <summary>
+    /// One picture of the lantern is read for the whole program, and every window that shows it is shown the same
+    /// one. A window is allowed to <i>use</i> that picture and is not allowed to throw it away: a start screen that
+    /// disposes what it was borrowing takes the lantern out of every window that comes after it, and the next one
+    /// to paint dies on the drawing rather than reporting anything.
+    /// </summary>
+    [Fact]
+    public void AClosingWindowDoesNotTakeTheLanternOutOfTheWindowsThatFollowIt()
+    {
+        Sta.Run(() =>
+        {
+            var artwork = Lantern.UI.Logo.Current;
+
+            Assert.NotNull(artwork);
+
+            using (var first = new Lantern.UI.StartupForm())
+            {
+                first.Show();
+
+                Pump();
+
+                first.Close();
+            }
+
+            Pump();
+
+            using var second = new Lantern.UI.StartupForm();
+            second.Show();
+
+            Pump();
+
+            var mark = (PictureBox)Painting.Require(second, "picMark");
+
+            Assert.True(
+                ReferenceEquals(artwork, mark.Image),
+                "the second window was given a different picture from the one the first window showed");
+
+            // A disposed bitmap still looks like a bitmap right up to the moment something asks it for a pixel.
+            var corner = artwork!.GetPixel(0, 0);
+
+            Assert.True(corner.A >= 0, "the lantern the windows share is still a drawing");
+
+            second.Dispose();
+        });
+    }
+
     [Fact]
     public void TheLanternOnTheStartWindowHasMoreDotsThanTheSpaceItFills()
     {
