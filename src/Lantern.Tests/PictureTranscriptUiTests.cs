@@ -66,7 +66,7 @@ public sealed class PictureTranscriptUiTests
 
             // F13: the sender is in the headline and the picture's caption is the content, on the line below.
             Assert.Contains(chat.Lines, line => line.StartsWith("User 2", StringComparison.Ordinal));
-            Assert.Contains(chat.Lines, line => line.Contains("[image] sunset.png", StringComparison.Ordinal));
+            Assert.Contains(chat.Lines, line => line.Contains("sunset.png · picture", StringComparison.Ordinal));
 
             // The caption alone would satisfy F7 on paper and fail it in practice: the picture has to be
             // in the same window, above the fold of scrolling, without anybody opening anything.
@@ -92,7 +92,7 @@ public sealed class PictureTranscriptUiTests
             rooms.SelectedIndex = 0;
             service.SimulateIncoming(new PictureMessage("User 2", "Room 1", "notes.txt", System.Text.Encoding.UTF8.GetBytes("not a picture")));
 
-            Assert.Contains(chat.Lines, line => line.Contains("[image] notes.txt", StringComparison.Ordinal));
+            Assert.Contains(chat.Lines, line => line.Contains("notes.txt · picture", StringComparison.Ordinal));
             Assert.DoesNotContain(@"\pict", chat.Rtf, StringComparison.Ordinal);
 
             // And the window is still a window afterwards: the next message arrives normally.

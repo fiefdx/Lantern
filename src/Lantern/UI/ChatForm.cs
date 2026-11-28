@@ -2536,7 +2536,24 @@ public partial class ChatForm : Form
         // been asked at all.
         pendingIndent = notice ? 0 : TranscriptStyle.BodyGutter;
 
-        WriteContentRun(notice ? string.Empty : TranscriptStyle.Content(message), content, (message as TextMessage)?.Styles);
+        if (message is FileMessage entry)
+        {
+            // The name is the entry; what the file is and how big it is comes after it in the quieter ink, the way
+            // the clock sits beside a name rather than in it.
+            WriteContentRun(TranscriptStyle.FileName(entry), content, null);
+            WriteRun(TranscriptStyle.FileNote(entry), TranscriptStyle.NoteColor);
+        }
+        else if (message is PictureMessage shown)
+        {
+            // The same caption shape for a photograph: the mock's attachment reads "whiteboard.jpg · picture", and
+            // the window used to write "[image] whiteboard.jpg (70 bytes)".
+            WriteContentRun(TranscriptStyle.FileName(shown), content, null);
+            WriteRun(TranscriptStyle.PictureNote(shown), TranscriptStyle.NoteColor);
+        }
+        else
+        {
+            WriteContentRun(notice ? string.Empty : TranscriptStyle.Content(message), content, (message as TextMessage)?.Styles);
+        }
 
         if (message is PictureMessage picture)
         {

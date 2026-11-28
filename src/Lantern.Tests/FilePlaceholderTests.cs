@@ -47,28 +47,39 @@ public sealed class FilePlaceholderTests
         // conversation off the screen, and the whole point is that the file and its message share a glance.
         Assert.True(page.Width <= 64 && page.Height <= 64, "a placeholder is a small picture, not a poster");
 
-        var white = 0;
-        var inked = 0;
+        // Three materials, and each of them in its own part of the picture: the card, the page standing on it,
+        // and ink drawn on the page.
+        var card = 0;
+        var paper = 0;
+        var ink = 0;
 
         for (var y = 0; y < page.Height; y++)
         {
             for (var x = 0; x < page.Width; x++)
             {
                 var pixel = page.GetPixel(x, y);
+
                 if (pixel.R > 240 && pixel.G > 240 && pixel.B > 240)
                 {
-                    white++;
+                    paper++;
+                }
+                else if (Math.Abs(pixel.R - FilePlaceholder.TileColor.R) <= 12
+                         && Math.Abs(pixel.G - FilePlaceholder.TileColor.G) <= 12
+                         && Math.Abs(pixel.B - FilePlaceholder.TileColor.B) <= 12)
+                {
+                    card++;
                 }
                 else
                 {
-                    inked++;
+                    ink++;
                 }
             }
         }
 
-        // Both halves of the claim: something was drawn, and it is a page rather than a block.
-        Assert.True(inked > 40, $"the page looks blank: only {inked} pixels are not white");
-        Assert.True(white > inked, "a page is mostly paper");
+        // Something was drawn, the card is there to be seen, and the page it carries is still mostly paper.
+        Assert.True(ink > 40, $"the page looks blank: only {ink} pixels are ink");
+        Assert.True(card > 200, $"the card the page stands on is nowhere to be seen: {card} pixels of it");
+        Assert.True(paper > ink, "a page is mostly paper");
     }
 
     [Theory]
@@ -94,12 +105,12 @@ public sealed class FilePlaceholderTests
             var job = service.SimulateIncomingFile("deck.pdf", 4_096);
             service.AdvanceFile(job, 4_096);
 
-            Assert.Contains("[file] deck.pdf", Transcript(form), StringComparison.Ordinal);
+            Assert.Contains("deck.pdf · PDF", Transcript(form), StringComparison.Ordinal);
             Assert.Equal(1, EmbeddedPictures(Rt(form)));
 
             // The page belongs to the entry: a caret on it is a caret on that file, which is what the next two
             // tests - a right click that offers the file, a double click that opens no viewer - depend on.
-            Assert.True(form.CanSaveSharedAt(EntryPictureAt(Rt(form), "[file] deck.pdf")));
+            Assert.True(form.CanSaveSharedAt(EntryPictureAt(Rt(form), "deck.pdf · PDF")));
         });
     }
 
@@ -137,7 +148,7 @@ public sealed class FilePlaceholderTests
             service.AdvanceFile(job, 4_096);
 
             var rtb = Rt(form);
-            var menu = RightClickAt(form, EntryPictureAt(rtb, "[file] deck.pdf"));
+            var menu = RightClickAt(form, EntryPictureAt(rtb, "deck.pdf · PDF"));
 
             Assert.True(menu.Visible, "the page is something a right click can do something about");
             Assert.Equal("Save file to…", menu.Items[0].Text);
@@ -170,7 +181,7 @@ public sealed class FilePlaceholderTests
             service.AdvanceFile(job, 4_096);
 
             var rtb = Rt(form);
-            var corner = rtb.GetPositionFromCharIndex(EntryPictureAt(rtb, "[file] deck.pdf"));
+            var corner = rtb.GetPositionFromCharIndex(EntryPictureAt(rtb, "deck.pdf · PDF"));
             var middle = new Point(corner.X + (FilePlaceholder.Width / 2), corner.Y + (FilePlaceholder.Height / 2));
 
             var menu = RightClickAtPoint(form, middle);
@@ -204,7 +215,7 @@ public sealed class FilePlaceholderTests
 
             // A file is not a picture and the viewer is for pictures. It has no bytes to show - they may still be
             // arriving, or may have been declined - so a viewer opened on a file would be an empty window again.
-            DoubleClickAt(form, EntryPictureAt(Rt(form), "[file] deck.pdf"));
+            DoubleClickAt(form, EntryPictureAt(Rt(form), "deck.pdf · PDF"));
 
             Assert.Equal(0, form.OwnedForms.Count(f => f is PictureViewerForm));
         });
@@ -229,7 +240,7 @@ public sealed class FilePlaceholderTests
             service.AdvanceFile(job, 4_096);
             Assert.Equal(2, EmbeddedPictures(Rt(form)));
 
-            DoubleClickAt(form, EntryPictureAt(Rt(form), "[image] sunset.png"));
+            DoubleClickAt(form, EntryPictureAt(Rt(form), "sunset.png · picture"));
 
             var opened = form.OwnedForms.Count(f => f is PictureViewerForm);
             Assert.Equal(1, opened);

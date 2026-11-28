@@ -81,6 +81,75 @@ public static class TranscriptStyle
         return message.Preview;
     }
 
+    /// <summary>
+    /// The name of a shared file, which is the part of the entry a person reads.
+    /// </summary>
+    public static string FileName(FileMessage file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return file.FileName;
+    }
+
+    /// <summary>
+    /// What a shared file is and how big it is, after the name, in the quieter ink.
+    /// </summary>
+    /// <remarks>
+    /// The mockup's attachment caption is <c>whiteboard.jpg · picture</c>: the name, a middle dot, and what the
+    /// thing is. The old entry read <c>[file] deck.pdf (4,096 bytes)</c> - a log marker and a byte count, which is
+    /// what the window looked like before it had a style to write in. The word for what it is is the extension,
+    /// upper case, because it is the same word written on the page beside it and one rule for both is the only way
+    /// they cannot disagree.
+    /// </remarks>
+    public static string FileNote(FileMessage file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return $" · {FilePlaceholder.Label(file.FileName)} · {SizeInWords(file.SizeBytes)}";
+    }
+
+    /// <summary>A photograph's name, which is the part of the entry a person reads.</summary>
+    public static string FileName(PictureMessage picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+
+        return picture.FileName;
+    }
+
+    /// <summary>
+    /// What a shared photograph is and how big it is. The mockup calls it <c>picture</c>, so this calls it
+    /// <c>picture</c> rather than <c>PNG</c>: a person naming a photo says what it is, not what container it is in.
+    /// </summary>
+    public static string PictureNote(PictureMessage picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+
+        return $" · picture · {SizeInWords(picture.SizeBytes)}";
+    }
+
+    /// <summary>
+    /// A size the way a person says it. Bytes are counted only when there are few enough to count.
+    /// </summary>
+    public static string SizeInWords(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} bytes";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:0.#} KB";
+        }
+
+        if (bytes < 1024L * 1024 * 1024)
+        {
+            return $"{bytes / (1024.0 * 1024.0):0.0} MB";
+        }
+
+        return $"{bytes / (1024.0 * 1024.0 * 1024.0):0.0} GB";
+    }
+
     // -------------------------------------------------------------- colours
     //
     // Every colour here is chosen against the surface below, and the surface is decided here too. That is not
@@ -131,6 +200,12 @@ public static class TranscriptStyle
 
     /// <summary>The notice's own words, in the ink of everything that is scaffolding.</summary>
     public static Color NoticeContentColor { get; } = Palette.Body;
+
+    /// <summary>
+    /// The ink for what an entry is rather than what it says: a file's kind and size, the way the clock beside a
+    /// name is quieter than the name.
+    /// </summary>
+    public static Color NoteColor { get; } = Palette.Quiet;
 
     /// <summary>The colour this message's headline is painted in.</summary>
     public static Color HeadlineColorFor(Message message)

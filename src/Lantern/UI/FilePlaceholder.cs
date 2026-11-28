@@ -20,16 +20,35 @@ namespace Lantern.UI;
 /// </remarks>
 public static class FilePlaceholder
 {
-    /// <summary>Tall and narrow, the way a page is, and small enough not to shout over the message beside it.</summary>
-    public const int Width = 40;
+    /// <summary>
+    /// Square-ish, because it is a card with a page on it rather than a page on its own: small enough not to shout
+    /// over the message beside it, big enough that the card has air around the page and still reads as a card.
+    /// </summary>
+    public const int Width = 56;
 
-    public const int Height = 46;
+    public const int Height = 56;
 
-    /// <summary>The ink of the outline and the extension: the transcript's own headline blue, on the transcript's own white.</summary>
-    public static readonly Color InkColor = Color.FromArgb(0x1F, 0x4E, 0x79);
+    /// <summary>The air between the card's edge and the page standing on it.</summary>
+    public const int PageAir = 8;
 
-    /// <summary>The suggested lines of writing on the page - quiet, but above the ratio that reading costs.</summary>
-    public static readonly Color RuleColor = Color.FromArgb(0x6E, 0x6E, 0x6E);
+
+    /// <summary>
+    /// The card the page is drawn on: the window's pale blue-grey, which is what the mockup's attachment card
+    /// measures (#DDE3EA) and what <see cref="Palette.Mist"/> is.
+    /// </summary>
+    public static readonly Color TileColor = Palette.Mist;
+
+    /// <summary>
+    /// The ink of the outline, the fold and the extension: the window's body ink, which is also the ink the
+    /// mockup's mark is drawn in (#4A5568).
+    /// </summary>
+    public static readonly Color InkColor = Palette.Body;
+
+    /// <summary>The suggested lines of writing on the page - decoration, in the window's quiet ink.</summary>
+    public static readonly Color RuleColor = Palette.Quiet;
+
+    /// <summary>How round the card is, in the window's one corner.</summary>
+    public const int TileCorner = 8;
 
     /// <summary>
     /// The page: outline, a folded corner, two lines of suggested text, and the extension the file actually has.
@@ -43,18 +62,33 @@ public static class FilePlaceholder
         using var g = Graphics.FromImage(bitmap);
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Color.White);
 
-        // One pixel in from the edge: a pen draws on the line it is given, so half of a line along the border
-        // would be cropped and the page would arrive with three edges.
+        // The transcript's own white first, so that whatever is left outside the card is the surface the mark
+        // stands on rather than a hole cut in it.
+        g.Clear(Palette.Card);
+
+        // Then the card: the same pale blue-grey the mockup's attachment is drawn on, with the page on top of it.
+        using (var card = DialogChrome.Rounded(new Rectangle(0, 0, Width - 1, Height - 1), TileCorner))
+        using (var wash = new SolidBrush(TileColor))
+        {
+            g.FillPath(wash, card);
+        }
+
+        // The page stands in from the card's edge. A pen draws on the line it is given, so every edge of the page
+        // is a whole pixel inside the card: a page drawn along the border would arrive with its outline cut away.
         var fold = 11;
+        var left = PageAir + 1;
+        var top = PageAir;
+        var right = Width - PageAir - 1;
+        var bottom = Height - PageAir - 1;
+
         var page = new[]
         {
-            new Point(1, 1),
-            new Point(Width - fold - 2, 1),
-            new Point(Width - 2, fold + 1),
-            new Point(Width - 2, Height - 2),
-            new Point(1, Height - 2),
+            new Point(left, top),
+            new Point(right - fold, top),
+            new Point(right, top + fold),
+            new Point(right, bottom),
+            new Point(left, bottom),
         };
 
         using var ink = new Pen(InkColor, 1f);
@@ -63,16 +97,17 @@ public static class FilePlaceholder
         g.FillPolygon(Brushes.White, page);
         g.DrawPolygon(ink, page);
 
+
         // The folded corner, which is what makes a rectangle read as a document at thumbnail size.
         g.DrawLines(ink, new[]
         {
-            new Point(Width - fold - 2, 1),
-            new Point(Width - fold - 2, fold + 1),
-            new Point(Width - 2, fold + 1),
+            new Point(right - fold, top),
+            new Point(right - fold, top + fold),
+            new Point(right, top + fold),
         });
 
-        g.DrawLine(rule, 7, 19, Width - 8, 19);
-        g.DrawLine(rule, 7, 24, Width - 14, 24);
+        g.DrawLine(rule, left + 6, top + 19, right - 6, top + 19);
+        g.DrawLine(rule, left + 6, top + 25, right - 12, top + 25);
 
         var label = Label(fileName);
         using var font = new Font("Segoe UI", 6.5f, FontStyle.Bold, GraphicsUnit.Point);
@@ -83,7 +118,7 @@ public static class FilePlaceholder
             label,
             font,
             text,
-            new PointF(Math.Max(1f, (Width - measured.Width) / 2f), Height - measured.Height - 3f));
+            new PointF(left + ((right - left - measured.Width) / 2f), bottom - measured.Height - 3f));
 
         return bitmap;
     }

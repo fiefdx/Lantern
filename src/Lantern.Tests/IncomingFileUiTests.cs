@@ -62,7 +62,7 @@ public sealed class IncomingFileUiTests
 
             // The transcript says a file is coming from the moment it is announced - the sender's window
             // wrote its line at the same instant, and the room should read the same in both.
-            Assert.Contains("[file] notes.txt", ((RichTextBox)Find(form, "rtbChat")!).Text, StringComparison.Ordinal);
+            Assert.Contains("notes.txt · TXT", ((RichTextBox)Find(form, "rtbChat")!).Text, StringComparison.Ordinal);
 
             // Nothing has been written anywhere yet, and nothing will be until a folder is chosen.
             Assert.Empty(service.SaveRequests);

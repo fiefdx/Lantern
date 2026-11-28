@@ -528,7 +528,83 @@ window are painted on top of each other.
 **764 tests, no warnings.**
 
 
-### The pointer, the ring, and the line
+### The shared file was still wearing the old window
+
+Reported by hand: *the shared file rendered in the transcript is not the same as the new design.* It was right,
+and the reason is that the entry was designed in v1.4, before this window had a palette to write in.
+
+### What the mock says
+
+`Chat window — redesign@1x.png` has one entry that is not a sentence, under the line *"Here's the whiteboard
+from this morning."* Measured:
+
+| The mock's attachment | Measured | This window already had |
+|---|---|---|
+| Card the attachment sits on | `#DDE3EA` | `Palette.Mist` (`Hairline`, `SelectedOnLight`) - same value |
+| The mark drawn on it | `#4A5568` | `Palette.Body` - same value |
+| The caption | `whiteboard.jpg · picture` | nothing like it |
+| The card's corner | about 8 at 1× | `DialogChrome.Corner` - same value |
+
+So the new design was already expressed in tokens the program owns. What was in the transcript was not:
+
+```
+[file] deck.pdf (4,096 bytes)          ← a log marker and a byte count
+[page outlined in #1F4E79, rules #6E6E6E, on white]
+```
+
+Two colours in that mark were chosen in v1.4 and appear nowhere in `Palette`; the caption is the message's
+`Preview`, which is a debugging string; and the size is counted out in bytes at the reader.
+
+### What it says now
+
+```
+deck.pdf · PDF · 4 KB                  ← the name in the entry's ink, the rest in the window's quiet ink
+```
+
+- `TranscriptStyle.FileName` and `TranscriptStyle.FileNote` split the caption so the name carries
+  `TranscriptStyle.ContentColor` (the entry's ink) and ` · PDF · 4 KB` carries the new
+  `TranscriptStyle.NoteColor` (`Palette.Quiet`) - the same relationship the clock has to a name above it.
+- `TranscriptStyle.SizeInWords`: `310 bytes`, `4 KB`, `45 KB`, `4.0 MB`, `2.0 GB`. Bytes are counted only when
+  there are few enough to count.
+- The word for what the file is stays the extension in capitals, because it is the *same* word written on the page
+  beside it (`FilePlaceholder.Label`) - one rule for both is the only way they cannot disagree.
+- A photograph gets the same caption shape, in the mock's own word: `sunset.png · picture · 70 bytes`. Leaving
+  `[image] sunset.png (70 bytes)` beside a captioned file would have been half a fix.
+
+`Message.Preview` keeps its raw form. It is a domain string and it cannot know about `FilePlaceholder`, which is
+UI; the transcript's wording belongs to `TranscriptStyle`, which is where it now lives.
+
+### The mark: a page standing on a card
+
+`FilePlaceholder` draws a `Palette.Mist` card with an 8-pixel corner, and the page on top of it in `Palette.Body`
+ink with `Palette.Quiet` suggested lines - one ink for the mark, as the mock has one. The bitmap went from
+40 × 46 to 56 × 56 with 8 pixels of air, because the first version of this kept the old size and the page covered
+all of it: the measurement asked for the card along a column and got zero card pixels, since the page was standing
+where the card should have been visible. A card with no air around it is a background colour.
+
+### Where it departs from the mock, on purpose
+
+The mock centres the mark above its caption inside one wide card. A RichTextBox cannot do that and keep the words
+as words, and the words staying words is worth more than the layout: they are selectable, they are what a right
+click near them is about, and they are readable by anything that reads a screen aloud. So the caption stays text
+and the card becomes the tile the mark is drawn on. The mock's card, its slate mark and its caption are all there;
+the arrangement is the one a text control can hold.
+
+### Four tests that had to be re-said, not deleted
+
+- `[file] deck.pdf` and `[image] sunset.png` were the needles several tests used to find an entry's own picture in
+  the transcript. They are now `deck.pdf · PDF` and `sunset.png · picture`.
+- `ThePageIsDrawnRatherThanAssumed` used to count "not white" pixels and require white to win, which the card
+  breaks by design (the card is not white). It now measures three materials in their own places - card, page, ink -
+  and keeps the claim that the page is mostly paper *inside the page*.
+- `EverythingDrawnOnItCanBeReadOnTheTranscript` pinned two hexes from v1.4; the contrast claim is now asked of
+  `Palette.Body` against both grounds it sits on (the page and the card).
+- `IncomingFileUiTests` and `ShareButtonUiTests` searched for the old captions.
+
+Nine claims in `SharedFileCardTests` went first and all failed, including the four sizes; `310 bytes` passed
+against the old wording by accident of phrasing, which is what a byte count and a spoken size have in common.
+
+## The pointer, the ring, and the line
 
 Two things were reported by hand after the corners went round: **the hovered shadow is not
 round**, and **the round edge's colour or thickness is not the same as other edges**.
