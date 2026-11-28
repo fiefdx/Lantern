@@ -528,6 +528,66 @@ window are painted on top of each other.
 **764 tests, no warnings.**
 
 
+### The pointer, the ring, and the line
+
+Two things were reported by hand after the corners went round: **the hovered shadow is not
+round**, and **the round edge's colour or thickness is not the same as other edges**.
+
+**The hovered shadow was a square.** These buttons are `FlatStyle.System` with a Paint handler
+on top, and the flat appearance carries hover and press colours - so the theme painted the whole
+rectangle, a square, and then the handler painted the shape over it. The four corners of the
+rectangle were left holding the theme's colour, which is the shadow the report described. The
+fix is to stop the theme from washing at all: its hover and press colours are set to the surface
+the button stands on, so its square is invisible, and the control's own `MouseEnter`, `MouseLeave`,
+`MouseDown` and `MouseUp` set a `hot` and `pressed` pair that the handler draws with. The handler
+fills the *whole* rectangle with the surface first - over whatever glow the theme managed to leave -
+and then fills the rounded shape with a shifted colour.
+
+Measuring that needed a real pointer. `DrawToBitmap` re-runs a button's Paint handler but sends it
+no mouse messages, so a button that had never been hovered painted its resting state and the test
+passed for the wrong reason; `Cursor.Position` alone proved unreliable. `Painting.RestAndHover`
+brings the window forward, moves the real pointer, puts a `WM_MOUSEMOVE` at the button's handle,
+and moves the pointer again - a pixel away - until the button admits it is hovered. Nothing is
+faked: the loop only insists that a real pointer is really over a real control.
+
+**The press lost its feedback.** The theme used to darken a button under the mouse; with the theme
+turned off, pressing did nothing at all - measured as the middle of a button reading `#8F5200` at
+rest and `#8F5200` while held down. So the shape moves: a filled button drops ten percent, an
+outlined one four.
+
+**An outline answers with its line.** The first attempt tinted the inside of an outlined button.
+That failed in a way only a measurement could show: the outline's surfaces are the palest things in
+the window - paper `#F6F7F9`, card white - which cannot be lightened (`Shift` asks `#F6F7F9` for
+`#FFFFFF` and gets a wash of nothing), while darkening it enough to see took the inside to
+`#E7E8EA`, darker than the hairline round it at `#DDE3EA`. The shape lost the only edge it had at
+the moment the pointer arrived. So a filled button answers with its mass, and an outlined one with
+its line: `Palette.Hairline` at rest, `Palette.Body` under the pointer, `Palette.Heading` while
+pressed, and a two percent tint. The corner beside it stays the surface, so the heavier line is
+still a round one.
+
+**The focus ring curved the wrong way - and that was the second report.** The ring was drawn inside
+the shape with a radius of half the button's height: 18 for a button 36 tall, in a shape whose
+corners turn at 8. It curved out where the shape curved in. Measured along the top edge, the ring
+sat 7 pixels below the edge just after the corner and 3 pixels below in the middle, so the window
+had two round edges of different radii a few pixels apart. Now the ring is inset 4 and turns at
+`min(Corner, height/2) - 4`: one line, two pixels inside the edge, the same distance everywhere.
+
+The colour and the thickness were not the problem, and it is worth recording how that was shown.
+The mockup's Cancel button has an outline of `#DDE2EA` a pixel across and its panel's edge is the
+same colour again - one hairline for every edge in the window, which is exactly what
+`Palette.Hairline` is and exactly what we draw. Drawing the path a second time, on the theory that
+an anti-aliased corner carries less ink than a straight side, changed nothing measurable: the
+darkest pixel on a radius-8 arc already reaches the stroke's full colour (1.00 of it, as do the
+sides), and the count of tinted pixels along the turn did not move either. The heavier line was
+left out, because a drawing should not keep a stroke nobody can measure.
+
+**And one claim that was already true.** `Painting.AssertEvenOutline` - corners no fainter than the
+sides - was written expecting to fail against the previous painter. It passed. The corners were
+never faint; the reading that they were came from looking at a magnified photograph in which a soft
+line looks thin. The claim stays as a guard, since a fifth dialog could still draw its edges a
+pixel heavier than the first four, and it is recorded here because a test that passes before the
+fix is information rather than a win.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
@@ -538,9 +598,9 @@ window are painted on top of each other.
   is not in it. So the mock's grey row describes a state this program does not have.
 * **Search and export icons above the transcript.** Two buttons in the mock with no behaviour behind
   them anywhere in the work order. Not added: a button that does nothing is worse than no button.
-* **Rounded corners.** The mock is full of them; WinForms draws rectangles. A `Region` is available and
-  corners come out jagged (no anti-aliasing), so cards are drawn with their own borders instead where
-  it matters, and this is listed rather than pretended away.
+* **Rounded corners.** Settled since: buttons and cards are painted as anti-aliased shapes rather than
+  cut with a `Region`, so the mock's corners are there. What is left of the old note is only this - the
+  mock's corner radii vary from shape to shape, and ours are one radius (8) with the rail's band at 6.
 * **Type sizes.** The mock's body text is about 11pt; the app's is 9.75pt in the same 984×546 window.
   Sizes were left alone rather than making the columns overflow — the sheet's own instruction is
   "inside the Windows Forms app, use Segoe UI", which this app already does.

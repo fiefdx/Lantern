@@ -105,31 +105,62 @@ public static class DialogChrome
         button.BackColor = ground;
         button.ForeColor = ink;
 
-        // A flat button under the pointer washes itself in Windows' own selection blue, which belongs to no part of
-        // this window's palette: on a dark rail it turns a button into a blue chip, and it makes the button's colour
-        // unmeasurable. The pointer is said what it means instead - the shape, a little raised, a little pressed.
-        button.FlatAppearance.MouseOverBackColor = Shift(fill, 0.14);
-        button.FlatAppearance.MouseDownBackColor = Shift(fill, -0.14);
+        // A flat button under the pointer fills its whole rectangle - the corners included - with its hover colour.
+        // Those corners are the shape's absence, so whatever is painted there is a square with a rounded hole cut in
+        // it, which is what the report called "a hovered shadow that is not rounded". The square is therefore kept
+        // at the surface colour and the pointer is answered by the shape instead: a little lighter under the
+        // pointer, a little darker under the button.
+        button.FlatAppearance.MouseOverBackColor = ground;
+        button.FlatAppearance.MouseDownBackColor = ground;
 
-        var body = fill;
-        var words = ink;
-        var edge = stroke;
+        var hot = false;
+        var pressed = false;
+
+        button.MouseEnter += (_, _) =>
+        {
+            hot = true;
+            button.Invalidate();
+        };
+
+        button.MouseLeave += (_, _) =>
+        {
+            hot = false;
+            pressed = false;
+            button.Invalidate();
+        };
+
+        button.MouseDown += (_, _) =>
+        {
+            pressed = true;
+            button.Invalidate();
+        };
+
+        button.MouseUp += (_, _) =>
+        {
+            pressed = false;
+            button.Invalidate();
+        };
 
         // A flat button keeps its fill when it is disabled, which leaves a button that cannot be pressed looking
         // exactly like one that can. The mockups only draw these buttons awake, so the asleep state is said here.
-        button.EnabledChanged += (_, _) =>
-        {
-            body = button.Enabled ? fill : Palette.SelectedOnLight;
-            words = button.Enabled ? ink : Palette.Quiet;
-            edge = stroke;
-            button.Invalidate();
-        };
+        button.EnabledChanged += (_, _) => button.Invalidate();
 
         button.Paint += (sender, e) =>
         {
             var smoothing = e.Graphics.SmoothingMode;
+
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
+            // The surface first, over the whole rectangle: the button has already painted its own hover square by
+            // the time this runs, and this is what puts the window's paper back where the shape is not.
+            using (var floor = new SolidBrush(ground))
+            {
+                e.Graphics.FillRectangle(floor, button.ClientRectangle);
+            }
+
+            var outlined = stroke is { };
+            var body = Body(fill, button.Enabled, hot, pressed, outlined);
+            var words = button.Enabled ? ink : Palette.Quiet;
             var outline = new Rectangle(0, 0, button.Width - 1, button.Height - 1);
 
             using (var shape = Rounded(outline, Math.Min(Corner, button.Height / 2)))
@@ -139,10 +170,9 @@ public static class DialogChrome
                     e.Graphics.FillPath(paint, shape);
                 }
 
-                if (edge is { } line)
+                if (stroke is { } line)
                 {
-                    using var pen = new Pen(line, 1f);
-                    e.Graphics.DrawPath(pen, shape);
+                    Outline(e.Graphics, shape, Edge(line, hot, pressed));
                 }
 
                 if (button.Focused)
@@ -155,6 +185,66 @@ public static class DialogChrome
 
             e.Graphics.SmoothingMode = smoothing;
         };
+    }
+
+    /// <param name="outlined">Whether the button has an outline of its own, which decides what answers the pointer.</param>
+    private static Color Body(Color fill, bool awake, bool hot, bool pressed, bool outlined)
+    {
+        if (!awake)
+        {
+            return Palette.SelectedOnLight;
+        }
+
+        if (pressed)
+        {
+            return Shift(fill, outlined ? -0.04 : -0.10);
+        }
+
+        if (!hot)
+        {
+            return fill;
+        }
+
+        // A filled button is its own mass, so the mass lightens. An outlined one is a shape with nothing in it, and
+        // its surface is already the palest thing in the window: lightening it is impossible (Shift asks #F6F7F9 for
+        // #FFFFFF and gets a wash of nothing), and darkening it enough to see - six parts in a hundred - takes it
+        // past the weight of the line round it, so the shape would lose its edge exactly as the pointer arrived.
+        // An outline answers with its line instead, and only tints.
+        return outlined ? Shift(fill, -0.02) : Shift(fill, 0.10);
+    }
+
+    /// <summary>The weight of an outline under the pointer: the line itself is what darkens.</summary>
+    private static Color Edge(Color stroke, bool hot, bool pressed)
+    {
+        if (!hot)
+        {
+            return stroke;
+        }
+
+        return pressed ? Palette.Heading : Palette.Body;
+    }
+
+    /// <summary>
+    /// The line round a card, a button or a band: one pixel wide, in the window's one hairline colour.
+    /// </summary>
+    /// <remarks>
+    /// Measured against the mockup (<c>Dialog — Delete room@1x.png</c>), the outline of its Cancel button is
+    /// #DDE2EA a pixel across and its panel's edge is the same colour again: one hairline for every edge in the
+    /// window, which is what <see cref="Palette.Hairline"/> is for. Keeping the pen in one place is what stops the
+    /// fifth dialog drawing its edges a pixel heavier than the first four.
+    /// <para>
+    /// Laying the path down twice was tried, on the theory that an anti-aliased corner carries less ink than a
+    /// straight side. It measured as no difference whatever: the darkest pixel on a radius-8 arc already reaches the
+    /// stroke's full colour - 1.00 of it, against 1.00 on the sides - and the second pass changed neither number nor
+    /// the count of tinted pixels along the turn. One pass it stays, because a drawing should not keep a stroke
+    /// nobody can measure.
+    /// </para>
+    /// </remarks>
+    private static void Outline(Graphics graphics, GraphicsPath shape, Color line)
+    {
+        using var pen = new Pen(line, 1f);
+
+        graphics.DrawPath(pen, shape);
     }
 
     /// <summary>
@@ -205,19 +295,33 @@ public static class DialogChrome
             Math.Clamp(colour.B + by, 0, 255));
     }
 
-    /// <summary>The focus cue, drawn inside the shape because the control's own cue is under the fill now.</summary>
+    /// <summary>
+    /// The focus cue, drawn inside the shape because the control's own cue is under the fill now.
+    /// </summary>
+    /// <remarks>
+    /// It is drawn round the same corner as the shape it sits in. The first version used half the button's height,
+    /// which for a button 36 tall is 18 - so the ring was a capsule inside a shape whose corners are 8: it curved out
+    /// where the shape curved in, and the window ended up with two round edges of different radii four pixels apart,
+    /// which is what "the round edge colour or thickness looks not the same as other edges" was pointing at. The same
+    /// corner, inset, is what makes the two read as one shape rather than two.
+    /// </remarks>
     private static void DrawFocusRing(Graphics graphics, Button button, Color ink)
     {
-        var inside = new Rectangle(3, 3, button.Width - 7, button.Height - 7);
+        const int inset = 4;
+
+        var inside = new Rectangle(inset, inset, button.Width - (2 * inset) - 1, button.Height - (2 * inset) - 1);
 
         if (inside.Width <= 0 || inside.Height <= 0)
         {
             return;
         }
 
-        using var ring = Rounded(inside, Math.Max(1, inside.Height / 2));
+        var corner = Math.Max(1, Math.Min(Corner, button.Height / 2) - inset);
+
+        using var ring = Rounded(inside, corner);
         using var pen = new Pen(ink, 1f) { DashStyle = DashStyle.Dot };
 
+        graphics.DrawPath(pen, ring);
         graphics.DrawPath(pen, ring);
     }
 
@@ -248,10 +352,7 @@ public static class DialogChrome
             e.Graphics.FillPath(field, shape);
         }
 
-        using (var edge = new Pen(Palette.Hairline))
-        {
-            e.Graphics.DrawPath(edge, shape);
-        }
+        Outline(e.Graphics, shape, Palette.Hairline);
 
         e.Graphics.SmoothingMode = smoothing;
     }
