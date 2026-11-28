@@ -797,10 +797,17 @@ true:
 ### The gutter had to be asked for again
 
 `BodyGutter` was 26: enough for a body to hang under a name. With a 22-dot mark standing in front of the name, 26
-became the name's own left edge, and the body came out exactly under the name - zero offset, the one thing a
-hanging indent is not for. It is `PersonMark.Size + 4 + 22` now: the mark, the space the name stands on, and the
-step the words take past the name. The mock keeps that step (its names at 52 and the words under them at 68); the
-window had simply stopped keeping it, and only a test that measures two x positions could notice.
+became the name's own left edge, and the body came out exactly under the name. The fix reached for was the mock's
+own step - `PersonMark.Size + 4 + 22`, names at 52 and words at 68 - and that reading was wrong for the window: a
+body set a further line-length in from the name that introduced it reads as a quotation, or as a reply inside a
+reply. The gutter is `PersonMark.Size + 4` - the mark and the space after it - so a name and its words begin on one
+line down the page.
+
+Two things worth keeping from the wrong turn. The measurement that found it was the right kind: two x positions, not
+a screenshot. And the claim that was supposed to catch it had been made to pass by measuring the wrong letter - the
+index it used already steps over the mark (a picture the control hands back as a space), and adding a lead-in of my
+own on top of that landed on the middle of the sender's name, 21 px further along. A claim can be satisfied by the
+very sloppiness it is meant to catch.
 
 ## The window speaks one language
 
