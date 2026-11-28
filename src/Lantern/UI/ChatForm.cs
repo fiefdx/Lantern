@@ -185,6 +185,18 @@ public partial class ChatForm : Form
         // copy of the same picture for the taskbar and Explorer to show at all.
         AppIcon.Apply(this);
 
+        // Which window this is, worn in the band along its top. The mockup puts the word beside the name of the
+        // program in a pill of pale amber; the band it draws there is the title bar, and a title bar belongs to
+        // Windows - the words in it can be changed but not coloured. So the role is said twice: capitalised in the
+        // title, where a taskbar and an Alt+Tab list read it, and as a pill at the right end of this menu strip,
+        // where the colour is this program's to choose. It is a word, not a control: nothing is pressed.
+        var role = new RoleChip(Service.IsHost ? "Host" : "Client")
+        {
+            Alignment = ToolStripItemAlignment.Right,
+        };
+
+        menuStrip.Items.Add(role);
+
         // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
         // than in the designer's Dispose, which knows nothing about it.
         FormClosed += (_, _) =>

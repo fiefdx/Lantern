@@ -59,7 +59,7 @@ partial class ClientForm
         ClientSize = new Size(984, 569);
         MinimumSize = new Size(760, 460);
         Name = "ClientForm";
-        Text = "Lantern - client";
+        Text = "Lantern - Client";
         pnlRoomActions.ResumeLayout(false);
         pnlRoomActions.PerformLayout();
         ResumeLayout(false);

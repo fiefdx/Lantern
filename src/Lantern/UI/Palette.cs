@@ -54,6 +54,12 @@ public static class Palette
     /// </summary>
     public static Color Ember { get; } = Color.FromArgb(0x8F, 0x52, 0x00);
 
+    /// <summary>
+    /// The pale amber a word of the palette's own amber sits on - the ground of the role pill in the title band of
+    /// <c>Chat window — redesign@1x.png</c>, measured there as #FDF1DC.
+    /// </summary>
+    public static Color AmberWash { get; } = Color.FromArgb(0xFD, 0xF1, 0xDC);
+
     /// <summary><c>#4A5568</c>. "Body and secondary text".</summary>
     public static Color Graphite { get; } = Color.FromArgb(0x4A, 0x55, 0x68);
 

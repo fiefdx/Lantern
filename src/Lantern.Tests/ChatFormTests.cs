@@ -18,7 +18,7 @@ public class ChatFormTests
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
-            Assert.Equal("Lantern - host", form.Text);
+            Assert.Equal("Lantern - Host", form.Text);
             Assert.NotNull(Find(form, "btnNew"));
             Assert.NotNull(Find(form, "btnDelete"));
             Assert.Null(Find(form, "btnLeave"));
@@ -32,7 +32,7 @@ public class ChatFormTests
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.ClientForm(new FakeChatService("Victory", isHost: false));
-            Assert.Equal("Lantern - client", form.Text);
+            Assert.Equal("Lantern - Client", form.Text);
             Assert.NotNull(Find(form, "btnLeave"));
             Assert.Null(Find(form, "btnNew"));
             Assert.Null(Find(form, "btnDelete"));

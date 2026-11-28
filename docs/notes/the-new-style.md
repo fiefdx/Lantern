@@ -863,6 +863,26 @@ the tool is on instead of hedging.
 One trap worth writing down: `Color.FromArgb(0, 0, 0)` does not compare equal to `Color.Black`. A `Color` carries a
 name and a state as well as three numbers, and `==` compares the whole thing. The claim reads `ToArgb()`.
 
+## The window wears its role
+
+The mock's title band carries the name of the program and a pill beside it: pale amber #FDF1DC, the word HOST in
+#8F5200 - which is `Palette.Ember`, the same amber as "Receiving" in the members column - 48x17 dots, measured
+with a pixel probe rather than guessed.
+
+The band the mock draws there is a title bar, and a title bar belongs to Windows: the words in it can be changed
+but not coloured. So the role is said twice. `Text` becomes "Lantern - Host" / "Lantern - Client", with the role
+word capitalised - two windows one letter apart are easy to confuse on a taskbar - and `RoleChip` paints the pill
+at the right end of the menu strip, the band this program does own. It is a word, not a control: nothing is
+pressed, and it says the same thing to a screen reader as to a pair of eyes.
+
+It is painted rather than a labelled item with a background colour for the reason every other rounded thing in
+this window is: the flat renderer fills a rectangle, and clipping that to a stadium leaves a serrated edge. The
+pill is two half-circles and a rectangle, drawn anti-aliased.
+
+The claim that the figure's four menus are the four menus had to be re-asked, because the strip now carries a
+fifth thing. It was not loosened: it counts the four dropdowns in order and then asks for the one thing that is
+not a menu by name, so an item that arrives uninvited is still noticed.
+
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes

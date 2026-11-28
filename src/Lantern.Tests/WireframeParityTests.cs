@@ -20,8 +20,11 @@ public sealed class WireframeParityTests
             // "Lantern - host" and "Lantern - client": the two figures, word for word. It matters more than it
             // looks - in a field test four laptops are open at once and the title bar is how you know which
             // one is the host before you click anything.
-            Assert.Equal("Lantern - host", host.Text);
-            Assert.Equal("Lantern - client", client.Text);
+            // The figures write "Lantern - host" and "Lantern - client"; the window capitalises the role word,
+            // because the two are otherwise one letter apart on a taskbar, and it wears the word in amber beside
+            // the name of the program (RoleChip) where the mockup puts it.
+            Assert.Equal("Lantern - Host", host.Text);
+            Assert.Equal("Lantern - Client", client.Text);
         });
     }
 
@@ -34,10 +37,21 @@ public sealed class WireframeParityTests
 
             var menu = Assert.IsType<MenuStrip>(Find(form, "menuStrip"));
 
-            // File, Edit, View, Help - in that order, as drawn.
+            // File, Edit, View, Help - in that order, as drawn. The strip carries one thing that is not a menu,
+            // and it is the role the window plays, worn at the right end of the band (RoleChip); it is asked for by
+            // name rather than left out of the count, so an item can arrive here uninvited.
+            var menus = menu.Items.OfType<ToolStripMenuItem>().ToList();
+
             Assert.Equal(
                 new[] { "&File", "&Edit", "&View", "&Help" },
-                menu.Items.Cast<ToolStripMenuItem>().Select(i => i.Text ?? string.Empty));
+                menus.Select(i => i.Text ?? string.Empty));
+
+            var beside = menu.Items.Cast<ToolStripItem>().Where(item => item is not ToolStripMenuItem).ToList();
+
+            Assert.True(beside.Count == 1, $"the band along the top carries {beside.Count} things that are not menus");
+            Assert.True(
+                beside[0].Text == "Host",
+                $"the thing at the right of the menus says \"{beside[0].Text}\"");
 
             // And the items the scenarios need are where the figure puts them.
             Assert.Contains("&Quit", Items(menu, "fileMenu"));

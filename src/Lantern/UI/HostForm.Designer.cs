@@ -79,7 +79,7 @@ partial class HostForm
         ClientSize = new Size(984, 569);
         MinimumSize = new Size(760, 460);
         Name = "HostForm";
-        Text = "Lantern - host";
+        Text = "Lantern - Host";
         pnlRoomActions.ResumeLayout(false);
         pnlRoomActions.PerformLayout();
         ResumeLayout(false);
