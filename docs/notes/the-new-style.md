@@ -894,20 +894,52 @@ The mock's title band carries the name of the program and a pill beside it: pale
 #8F5200 - which is `Palette.Ember`, the same amber as "Receiving" in the members column - 48x17 dots, measured
 with a pixel probe rather than guessed.
 
-The band the mock draws there is a title bar, and a title bar belongs to Windows: the words in it can be changed
-but not coloured. So the role is said twice. `Text` becomes "Lantern - Host" / "Lantern - Client", with the role
-word capitalised - two windows one letter apart are easy to confuse on a taskbar - and `RoleChip` paints the pill
-at the right end of the menu strip, the band this program does own. It is a word, not a control: nothing is
-pressed, and it says the same thing to a screen reader as to a pair of eyes.
+The caption the mock draws there belongs to Windows, and Windows colours no part of a caption's lettering. That is
+not a missing API: on no version of Windows can an application paint one word of a title bar another colour, and
+this machine - Windows 10, build 19045 - has no caption-colour call at all (the ones that exist, `DWMWA_CAPTION_COLOR
+and its friends, are Windows 11 and would tint the whole bar anyway). So `Text` says "Lantern - Host" / "Lantern -
+Client", with the role word capitalised, and the amber word stands in a band the window draws for itself - see the
+next section. `RoleChip`, which had put the pill at the right end of the menu strip, is gone: a word about who runs
+the chat does not belong among File, Edit, View and Help.
 
-It is painted rather than a labelled item with a background colour for the reason every other rounded thing in
-this window is: the flat renderer fills a rectangle, and clipping that to a stadium leaves a serrated edge. The
-pill is two half-circles and a rectangle, drawn anti-aliased.
+The parity claim about the figure's four menus went back to being exactly that, and became stricter on the way. It
+used to count the four dropdowns and then name the fifth thing by hand; "the figure's four are all here" was also
+true of four menus plus an uninvited fifth, which is how it came to be written that way in the first place.
 
-The claim that the figure's four menus are the four menus had to be re-asked, because the strip now carries a
-fifth thing. It was not loosened: it counts the four dropdowns in order and then asks for the one thing that is
-not a menu by name, so an item that arrives uninvited is still noticed.
+## The window draws its own title
 
+`TitleBar` is the band along the top of a chat window: the program's name in `Palette.Heading`, the mock's pill -
+pale amber `AmberWash`, the word in `Palette.Ember` - beside it, and the three buttons at the right. Giving up the
+frame is not free, and the price is paid in three answers rather than in code that reimplements Windows.
+
+- **Dragging, snapping, double-click to maximise** come back from one answer to `WM_NCHITTEST`: the band says
+  "caption" for its own pixels and "client" for the buttons standing in it. Windows then does all four things,
+  including the ones nobody thinks about until they are missing - snapping to the side of the screen, and the
+  shake that minimises everything else.
+- **Resize borders** come back from the same message: the six pixels inside each edge answer as that edge, corners
+  first. Answered in that order, because the top edge of the window is an edge even where the band is painted -
+  otherwise a borderless window can only be resized from three sides.
+- **A maximised window that leaves the taskbar alone** comes from `WM_GETMINMAXINFO`. The first attempt at this put
+  the window off the bottom-right of the screen at the size of its own minimum, because the fields of `MINMAXINFO`
+  were declared in the wrong order: it is reserved, *size*, *position*, minimum track, maximum track. Reordering
+  them is not a compile error, not a warning, and not a crash - it is a window in the wrong place at a silly size.
+- A window with no frame also gets no shadow, so the class asks for one (`CS_DROPSHADOW`): a band of white against
+  a white desktop is a window whose edges nobody can find.
+
+The role word is drawn with `Graphics.DrawString` and grayscale antialiasing rather than `TextRenderer`, which is
+the file card's lesson again: ClearType puts red and blue fringes on the edges of letters, and letters standing on
+a coloured ground take that cast visibly.
+
+### What the tests learnt about pointing at a window we draw
+
+The band is measured from its own paint (`DrawToBitmap`), not from a piece of the screen. A screen grab of the pill
+passed on its own and failed in a full run, because a window from the test before - or a window belonging to
+another process - was standing over that pixel. Same with a click: `WindowFromPoint` named a window that was not
+the one being tested, and the click went to it. So the tests now say which pixel they expect to own before they
+point at it, `Pointer.AssertReachable` keeps checking that the control stands in its own window, and where a
+foreign window holds the pixel the *ask* goes to the control while the *pointer* claims are made separately. Two
+claims about pointing are not negotiable and are made directly: the band answers as a caption, and the close
+button inside it still answers as a button.
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes

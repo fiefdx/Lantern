@@ -177,6 +177,8 @@ public partial class ChatForm : Form
     /// What the window does once it has controls and a chat: the state it opens in said out loud, the service's
     /// news relayed on to this thread, and the three lists filled. Every constructor comes here.
     /// </summary>
+    private TitleBar? titleBar;
+
     private void SetUp()
     {
         // The lantern in the corner. Every window asks for it once, in the constructor path it shares with its
@@ -185,17 +187,22 @@ public partial class ChatForm : Form
         // copy of the same picture for the taskbar and Explorer to show at all.
         AppIcon.Apply(this);
 
-        // Which window this is, worn in the band along its top. The mockup puts the word beside the name of the
-        // program in a pill of pale amber; the band it draws there is the title bar, and a title bar belongs to
-        // Windows - the words in it can be changed but not coloured. So the role is said twice: capitalised in the
-        // title, where a taskbar and an Alt+Tab list read it, and as a pill at the right end of this menu strip,
-        // where the colour is this program's to choose. It is a word, not a control: nothing is pressed.
-        var role = new RoleChip(Service.IsHost ? "Host" : "Client")
-        {
-            Alignment = ToolStripItemAlignment.Right,
-        };
+        // The window's own title band, and with it the frame. The mockup puts the program's name and a pill of
+        // pale amber along the top of the window; no version of Windows colours one word of a caption, and this
+        // machine has no caption-colour API at all, so the top of the window is drawn here instead (see TitleBar).
+        //
+        // Text is left as "Lantern - Host"/"Lantern - Client" on purpose: that is what the taskbar, an Alt+Tab list
+        // and a screen reader read, and it costs nothing to keep both.
+        //
+        // What giving up the frame costs is paid back by answering the messages a frame would have answered: see
+        // WndProc below and TitleChrome for what each answer means.
+        FormBorderStyle = FormBorderStyle.None;
 
-        menuStrip.Items.Add(role);
+        titleBar = new TitleBar("Lantern", Service.IsHost ? "Host" : "Client");
+
+        // Added last so that it docks along the outer edge, with the menus under it.
+        Controls.Add(titleBar);
+        titleBar.SendToBack();
 
         // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
         // than in the designer's Dispose, which knows nothing about it.
@@ -3121,6 +3128,49 @@ public partial class ChatForm : Form
     /// Alt+F4 come through here as well - and a host closing the window disconnects everybody, which is
     /// not something a keystroke should be able to skip past.
     /// </summary>
+    /// <summary>
+    /// The three answers a borderless window owes: which pixels are a caption, which are edges, and how far a
+    /// maximised window may go. Each is asked after the default answer, so that the only thing changed is what this
+    /// window adds to it.
+    /// </summary>
+    protected override void WndProc(ref System.Windows.Forms.Message m)
+    {
+        base.WndProc(ref m);
+
+        if (titleBar is not { IsHandleCreated: true })
+        {
+            return;
+        }
+
+        if (m.Msg == TitleChrome.WmNcHitTest)
+        {
+            var where = TitleChrome.HitTest(titleBar, RectangleToScreen(ClientRectangle), TitleChrome.ScreenOf(m));
+
+            if (where != 0)
+            {
+                m.Result = (IntPtr)where;
+            }
+        }
+        else if (m.Msg == TitleChrome.WmGetMinMaxInfo)
+        {
+            TitleChrome.ConstrainToWorkArea(m, this);
+        }
+    }
+
+    /// <summary>
+    /// A window with no frame gets no shadow unless its window class asks for one, and a band of white against a
+    /// white desktop is a window whose edges nobody can find.
+    /// </summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var window = base.CreateParams;
+            window.ClassStyle |= 0x000200; // CS_DROPSHADOW
+            return window;
+        }
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (!ConfirmClosing())

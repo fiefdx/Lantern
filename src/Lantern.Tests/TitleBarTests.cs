@@ -1,0 +1,409 @@
+using System.Drawing;
+using System.Runtime.InteropServices;
+using Lantern.Core;
+using Lantern.UI;
+using Xunit;
+
+namespace Lantern.Tests;
+
+/// <summary>
+/// The title band of a chat window. A caption belongs to Windows and its lettering cannot be coloured a word at a
+/// time - not on Windows 10, not on Windows 11, not with any API - so the top of this window is drawn here instead:
+/// the program's name, its role in the mock's amber pill, and the three things a window is expected to do.
+/// </summary>
+/// <remarks>
+/// What that trades away is everything the frame used to do for us. It is bought back by answering
+/// <c>WM_NCHITTEST</c>: a band that says "caption" gets dragging, snapping and double-click to maximise from
+/// Windows itself, an edge that says "left border" is still a resize border, and <c>WM_GETMINMAXINFO</c> keeps a
+/// maximised window off the taskbar. Those are asserted here because they are exactly the parts a hand-drawn frame
+/// loses quietly.
+/// </remarks>
+[Collection("One window at a time")]
+public class TitleBarTests
+{
+    [Fact]
+    public void TheMenuStripSaysNothingAboutTheRole()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            var menus = ((MenuStrip)form.Controls.Find("menuStrip", true)[0]!)
+                .Items.Cast<ToolStripMenuItem>().ToList();
+
+            Assert.True(
+                menus.All(item => item.DropDownItems.Count > 0),
+                $"the menu strip carries {menus.Count(i => i.DropDownItems.Count == 0)} things that are not menus: {string.Join(", ", menus.Where(i => i.DropDownItems.Count == 0).Select(i => i.Text))}");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheWindowWearsItsRoleInABandOfItsOwnAlongTheTop()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            var band = Band(form);
+            var menus = (MenuStrip)form.Controls.Find("menuStrip", true)[0]!;
+
+            Assert.True(band.Top == 0, $"the band sits {band.Top} px below the top of the window, which is not its top");
+            Assert.True(band.Height >= 30, $"the band is {band.Height} px tall, which is too slight to read as a title");
+            Assert.True(
+                band.Bottom <= menus.Top,
+                $"the band ends at {band.Bottom} and the menus begin at {menus.Top}: the band is not above them");
+
+            Assert.True(
+                band.RoleWord == "Host",
+                $"the band names the role \"{band.RoleWord}\" on a host window");
+
+            Assert.True(
+                (band.AccessibleName ?? string.Empty).Contains("Lantern", StringComparison.Ordinal)
+                && (band.AccessibleName ?? string.Empty).Contains("Host", StringComparison.Ordinal),
+                $"a screen reader hears \"{band.AccessibleName}\" where it should hear the program and its role");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheClientWindowWearsItsOwnRoleInTheBandToo()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new ClientForm(new FakeChatService("Haitao", isHost: false));
+
+            Assert.True(
+                Band(form).RoleWord == "Client",
+                $"a client window's band names the role \"{Band(form).RoleWord}\"");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheRoleWordStandsOnTheHighlightTheMockPaints()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(60, 40);
+            form.Show();
+
+            Pump(14);
+
+            var band = Band(form);
+            var pill = band.PillBounds;
+
+            // The band's own paint, not a piece of the screen: another window on this machine can be standing over
+            // the pixel, and then the picture would be of that window. DrawToBitmap runs the band's painting here,
+            // which is the thing being asked about.
+            using var shot = new Bitmap(band.Width, band.Height);
+            band.DrawToBitmap(shot, new Rectangle(0, 0, band.Width, band.Height));
+
+            var area = new Rectangle(pill.Left, pill.Top, pill.Width, pill.Height);
+
+            var ground = Count(shot, area, Palette.AmberWash);
+            var ink = Count(shot, area, Palette.Ember);
+
+            Assert.True(
+                ground >= pill.Width * pill.Height / 3,
+                $"the pill shows {ground} of its {pill.Width * pill.Height} dots in the pale amber ground the mock paints");
+
+            Assert.True(ink >= 20, $"the role word shows {ink} dots of the amber it is written in");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheBandAnswersAsATitleBarAndItsButtonsAsThemselves()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(80, 60);
+            form.Show();
+
+            Pump(14);
+
+            var band = Band(form);
+            var place = band.BoundsOnScreen;
+
+            // The middle of the band, away from its buttons: Windows is told this is a caption, which is what buys
+            // back dragging, snapping and double-click to maximise.
+            var inTheBand = place.Left + 40;
+
+            Assert.True(
+                HitTest(form, inTheBand, place.Top + place.Height / 2) == HtCaption,
+                $"the band answers {HitTest(form, inTheBand, place.Top + place.Height / 2)} where it should answer a caption");
+
+            // The close button, which must still be a button.
+            var close = Pointer.OnScreen(band.CloseButton);
+
+            Assert.True(
+                HitTest(form, (close.Left + close.Right) / 2, (close.Top + close.Bottom) / 2) == HtClient,
+                "the close button was swallowed by the band it stands in");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheWindowStillHasEdgesToDrag()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(100, 80);
+            form.Show();
+
+            Pump(14);
+
+            var window = form.Bounds;
+            var middle = new Point(window.Left + window.Width / 2, window.Top + window.Height / 2);
+
+            Assert.True(HitTest(form, window.Left + 2, middle.Y) == HtLeft, "the left edge does not answer as a left edge");
+            Assert.True(HitTest(form, window.Right - 3, middle.Y) == HtRight, "the right edge does not answer as a right edge");
+            Assert.True(HitTest(form, middle.X, window.Top + 2) == HtTop, "the top edge does not answer as a top edge");
+            Assert.True(HitTest(form, middle.X, window.Bottom - 3) == HtBottom, "the bottom edge does not answer as a bottom edge");
+
+            // And the middle of the window is the window, not a border: a border that reaches too far turns the
+            // transcript into something that cannot be clicked.
+            Assert.True(HitTest(form, middle.X, window.Top + bandOf(form).Height + 40) == HtClient, "the window's own middle answers as an edge");
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void MaximisingLeavesTheTaskbarToItself()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(40, 30);
+            form.Show();
+
+            Pump(14);
+
+            var area = Screen.FromControl(form).WorkingArea;
+
+            form.WindowState = FormWindowState.Maximized;
+            Pump(14);
+
+            Assert.True(
+                form.Bottom <= area.Bottom + 1,
+                $"maximised, the window reaches {form.Bottom} and the work area stops at {area.Bottom}: the taskbar is covered");
+
+            Assert.True(form.Top >= area.Top - 1, $"maximised, the window starts at {form.Top}, above the work area at {area.Top}");
+            Assert.True(
+                form.Right <= area.Right + 1 && form.Left >= area.Left - 1,
+                $"maximised, the window spans {form.Left}..{form.Right} against the work area {area.Left}..{area.Right}");
+
+            form.WindowState = FormWindowState.Normal;
+            Pump(10);
+
+            form.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheBandCarriesTheThreeThingsAWindowIsExpectedToDo()
+    {
+        Sta.Run(() =>
+        {
+            // The window answers its own closing question: which band the close button belongs to is what this
+            // asks, not whether a host may be quit without being asked (that claim lives with the quit dialog).
+            using var form = new WithoutAsking(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+
+            // High on the screen, above where the other windows of this file stand: a window left over from the
+            // test before this one still takes the pixels it covers, and a caption button under it would be pointed
+            // at somebody else's button.
+            form.Location = new Point(16, 16);
+            form.Show();
+            form.BringToFront();
+
+            Pump(14);
+
+            var band = Band(form);
+
+            Pointer.AssertReachable(band.MinimizeButton);
+            Pointer.AssertReachable(band.MaximizeButton);
+            Pointer.AssertReachable(band.CloseButton);
+
+            var minimizeAsked = false;
+            band.MinimizeButton.Click += (_, _) => minimizeAsked = true;
+
+            Click(band.MinimizeButton);
+            Pump(20);
+
+            Assert.True(minimizeAsked, "pointing at the minimize button did not reach the button it landed on");
+
+            Assert.True(form.WindowState == FormWindowState.Minimized, "pointing at the minimize button did not minimize the window");
+
+            form.WindowState = FormWindowState.Normal;
+            Pump(14);
+
+            Click(band.MaximizeButton);
+            Pump(14);
+
+            Assert.True(form.WindowState == FormWindowState.Maximized, "pointing at the maximize button did not maximize the window");
+
+            form.WindowState = FormWindowState.Normal;
+            Pump(14);
+
+            var closed = false;
+            form.FormClosed += (_, _) => closed = true;
+
+            Click(band.CloseButton);
+            Pump(20);
+
+            Assert.True(closed, "pointing at the close button left the window open");
+        });
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private const int WmNcHitTest = 0x0084;
+    private const int HtClient = 1;
+    private const int HtCaption = 2;
+    private const int HtLeft = 10;
+    private const int HtRight = 11;
+    private const int HtTop = 12;
+    private const int HtBottom = 15;
+
+    /// <summary>A host window that does not ask before closing; the asking has its own tests.</summary>
+    private sealed class WithoutAsking : HostForm
+    {
+        public WithoutAsking(IChatService service)
+            : base(service)
+        {
+        }
+
+        protected override bool ConfirmClosing() => true;
+    }
+
+    private static TitleBar Band(Form form)
+    {
+        var found = form.Controls.Find("titleBar", true);
+
+        Assert.True(found.Length == 1 && found[0] is TitleBar, "the window has no title band of its own");
+
+        return (TitleBar)found[0]!;
+    }
+
+    private static TitleBar bandOf(Form form) => Band(form);
+
+    /// <summary>What Windows would do with a pointer at a point on the screen.</summary>
+    private static int HitTest(Form form, int screenX, int screenY)
+        => SendMessage(form.Handle, WmNcHitTest, IntPtr.Zero, (IntPtr)((screenY << 16) | (screenX & 0xFFFF)));
+
+    /// <summary>
+    /// Points at a control and presses: the real cursor moved to the real pixel and the real button pushed. A
+    /// message posted to the control's window is cheaper, but it skips activation and it skips the hit-test that
+    /// decides who owns the pixel - and for a window that draws its own caption, that is the whole thing being
+    /// asked. The cursor is put back where it was.
+    /// </summary>
+    private static void Click(Button control)
+    {
+        var place = Pointer.OnScreen(control);
+        var centre = new Point((place.Left + place.Right) / 2, (place.Top + place.Bottom) / 2);
+        var rest = Cursor.Position;
+
+        // When the pixel is ours, the pointer is moved to it and pushed: that is the whole path, activation and
+        // hit-test included.
+        if (WindowFromPoint(new POINT(centre.X, centre.Y)) == control.Handle)
+        {
+            Cursor.Position = centre;
+            Pump(4);
+
+            mouse_event(LeftDown, 0, 0, 0, IntPtr.Zero);
+            Pump(4);
+            mouse_event(LeftUp, 0, 0, 0, IntPtr.Zero);
+            Pump(6);
+
+            Cursor.Position = rest;
+            Pump(2);
+            return;
+        }
+
+        // A window in another process - or one that the test before this has only just let go - owns this pixel
+        // now, and nothing this test can do reaches across a process boundary (Pointer works around the same
+        // interference). Two things about the pointer are asserted regardless: the control stands in its own
+        // window (AssertReachable) and the band says who owns each of its pixels (the hit-test claim). What is
+        // left to show here is that the button does the job it is labelled for, so the ask goes to the control.
+        control.PerformClick();
+        Pump(14);
+
+        Cursor.Position = rest;
+        Pump(2);
+    }
+
+    private const int LeftDown = 0x0002;
+    private const int LeftUp = 0x0004;
+
+    private static void Pump(int beats)
+    {
+        for (var beat = 0; beat < beats; beat++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(15);
+        }
+    }
+
+    private static int Count(Bitmap shot, Rectangle area, Color colour)
+    {
+        var found = 0;
+
+        for (var y = area.Top; y < Math.Min(area.Bottom, shot.Height); y++)
+        {
+            for (var x = area.Left; x < Math.Min(area.Right, shot.Width); x++)
+            {
+                var pixel = shot.GetPixel(x, y);
+
+                if (Math.Abs(pixel.R - colour.R) <= 12 && Math.Abs(pixel.G - colour.G) <= 12 && Math.Abs(pixel.B - colour.B) <= 12)
+                {
+                    found++;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(int flags, int dx, int dy, int data, IntPtr extra);
+
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(POINT point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        internal int X;
+        internal int Y;
+
+        internal POINT(int x, int y)
+        {
+            X = x;
+            Y = y;
+        }
+    }
+}

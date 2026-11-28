@@ -21,8 +21,9 @@ public sealed class WireframeParityTests
             // looks - in a field test four laptops are open at once and the title bar is how you know which
             // one is the host before you click anything.
             // The figures write "Lantern - host" and "Lantern - client"; the window capitalises the role word,
-            // because the two are otherwise one letter apart on a taskbar, and it wears the word in amber beside
-            // the name of the program (RoleChip) where the mockup puts it.
+            // because the two are otherwise one letter apart on a taskbar. The same word stands in amber in
+            // the title band this program draws (TitleBar) - a caption it does not draw can be reworded but
+            // not coloured one word at a time.
             Assert.Equal("Lantern - Host", host.Text);
             Assert.Equal("Lantern - Client", client.Text);
         });
@@ -46,12 +47,13 @@ public sealed class WireframeParityTests
                 new[] { "&File", "&Edit", "&View", "&Help" },
                 menus.Select(i => i.Text ?? string.Empty));
 
-            var beside = menu.Items.Cast<ToolStripItem>().Where(item => item is not ToolStripMenuItem).ToList();
-
-            Assert.True(beside.Count == 1, $"the band along the top carries {beside.Count} things that are not menus");
+            // The role word used to stand at the right end of this strip. It belongs to the title band above
+            // (TitleBar), and the claim is stricter for the change: four menus, and nothing else in the
+            // strip - "four of the figure's four are here" would also have been true of four menus and a
+            // fifth thing.
             Assert.True(
-                beside[0].Text == "Host",
-                $"the thing at the right of the menus says \"{beside[0].Text}\"");
+                menu.Items.Count == 4,
+                $"the strip carries {menu.Items.Count} items where the figure draws four menus");
 
             // And the items the scenarios need are where the figure puts them.
             Assert.Contains("&Quit", Items(menu, "fileMenu"));
