@@ -3176,6 +3176,24 @@ public partial class ChatForm : Form
     /// Alt+F4 come through here as well - and a host closing the window disconnects everybody, which is
     /// not something a keystroke should be able to skip past.
     /// </summary>
+    /// <summary>
+    /// Saying what the format tools are set to, once the window is actually on the screen.
+    /// <para>
+    /// The tools are stated during Show as well, and stating them there is what made the size tool open on Large.
+    /// For the moment between a RichTextBox's handle existing and the window's own font being pushed into its
+    /// document, the empty box reports the ink at its caret in the size the screen's dots per inch implies: thirteen
+    /// points on a 144-dpi display for a box whose own font is nine. A tool drawn from that reading offers a size
+    /// nobody asked for, and it keeps offering it until the caret moves. Once the window has been shown the box
+    /// agrees with itself, so the tools are stated again there.
+    /// </para>
+    /// </summary>
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+
+        ShowToolStates();
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (!ConfirmClosing())

@@ -468,22 +468,114 @@ public class StyledComposerTests
         });
     }
 
+    /// <summary>
+    /// The tool that says how big the next words will be has to say it before anybody has typed anything.
+    /// <para>
+    /// This used to be measured after a message had been entered, and it passed - while the window as first shown
+    /// offered Large. The reason is the box rather than the tool: a RichEdit carries its own insertion ink, scaled
+    /// by the screen, and until the window has been shown and its own font pushed down, an empty box reports
+    /// thirteen points against its own nine. Anything read off the caret in that moment is a size nobody asked for.
+    /// </para>
+    /// </summary>
     [Fact]
-    public void TheSizeToolIsDrawnAtTheSizeItIsAboutToGive()
+    public void TheSizeToolOpensOnTheSizeTheNextWordsWillBe()
     {
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
+            form.Show();
+            Pump();
+
             var box = Box(form);
             var size = Find(form, "btnSize")!;
 
-            Enter(form);
+            // The ink waiting at the caret, before anyone has touched it, is the size the box writes at.
+            var pending = InputFormatting.FlagsHere(box);
+
+            Assert.True(
+                pending.Size == StyledRun.Normal,
+                $"the box is set to type at {ComposerStyle.SizeName(pending.Size)} before anybody has asked for a size");
 
             Assert.Equal(box.Font.Size, size.Font.Size, 1);
 
+            Assert.True(
+                Menu(form, "btnSize").Items.Cast<ToolStripMenuItem>().Single(i => i.Checked).Text == "Normal",
+                "the size menu opens ticked on something other than normal");
+
+            // Choosing a size needs a room: until one is joined the box is disabled and every tool handler turns
+            // around at the door. Which is also why the opening claims above are worth having - a person sees the
+            // tools before any of them work.
+            Enter(form);
+            Pump();
+
             Pick(form, "btnSize", "Large");
+            Pump();
 
             Assert.True(size.Font.Size > box.Font.Size, "the tool does not show the size it is offering");
+        });
+    }
+
+    /// <summary>
+    /// The tools have to reach the box before anybody has written a word in it.
+    /// <para>
+    /// Every earlier test of the three tools used a box that already had words in it, so nothing had ever asked what
+    /// happens to the person who sets the size and the colour first and then types - which is the order the tools
+    /// invite, since they are above the box. The word is put in with <see cref="RichTextBox.SelectedText"/>, because
+    /// that is the insertion a keystroke performs; AppendText moves the caret first, and a caret moved is an ink
+    /// re-chosen, so it would be measuring the wrong thing.
+    /// </para>
+    /// <para>
+    /// A room is joined first, and not for tidiness: the box is disabled until one is, and every tool handler turns
+    /// around at the door when it is. A test that clicked tools on a window nobody has joined would be measuring a
+    /// locked door and calling the room empty.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void TheToolsReachABoxNobodyHasWrittenInYet()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
+            form.Show();
+            Pump();
+
+            Enter(form);
+            Pump();
+
+            var box = Box(form);
+
+            Assert.True(box.Enabled, "the box is meant to be writable once a room is joined");
+            Assert.True(box.TextLength == 0, "the box is meant to start empty");
+
+            Click(form, "btnBold");
+            Pick(form, "btnColor", "Green");
+            Pick(form, "btnSize", "Large");
+
+            Pump();
+
+            var waiting = InputFormatting.FlagsHere(box);
+
+            Assert.True(waiting.Bold, "the bold tool does not reach an empty box");
+            Assert.True(
+                waiting.Color == Palette()["Green"]!,
+                $"the colour tool does not reach an empty box: {waiting.Color ?? "none"}");
+            Assert.True(
+                waiting.Size == StyledRun.Large,
+                $"the size tool does not reach an empty box: {ComposerStyle.SizeName(waiting.Size)}");
+
+            // And the words arrive in it, which is the part a person judges the feature by.
+            box.SelectedText = "hello";
+            Pump();
+
+            var sent = InputFormatting.RunsOf(box, 0, box.TextLength);
+
+            Assert.True(sent.Count == 1, $"one run was expected across the word, and {sent.Count} arrived");
+
+            var run = sent[0];
+
+            Assert.True(
+                run.Bold && run.Color == Palette()["Green"]! && run.Size == StyledRun.Large,
+                $"the first word came out {run.Bold}/{run.Color ?? "none"}/{ComposerStyle.SizeName(run.Size)}");
         });
     }
 
