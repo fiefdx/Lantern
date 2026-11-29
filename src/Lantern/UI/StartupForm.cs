@@ -756,9 +756,4 @@ public partial class StartupForm : Form
         statusMark?.Dispose();
         statusMark = null;
     }
-
-    private void lblSubtitle_Click(object sender, EventArgs e)
-    {
-
-    }
 }

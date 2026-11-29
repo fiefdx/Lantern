@@ -84,8 +84,7 @@ partial class StartupForm
         lblSubtitle.Name = "lblSubtitle";
         lblSubtitle.Size = new Size(366, 15);
         lblSubtitle.TabIndex = 1;
-        lblSubtitle.Text = " Close-range group chat over Bluetooth. One host, everyone nearby.";
-        lblSubtitle.Click += lblSubtitle_Click;
+        lblSubtitle.Text = "Close-range group chat over Bluetooth. One host, everyone nearby.";
         // 
         // lblNickname
         // 
@@ -98,7 +97,7 @@ partial class StartupForm
         // 
         // pnlNickname
         // 
-        pnlNickname.BackColor = Color.FromArgb(255, 255, 255);
+        pnlNickname.BackColor = Palette.Card;
         pnlNickname.Controls.Add(txtNickname);
         pnlNickname.Location = new Point(24, 114);
         pnlNickname.Name = "pnlNickname";
@@ -119,7 +118,7 @@ partial class StartupForm
         // pnlHost
         // 
         pnlHost.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        pnlHost.BackColor = Color.FromArgb(255, 255, 255);
+        pnlHost.BackColor = Palette.Card;
         pnlHost.Controls.Add(pnlHostMark);
         pnlHost.Controls.Add(lblHostHeading);
         pnlHost.Controls.Add(lblHostHint);
@@ -171,7 +170,7 @@ partial class StartupForm
         // pnlJoin
         // 
         pnlJoin.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        pnlJoin.BackColor = Color.FromArgb(255, 255, 255);
+        pnlJoin.BackColor = Palette.Card;
         pnlJoin.Controls.Add(lblJoinHeading);
         pnlJoin.Controls.Add(lblServerList);
         pnlJoin.Controls.Add(btnScan);
@@ -219,7 +218,7 @@ partial class StartupForm
         // lstServers
         // 
         lstServers.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        lstServers.BackColor = Color.FromArgb(255, 255, 255);
+        lstServers.BackColor = Palette.Card;
         lstServers.BorderStyle = BorderStyle.None;
         lstServers.DrawMode = DrawMode.OwnerDrawFixed;
         lstServers.FormattingEnabled = true;
@@ -247,7 +246,7 @@ partial class StartupForm
         // 
         // statusStrip
         // 
-        statusStrip.BackColor = Color.FromArgb(255, 255, 255);
+        statusStrip.BackColor = Palette.Card;
         statusStrip.Items.AddRange(new ToolStripItem[] { lblStatus });
         statusStrip.Location = new Point(0, 530);
         statusStrip.Name = "statusStrip";
@@ -274,7 +273,7 @@ partial class StartupForm
         AcceptButton = btnStartServer;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        BackColor = Color.FromArgb(246, 247, 249);
+        BackColor = Palette.Paper;
         ClientSize = new Size(660, 552);
         Controls.Add(picMark);
         Controls.Add(lblTitle);
