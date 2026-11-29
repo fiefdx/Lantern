@@ -490,6 +490,81 @@ public sealed class StartWindowStyleTests
         });
     }
 
+    /// <summary>
+    /// The mark beside 'Host a chat' is the program's mark, drawn the way the rest of the program draws it: a rune
+    /// in the signal colour on a white card edged in the same blue. It used to be the other way round - an amber rune
+    /// on a block of midnight - which made it the only dark thing on a light window, and it read as a different sort
+    /// of control rather than as the program standing next to its own offer.
+    /// </summary>
+    [Fact]
+    public void TheMarkBesideTheHostOfferIsLightWithABlueRuneAndABlueEdge()
+    {
+        Sta.Run(() =>
+        {
+            using var window = new StartupForm(new LoopbackTransportFactory());
+            window.StartPosition = FormStartPosition.Manual;
+            window.Location = new Point(100, 100);
+            window.Show();
+
+            Pump();
+
+            var mark = Painting.Require(window, "pnlHostMark");
+
+            using var shot = Painting.Painted(mark);
+
+            foreach (var corner in new[]
+            {
+                new Point(1, 1),
+                new Point(shot.Width - 2, 1),
+                new Point(1, shot.Height - 2),
+                new Point(shot.Width - 2, shot.Height - 2),
+            })
+            {
+                var here = shot.GetPixel(corner.X, corner.Y);
+
+                Assert.True(
+                    Painting.Distance(here, Palette.Card) <= 45,
+                    $"the corner of the card at {corner} is {here}, which is not the card's white: the mark is a dark block on a light window");
+            }
+
+            var blue = 0;
+
+            for (var y = 0; y < shot.Height; y++)
+            {
+                for (var x = 0; x < shot.Width; x++)
+                {
+                    if (Painting.Distance(shot.GetPixel(x, y), Palette.SignalBlue) <= 200)
+                    {
+                        blue++;
+                    }
+                }
+            }
+
+            Assert.True(
+                blue >= 60,
+                $"the card holds {blue} dots of the signal colour, which is not a rune and an edge drawn in it");
+
+            var edged = 0;
+            var along = 0;
+
+            for (var x = 8; x < shot.Width - 8; x++)
+            {
+                along++;
+
+                if (Painting.Distance(shot.GetPixel(x, 2), Palette.SignalBlue) <= 300)
+                {
+                    edged++;
+                }
+            }
+
+            Assert.True(
+                edged >= (along * 2) / 3,
+                $"the top edge of the card is blue in {edged} of {along} dots, so the card has no edge in the signal colour");
+
+            window.Dispose();
+        });
+    }
+
     private static void Pump()
     {
         for (var i = 0; i < 12; i++)

@@ -546,7 +546,7 @@ public partial class StartupForm : Form
     /// <summary>How round this window's cards and marks are cut.</summary>
     private const int CardCorner = 8;
 
-    /// <summary>How round the dark mark on the host card is cut.</summary>
+    /// <summary>How round the mark on the host card is cut.</summary>
     private const int MarkCorner = 9;
 
     /// <summary>Faces this window typesets for itself, and gives back when it closes.</summary>
@@ -664,30 +664,53 @@ public partial class StartupForm : Form
         => DialogChrome.Card(e, (Control)sender!, CardCorner);
 
     /// <summary>
-    /// The dark mark on the host card: a Bluetooth rune in the accent, on a midnight square.
+    /// The mark on the host card: a Bluetooth rune in the signal blue, on a white card edged in the same blue.
     /// </summary>
     /// <remarks>
     /// The mockup draws the radio as a shape here and again in every row of the chat list. It is never the only
     /// thing saying what the card is - the heading and the sentence beside it do that - which is what the sheet asks
     /// of a colour or a shape: paired with words, not standing in for them.
+    /// <para>
+    /// It used to be cut the other way round: an amber rune on a square of midnight. That was the only dark thing on
+    /// a light window, and it read as a different kind of control rather than as the program beside its own offer.
+    /// The palette's dark is kept for the room rail, where a whole column is dark on purpose; a mark next to one
+    /// heading keeps the window's ground, and a line in the signal colour stops white on white being no shape at all.
+    /// </para>
     /// </remarks>
     private void HostMark_Paint(object? sender, PaintEventArgs e)
     {
         var smoothing = e.Graphics.SmoothingMode;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        using var shape = DialogChrome.Rounded(new Rectangle(0, 0, pnlHostMark.Width - 1, pnlHostMark.Height - 1), MarkCorner);
+        var card = new Rectangle(0, 0, pnlHostMark.Width - 1, pnlHostMark.Height - 1);
 
-        using (var ground = new SolidBrush(Palette.Midnight))
+        using (var shape = DialogChrome.Rounded(card, MarkCorner))
+        using (var ground = new SolidBrush(Palette.Card))
         {
             e.Graphics.FillPath(ground, shape);
         }
 
-        using var mark = ToolIcons.Bluetooth(22, Palette.Accent);
-        e.Graphics.DrawImage(mark, (pnlHostMark.Width - mark.Width) / 2, (pnlHostMark.Height - mark.Height) / 2);
+        using (var mark = ToolIcons.Bluetooth(pnlHostMark.Width / 2, Palette.SignalBlue))
+        {
+            e.Graphics.DrawImage(mark, (pnlHostMark.Width - mark.Width) / 2, (pnlHostMark.Height - mark.Height) / 2);
+        }
+
+        // The edge is drawn inside the card, by half its own weight, so the stroke stays on the shape instead of
+        // straddling it: without it a white card on the window's own paper would have no outline to be seen by.
+        var weight = Math.Max(1f, pnlHostMark.Width / 18f);
+        var inset = (int)Math.Round(weight / 2);
+
+        using (var edge = new Pen(Palette.SignalBlue, weight))
+        using (var outline = DialogChrome.Rounded(
+            new Rectangle(inset, inset, card.Width - (inset * 2), card.Height - (inset * 2)),
+            Math.Max(2, MarkCorner - inset)))
+        {
+            e.Graphics.DrawPath(edge, outline);
+        }
 
         e.Graphics.SmoothingMode = smoothing;
     }
+
     /// <summary>
     /// A chat in the list: the same radio mark the card carries, the name, a hairline under the row, and the word
     /// "Selected" at the end of the one that is chosen.
