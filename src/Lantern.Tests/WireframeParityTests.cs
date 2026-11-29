@@ -108,12 +108,12 @@ public sealed class WireframeParityTests
     [Fact]
     public void TheChattingAreaIsTheTranscriptOverTheInputArea()
     {
-        // Three rows in the middle column: what was said, the card the next message is written on, and the line
-        // underneath it saying what the keys do. The transcript takes what is left, which is the only arrangement
-        // that makes sense of a window that is dragged taller.
+        // Two rows in the middle column: what was said, and the card the next message is written on. The
+        // transcript takes what is left, which is the only arrangement that makes sense of a window that is
+        // dragged taller.
         //
-        // v1.7 drew this as two rows. The v1.8 mockup puts the tools, the words and Send inside one card with a hint
-        // under it, so the column has a third row - and the row that gives room is still the transcript.
+        // v1.7 drew this as two rows, the v1.8 mockup added a third for a sentence under the card, and the sentence
+        // has since been asked to go: back to two rows, with the row that gives room still the transcript.
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
@@ -125,11 +125,16 @@ public sealed class WireframeParityTests
             var transcript = Find(form, "rtbChat");
             var input = Find(form, "pnlInput");
 
-            Assert.Equal(3, chat.RowCount);
+            Assert.Equal(2, chat.RowCount);
             Assert.Equal(0, chat.GetRow(transcript));
             Assert.Equal(1, chat.GetRow(input));
-            Assert.Equal(2, chat.GetRow(Find(form, "lblComposerHint")));
             Assert.True(transcript.Bottom <= input.Top + 1, "the transcript is not above the input area");
+
+            // And no band of empty card where the hint sentence used to stand: the row that gives room is the
+            // transcript, so taking a row away has to leave the two parts touching.
+            Assert.True(
+                input.Top - transcript.Bottom <= 6,
+                $"{input.Top - transcript.Bottom} dots of card sit between the conversation and the box it is written in");
 
             // The transcript is the row that gives, so making the window taller has to make the transcript taller
             // rather than padding out the two rows of the input area.
@@ -223,21 +228,19 @@ public sealed class WireframeParityTests
 
             var rooms = Find(form, "lstRooms");
             var members = Find(form, "lstMembers");
-            var hint = Find(form, "lblComposerHint");
             var card = Find(form, "pnlInput");
 
             // On the screen, and not in each control's own coordinates: these are not siblings, and a bottom is
             // measured in the parent - which is how "three pixels too high" first reads as 485.
             var roomsBottom = Bottom(rooms);
             var membersBottom = Bottom(members);
-            var columnBottom = Bottom(hint);
+            var columnBottom = Bottom(card);
 
             // Bottoms rather than heights. The columns hold different things and are different widths, but their
             // last line is one line, and that is what the eye checks when it decides a window is untidy.
             //
-            // In v1.8 the middle column's last row is the line that explains the keys, not the message box: the box
-            // stands inside a card, and the card stops short of the bottom so the sentence under it has room. The
-            // columns are still expected to finish together; what finishes is now the hint.
+            // The middle column's last row is the card the message is written on: the sentence that used to stand
+            // under it has been asked to go, so the card - as in v1.7 - is what finishes level with the two rails.
             Assert.True(
                 roomsBottom == columnBottom,
                 $"the middle column finishes {roomsBottom - columnBottom} px above the rooms list, so the columns do not end together");
@@ -246,16 +249,7 @@ public sealed class WireframeParityTests
                 membersBottom == columnBottom,
                 $"the middle column finishes {membersBottom - columnBottom} px above the members list, so the columns do not end together");
 
-            // The card no longer reaches the bottom line, and that is the design rather than an accident: the line
-            // about the keys goes under it. Said here because the box used to be the thing that was level, and a
-            // reader who remembers v1.7 will look for it.
-            Assert.True(
-                Bottom(card) < columnBottom,
-                "the card reaches the bottom of the window, so the line about the keys has nowhere to stand");
 
-            Assert.True(
-                Bottom(hint) > Bottom(card),
-                "the line about the keys is not under the card it explains");
 
             // And the transcript still takes whatever the window has over: shortening the input area is allowed to
             // give those pixels to the conversation, not to open a gap under it.

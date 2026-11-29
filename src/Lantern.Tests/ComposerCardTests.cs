@@ -150,9 +150,17 @@ public class ComposerCardTests
         });
     }
 
-    /// <summary>Under the card, in words, what the keys do - the mockup's line, and ours has to match the program.</summary>
+    /// <summary>
+    /// There is no sentence under the card explaining the keys. It was the mockup's line, and it has been asked to
+    /// go: the card, the tools and the box are the whole of the bottom of the column.
+    /// <para>
+    /// What the keys do has not moved anywhere, because it never needed saying twice - StyledComposerTests presses
+    /// Enter and Shift+Enter and counts what arrives in the transcript, which is the claim the sentence was only
+    /// ever advertising.
+    /// </para>
+    /// </summary>
     [Fact]
-    public void UnderTheCardTheKeysAreNamed()
+    public void NothingStandsUnderTheCardExplainingTheKeys()
     {
         Sta.Run(() =>
         {
@@ -160,23 +168,22 @@ public class ComposerCardTests
             form.Show();
             Pump();
 
-            var hint = Find(form, "lblComposerHint");
+            var said = new List<string>();
 
-            Assert.Contains("Enter", hint.Text, StringComparison.Ordinal);
-            Assert.Contains("Shift+Enter", hint.Text, StringComparison.Ordinal);
+            foreach (var control in form.Controls.Find("lblComposerHint", searchAllChildren: true))
+            {
+                said.Add(control.Text);
+            }
 
-            // The mockup prints this in the sheet's quiet grey, and it stays the body ink here: Haze is 3.1 against
-            // white, and "Shift+Enter starts a new line" is an instruction somebody has to be able to read.
-            Assert.True(hint.ForeColor == Palette.Body, "the line under the card is not in an ink anybody can read");
+            Assert.Empty(said);
 
-            // What the sentence claims is proved in StyledComposerTests ("Enter sends", "Shift+Enter is a new line"),
-            // which presses both keys and counts what arrives in the transcript. This test only checks that the
-            // window says it out loud, next to the box the keys act on.
-            // Under the card, not in it: the sentence is about the box, and a line inside the card would read as
-            // something already written.
+            // The bottom of the column is the card, not a band under it.
+            var chat = (TableLayoutPanel)Find(form, "pnlChat");
+            var input = Find(form, "pnlInput");
+
             Assert.True(
-                hint.Parent!.Name == "pnlChat",
-                $"the keys are explained inside {hint.Parent!.Name} rather than under the card");
+                chat.GetRow(input) == chat.RowCount - 1,
+                $"the card is row {chat.GetRow(input)} of {chat.RowCount}, so something stands under it");
 
             form.Dispose();
         });

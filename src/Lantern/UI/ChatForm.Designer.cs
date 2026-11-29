@@ -43,7 +43,6 @@ partial class ChatForm
         pnlRooms = new Panel();
         pnlChat = new TableLayoutPanel();
         pnlInput = new TableLayoutPanel();
-        lblComposerHint = new Label();
         pnlMembers = new Panel();
         pnlRoomHeader = new Panel();
         lblRoomsHeader = new Label();
@@ -212,7 +211,6 @@ partial class ChatForm
         pnlChat.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         pnlChat.Controls.Add(rtbChat, 0, 0);
         pnlChat.Controls.Add(pnlInput, 0, 1);
-        pnlChat.Controls.Add(lblComposerHint, 0, 2);
 
         // The middle column is the card the conversation lives on, and it runs flush between the two rails.
         pnlChat.BackColor = Palette.Card;
@@ -220,9 +218,11 @@ partial class ChatForm
         pnlChat.Margin = new Padding(0);
         pnlChat.Location = new Point(196, 7);
         pnlChat.Name = "pnlChat";
-        pnlChat.RowCount = 3;
+        // Two rows: what was said, and the card the next message is written on. There used to be a third, a
+        // sentence under the card about what Enter and Shift+Enter do; the sentence has been asked to go, and the
+        // room it took has gone to the transcript, which is the row that gives.
+        pnlChat.RowCount = 2;
         pnlChat.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        pnlChat.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pnlChat.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pnlChat.Size = new Size(606, 507);
         pnlChat.TabIndex = 1;
@@ -405,22 +405,6 @@ partial class ChatForm
         lstMembers.Name = "lstMembers";
         lstMembers.Size = new Size(164, 413);
         lstMembers.TabIndex = 4;
-        //
-        //
-        // lblComposerHint - what the two keys do, said out loud under the card rather than inside it: the line is
-        // about the box, not part of the message. The mockup prints it in a light grey; it stays the body ink,
-        // because the sheet's quiet grey is 3.1 against white and this is an instruction somebody has to read.
-        // StyledComposerTests presses both keys and counts what arrives in the transcript.
-        //
-        lblComposerHint.BackColor = Palette.Card;
-        lblComposerHint.ForeColor = Palette.Body;
-        lblComposerHint.Location = new Point(0, 547);
-        lblComposerHint.Margin = new Padding(6, 1, 0, 0);
-        lblComposerHint.Name = "lblComposerHint";
-        lblComposerHint.Size = new Size(606, 20);
-        lblComposerHint.TabIndex = 2;
-        lblComposerHint.Text = "Enter sends the message. Shift+Enter starts a new line.";
-        lblComposerHint.TextAlign = ContentAlignment.MiddleLeft;
         //
         // pnlFormat - the tools of the message box: the five that change what the words look like, and the two
         // that put something into them. The style tools are at the left, in the order somebody works through them
@@ -789,7 +773,6 @@ partial class ChatForm
 
     /// <summary>The bottom row of the middle column: the tools over the message box and Send.</summary>
     protected TableLayoutPanel pnlInput;
-    protected Label lblComposerHint;
 
     /// <summary>The right column: who is in the room.</summary>
     protected Panel pnlMembers;
