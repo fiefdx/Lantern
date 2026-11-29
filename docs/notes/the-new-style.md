@@ -1265,6 +1265,77 @@ standing in, which now has different words under it. The rail cannot demonstrate
 because in this program selecting a row *is* entering the room - so the claim goes to the service and asks which
 room the person is a member of afterwards.
 
+## A round of three: what the About box says, and how much room two tools take
+
+### The About box is a window of this program now
+
+Help ▸ About used to hand five lines of text to a message box, and one of those lines said this was a development
+build whose messages travel over a local loopback transport rather than over Bluetooth. That was true when it was
+written, stopped being true when the radio started being used, and nothing noticed - because the sentence was
+typed out beside the code that showed it, and the code is not where the truth about the transport lives.
+
+It is an `AboutDialog` now: the lantern, the name, the build, and two short paragraphs about what the program is
+for, over a footer band with one outlined Close and nothing pre-lit. The number is written once, in the project
+file, and read back out of the built assembly - a box that states a version by reading the build cannot state the
+wrong one. It takes the informational version rather than the four-part assembly version, because that is the
+number a person would say out loud, and cuts it at a plus: a build that knows its own source commit hangs the
+hash there, and a hash is not comparable against anything.
+
+Two measurements were wrong when first written, both worth keeping in mind. The claim that the box agrees with
+the build compared it against *the executing assembly*, which in a test is the test assembly, and it answered
+1.0.0.0; a drift guard has to name the assembly whose build it is asking about. And the claim that the Close
+button stands in the footer compared two `Top` values from different parents - a control's Top is counted from
+its parent, and the footer is that parent - so the honest version asks whether the button's parent *is* the
+footer, and whether it lies below the hairline on the screen.
+
+Adding the window also made a test fail, which is that test working: the list of windows the design surface is
+asked to open is checked against the assembly, so a window nobody added to the list is a window nobody ever
+asked whether it opens.
+
+### The size tool opens on the size the next words will be
+
+Asked as: the font size select shows Large when the window first appears, and only becomes Normal after you
+type.
+
+A RichTextBox keeps its own insertion ink, and RichEdit scales it by the screen. For the moment between the
+control's handle existing and the window's own font being pushed into its document, an empty box on a 144-dpi
+display reports its caret sitting in thirteen points while its own font is nine. The tools are stated during
+`Show`, they read that, and they hold it - a tool restates itself when the caret moves, and nothing has moved
+the caret. So they are stated again in `OnShown`, once the window is on the screen and the box agrees with
+itself.
+
+The claim is not new; the *moment* was. There was already a test that the size tool is drawn at the size it is
+about to give - it entered a room, typed nothing, and passed, because the moment it measured was not the moment
+a person sees.
+
+Chasing this, the tools were clicked on an empty box and none of the three reached it: bold False, colour none,
+size Normal, and the first word typed came out plain. Two changes to `InputFormatting` were written under that
+diagnosis and have been reverted. The box was **disabled**, because nobody had joined a room, and every handler
+turns around at the door. What survives is a test that joins a room, sets the three tools before a word is
+written, and puts the word in with `SelectedText` - the insertion a keystroke performs, where `AppendText` would
+have moved the caret first and re-chosen the ink.
+
+### Two tools take the room their marks need
+
+Asked as: the font size select and the font colour select are too wide.
+
+Measured: the colour tool was 58 dots around a 16-dot letter, thirteen dots of blank card a side. The size tool
+had an honest excuse - it sets its own word to the size on offer, and at thirteen points "Aa" plus a typed arrow
+measures 56, so the arrow cost more than the word, and the colour tool was matching a width it had no use for.
+
+The arrows are out of the words, and the size tool's word moves by half the step the words move: 21 dots small,
+23 normal, 28 large, which still reads as smaller and larger. The pair is 34 and 30 where both were 58, and the
+left group of tools ends 44 dots earlier. The size **menu** keeps the real sizes (7, 9, 13 points) - a dropdown
+has room for the truth, and it is the menu that says what the next words will be wearing; the tool is a hint.
+
+The test photographs the face of each button, skips the outline (the outline is the button's edge, not what the
+button is showing), and asks how much blank card lies between that outline and the ink: at most nine, at the
+normal size, at the large size, and for the colour tool. Nine rather than eight because the ink of a letter is
+narrower than the measure of it, and which side of a centred "A" the first dark pixel lands on moves about a dot
+between runs. The test that the arrow was a glyph the font really has went with the arrow; it mattered only while
+a code point was being typed into a word, where a family without the glyph draws .notdef - a box on a toolbar,
+about the width of the arrow it replaced.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
