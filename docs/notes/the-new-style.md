@@ -1125,6 +1125,62 @@ five dots in from the corner, sits on the focus ring - the button has focus, as 
 does. The claim is now "the mock's fill is the most common colour in the square", which lets the mark, the ring and
 the four rounded corners be in the way.
 
+## Four things a person pointed at
+
+Four reports came in together, and each of them was a place where the window had stopped agreeing with the
+rule it already states elsewhere. All four were measured before being changed, and each measurement is in the
+test that now keeps it.
+
+### The words that divide the members column stand over the discs
+
+`Host` and `Clients` began eight dots to the right of the discs under them - measured, the word at x=14 and
+the disc at x=6. Enough to read as a third column rather than as a label over this one.
+
+Two causes, and the second is the easy one to miss. The disc's inset and the heading's inset were two
+different numbers written down twice (8 and 10); and the heading was drawn by a text layout, which adds
+padding around a word that nothing asked for. So there is now one number, `MemberInset`, used by both, and
+the heading is drawn with `NoPadding`. Afterwards: 6 and 8, the remaining difference being the antialiasing
+of a circle's edge, which no word can be expected to copy.
+
+### A warning waits for an answer
+
+The confirmation used to carry an `AcceptButton`, which is what makes Enter answer a question about deleting
+a room, stopping everybody's chat, or walking out of one. Asked plainly what an Enter did, the dialog
+reported `OK`.
+
+Removing the default button was not enough by itself: the first control in the tab order takes the keyboard
+on its own, and a focused destructive button is one Enter from the same accident. So `OnShown` hands the
+keyboard to the dialog's own window (`ActiveControl = null`), and the probe shows focus sitting on the
+dialog's HWND with no button wearing a ring.
+
+Three things are deliberately kept, and each is measured: the first Tab lands on a button (nothing being
+chosen is not nothing being reachable); Esc still says no; and the room-name dialog keeps its Enter, because
+there Enter means 'this name, go' and the field, not a button, holds the keyboard. One existing claim had to
+be restated - the one about the shape of a focus ring, which had been borrowing the focus that the dialog
+used to arrange; the test now focuses a button on purpose.
+
+### The status dot is a mark, not a bullet
+
+A seven-dot dot arrived fourteen dots across. A status item left to its own devices *enlarges* the image it
+is given to the strip's `ImageScalingSize`, and the start window's strip never set one, so it carried the
+default of sixteen. `ImageScaling.None` draws the picture at the size it was drawn at; the dot is redrawn for
+the window's resolution (`ScaleStatusMark`), for the same reason the lantern is - WinForms does not scale an
+image when it scales a form; and the strip's contents stand eight dots in from its edge, as the rest of that
+window's contents do.
+
+A second lesson came out of measuring it: the words beside the dot are drawn in the same blue, so a
+measurement of "how wide is the mark" has to be taken in the band to the left of the words, or it measures a
+sentence.
+
+### The mark beside 'Host a chat' is light, blue, and edged
+
+An amber rune on a square of midnight made it the only dark thing on a light window, and it read as a
+different kind of control rather than as the program beside its own offer. It is now the card colour, a rune
+in the signal blue at half the card's width, and an edge in the same blue drawn inside the shape. The dark of
+the palette is kept for the room rail, where a whole column is dark on purpose; a mark next to one heading
+keeps the window's ground. The edge is load-bearing: white on the window's near-white paper has no outline
+without one.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
