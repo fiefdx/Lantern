@@ -177,12 +177,6 @@ public partial class ChatForm : Form
     /// What the window does once it has controls and a chat: the state it opens in said out loud, the service's
     /// news relayed on to this thread, and the three lists filled. Every constructor comes here.
     /// </summary>
-    private TitleBar? titleBar;
-
-    // The relays that hand the window back its own outer ring - and, for the band, its caption. See
-    // HandTheWindowItsOwnEdges and TitleChrome.EdgeRelay.
-    private readonly List<TitleChrome.EdgeRelay> windowEdges = [];
-
     private void SetUp()
     {
         // The lantern in the corner. Every window asks for it once, in the constructor path it shares with its
@@ -191,28 +185,15 @@ public partial class ChatForm : Form
         // copy of the same picture for the taskbar and Explorer to show at all.
         AppIcon.Apply(this);
 
-        // The window's own title band, and with it the frame. The mockup puts the program's name and a pill of
-        // pale amber along the top of the window; no version of Windows colours one word of a caption, and this
-        // machine has no caption-colour API at all, so the top of the window is drawn here instead (see TitleBar).
+        // The frame, the caption, the buttons, dragging, resizing, snapping, maximising without covering the
+        // taskbar: all of it is Windows' again.
         //
-        // Text is left as "Lantern - Host"/"Lantern - Client" on purpose: that is what the taskbar, an Alt+Tab list
-        // and a screen reader read, and it costs nothing to keep both.
-        //
-        // What giving up the frame costs is paid back by answering the messages a frame would have answered: see
-        // WndProc below and TitleChrome for what each answer means.
-        FormBorderStyle = FormBorderStyle.None;
-
-        titleBar = new TitleBar("Lantern", Service.IsHost ? "Host" : "Client");
-
-        // Added last so that it docks along the outer edge, with the menus under it.
-        Controls.Add(titleBar);
-        titleBar.SendToBack();
-
-        // Every edge of this window has content standing at it, and Windows asks that content what to do
-        // with a pointer there. A frameless window whose edges are all spoken for by controls can be
-        // neither dragged nor resized, so each control hands the window its outer ring, and the band hands
-        // it the caption as well.
-        HandTheWindowItsOwnEdges();
+        // This window drew its own title band for a while, because the figure asked for the program's name and its
+        // role in colour and no version of Windows colours one word of a caption - the story, and what a borderless
+        // window then owes its edges, is in docs/notes/a-frame-is-an-answer.md. The band is gone and the role is
+        // said in the caption instead: "Lantern - Host" and "Lantern - Client", which are what the taskbar, an
+        // Alt+Tab list and a screen reader read anyway.
+        FormBorderStyle = FormBorderStyle.Sizable;
 
         // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
         // than in the designer's Dispose, which knows nothing about it.
@@ -3138,93 +3119,6 @@ public partial class ChatForm : Form
     /// Alt+F4 come through here as well - and a host closing the window disconnects everybody, which is
     /// not something a keystroke should be able to skip past.
     /// </summary>
-    /// <summary>
-    /// The three answers a borderless window owes: which pixels are a caption, which are edges, and how far a
-    /// maximised window may go. Each is asked after the default answer, so that the only thing changed is what this
-    /// window adds to it.
-    /// </summary>
-    protected override void WndProc(ref System.Windows.Forms.Message m)
-    {
-        base.WndProc(ref m);
-
-        if (titleBar is not { IsHandleCreated: true })
-        {
-            return;
-        }
-
-        if (m.Msg == TitleChrome.WmNcHitTest)
-        {
-            var where = TitleChrome.HitTest(titleBar, RectangleToScreen(ClientRectangle), TitleChrome.ScreenOf(m));
-
-            if (where != 0)
-            {
-                m.Result = (IntPtr)where;
-            }
-        }
-        else if (m.Msg == TitleChrome.WmGetMinMaxInfo)
-        {
-            TitleChrome.ConstrainToWorkArea(m, this);
-        }
-    }
-
-    /// <summary>
-    /// Fits every control in this window with a relay that hands the window's own pixels back to it.
-    /// <para>
-    /// Windows sends the question about a pixel - is this a caption, a border, or content? - to the window under
-    /// the pointer, and here that is always a control: the room list at the left edge, the members column at the
-    /// right, the status line along the bottom, the band along the top. Each of them answering "content" is a
-    /// window with nothing to grab. So a control hands over the six dots at the window's edge, and the title band
-    /// hands over its own middle as well, which is what makes it a caption Windows will drag, snap and
-    /// double-click. A control standing nowhere near an edge simply never has anything to hand over, which is why
-    /// the rule is applied to all of them rather than to a list somebody has to keep current.
-    /// </para>
-    /// </summary>
-    private void HandTheWindowItsOwnEdges()
-    {
-        windowEdges.Clear();
-
-        foreach (var control in EveryControlIn(this))
-        {
-            // The band is a control standing where a caption would be; it keeps its three buttons and hands over
-            // everything else.
-            Func<Point, bool>? aside = control == titleBar
-                ? place => titleBar!.BoundsOnScreen.Contains(place) && !titleBar!.HoldsPointer(place)
-                : null;
-
-            var relay = new TitleChrome.EdgeRelay(control, this, aside);
-
-            relay.Attach();
-            windowEdges.Add(relay);
-        }
-    }
-
-    private static IEnumerable<Control> EveryControlIn(Control parent)
-    {
-        foreach (Control child in parent.Controls)
-        {
-            yield return child;
-
-            foreach (var deeper in EveryControlIn(child))
-            {
-                yield return deeper;
-            }
-        }
-    }
-
-    /// <summary>
-    /// A window with no frame gets no shadow unless its window class asks for one, and a band of white against a
-    /// white desktop is a window whose edges nobody can find.
-    /// </summary>
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            var window = base.CreateParams;
-            window.ClassStyle |= 0x000200; // CS_DROPSHADOW
-            return window;
-        }
-    }
-
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (!ConfirmClosing())

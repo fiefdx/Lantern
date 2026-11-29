@@ -1,5 +1,8 @@
 # A frame is an answer somebody gives
 
+*Given back afterwards: this window wears the operating system's title bar again. The account below stays because the
+lesson is about any window with no frame, not about this one; the last section says what is now true.*
+
 Reported as three things about the chat window:
 
 > - the amber Host pill is not level with the word Lantern beside it
@@ -105,3 +108,22 @@ and a half.
 - The Minimize / Maximize / Close buttons still take the pointer for themselves; the band's answer for their pixels is
   a client area, not a caption.
 - The amber pill stands level with the program's name at 100% and at larger scales.
+
+## Handed back to Windows
+
+The same person who reported the three faults then asked for the frame back: the operating system's title bar, and no
+coloured Host/Client word. So the band, its three buttons, the three answers (`WM_NCHITTEST` for the caption and the
+edges, `WM_GETMINMAXINFO` for the taskbar gap, `CS_DROPSHADOW` for the shadow) and every relay described above are
+gone; `FormBorderStyle` is the default `Sizable`; and the role is said where it was always said for the taskbar, an
+Alt+Tab list and a screen reader — in the caption's words, "Lantern - Host" and "Lantern - Client".
+
+The claims about the frame were moved from "what the window answers" to "what Windows gave": the window's own style
+bits are asked whether it has a caption, a sizing border, a system menu and both buttons; the caption is read back out
+of the window rather than out of the property that set it; and nothing of ours may be painted where the caption is,
+with the menus required to begin exactly at the top of the client area. That is `WindowFrameTests`.
+
+Nothing in the above was wasted, though. It is the bill for a borderless window, and it is a bill a person has to see
+before choosing one: the frame is not only a strip with a name in it, it is dragging, snapping, the shake that
+minimises everything else, resizing from all four edges and the corner, a maximised window that leaves the taskbar
+alone, a shadow, and — as the last section showed — the fact that every control standing at an edge has to be told to
+say the pixel is not its business. Drawn bands are cheaper to look at than they are to answer for.

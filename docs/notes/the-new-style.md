@@ -986,7 +986,7 @@ The test measures where the words land rather than what the layout asked for: th
 holding dark ink are found, and the middle of those rows must be within two dots of the middle of the field. The
 same claim is made about the start window's nickname box, which already satisfied it - a field is not exempt from
 the rule because somebody happened to size it well.
-## The window draws its own title
+## The window draws its own title — given back to Windows afterwards, see "Given back to the operating system" below
 
 `TitleBar` is the band along the top of a chat window: the program's name in `Palette.Heading`, the mock's pill -
 pale amber `AmberWash`, the word in `Palette.Ember` - beside it, and the three buttons at the right. Giving up the
@@ -1020,6 +1020,31 @@ point at it, `Pointer.AssertReachable` keeps checking that the control stands in
 foreign window holds the pixel the *ask* goes to the control while the *pointer* claims are made separately. Two
 claims about pointing are not negotiable and are made directly: the band answers as a caption, and the close
 button inside it still answers as a button.
+### Given back to the operating system
+
+The drawn band did not stay. Asked for the operating system's title bar back, and for no coloured role word, the
+whole of it went: `TitleChrome` - the band, its three buttons, the answers to `WM_NCHITTEST`, the
+`WM_GETMINMAXINFO` that kept a maximised window off the taskbar, and the shadow a frameless window has to ask its
+window class for - is deleted, `FormBorderStyle` is left at the default `Sizable`, and the window says what role it
+plays in the caption, in words, the way it already said it for the taskbar, an Alt+Tab list and a screen reader:
+"Lantern - Host" and "Lantern - Client".
+
+Three claims stand in the band's tests' place (`WindowFrameTests`), because "the frame is Windows' again" is not
+something to take on trust from a property that was set:
+
+- the window's own style bits carry a caption, a sizing border, a system menu and both buttons. A window that paints
+  its own top has none of those, and then owes dragging, resizing, snapping, minimising, maximising and the taskbar
+  gap to itself - which is exactly the debt the last two sections describe paying;
+- the caption's words are read back out of the window (`GetWindowText`) rather than out of the property that set
+  them, so a caption that Windows overrode, or that never got made, would be noticed;
+- nothing of ours is painted where the caption is: no band control anywhere in the window, and the menus begin
+  exactly at the top of the client area. A leftover band would sit under the caption and take room from the
+  transcript.
+
+What the mockup wanted and is no longer shown is the amber: pale #FDF1DC with the word HOST in #8F5200. It is in the
+figure, and `Palette.AmberWash` and `Palette.Ember` are still used by the members column and by the offer strip, so
+the colours are not dead - only the caption's share of them.
+
 ## A name is cut by one rule
 
 A card 240 dots wide leaves about 140 dots for words - roughly twenty-five characters at the size the card writes
