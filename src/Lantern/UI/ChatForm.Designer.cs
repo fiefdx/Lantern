@@ -585,6 +585,10 @@ partial class ChatForm
         //
         // statusStrip
         //
+        // Everything in the strip stands eight dots in from its edge, as it does on the start window: the mark
+        // that says whether this chat is up is the first thing in the line, and it should not be crowded against
+        // the frame of the window.
+        statusStrip.Padding = new Padding(8, 0, 0, 0);
         statusStrip.Items.AddRange(new ToolStripItem[] { lblStatus, lblFileProgress, progressFile, btnFileStop });
         statusStrip.Location = new Point(0, 545);
         statusStrip.Name = "statusStrip";
@@ -593,6 +597,12 @@ partial class ChatForm
         //
         // lblStatus
         //
+        // The same mark the start window's status line wears: a dot in the connected colour, drawn at the size it
+        // is drawn at - a status item left to itself enlarges the image it is given to the strip's image size -
+        // and redrawn for this window's resolution by ChatForm.WearStatusMark.
+        lblStatus.Image = ToolIcons.Dot(8, Palette.StatusConnected);
+        lblStatus.ImageScaling = ToolStripItemImageScaling.None;
+        lblStatus.ImageAlign = ContentAlignment.MiddleLeft;
         lblStatus.Name = "lblStatus";
         lblStatus.Size = new Size(72, 19);
         lblStatus.ForeColor = Palette.Body;

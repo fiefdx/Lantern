@@ -239,6 +239,11 @@ public partial class ChatForm : Form
         // asks the bar to report the connection state. Said here, after the service has been started and its
         // news relayed, so that it is what a person reads when they look up.
         SetStatus(Service.IsHost ? ServerOnlineState : ConnectedState);
+        WearStatusMark(up: true);
+
+        // The mark is a picture, and a picture does not follow the form when it moves to a screen of a different
+        // resolution: it is drawn again for the one it is standing on now.
+        DpiChanged += (_, _) => WearStatusMark(statusMarkUp);
 
         BindService();
         ShowRooms();
@@ -327,6 +332,39 @@ public partial class ChatForm : Form
     /// <summary>A service call refuses something the user asked for (duplicate name, over-long message).</summary>
     protected void SetStatus(string message)
         => lblStatus.Text = message.Length == 0 ? "Status: idle" : $"Status: {message}";
+
+    /// <summary>
+    /// The dot at the head of the status line, worn in the colour the state is in: the connected colour while the
+    /// chat is up, the offline colour once the link is gone.
+    /// <para>
+    /// The mark is the same one the start window's bar wears, for the same reason - a line that begins with a shape
+    /// can be read out of the corner of the eye, and the bar is where this program explains itself. It is drawn
+    /// rather than stored, and redrawn for this window's resolution, because WinForms does not scale an image when
+    /// it scales a form. What it must not do is contradict the words beside it: a blue dot next to "connection
+    /// lost" is a bar saying two things.
+    /// </para>
+    /// </summary>
+    private void WearStatusMark(bool up)
+    {
+        statusMarkUp = up;
+
+        var pixels = Math.Max(6, (int)Math.Round(StatusMark * (DeviceDpi / 96d)));
+
+        var drawn = ToolIcons.Dot(pixels, up ? Palette.StatusConnected : Palette.StatusOffline);
+
+        statusMark?.Dispose();
+        statusMark = drawn;
+        lblStatus.Image = drawn;
+    }
+
+    /// <summary>The mark this window owns, so that re-wearing it can hand back the one it replaced.</summary>
+    private Image? statusMark;
+
+    /// <summary>Which state the mark is currently worn in, for the next time it has to be drawn again.</summary>
+    private bool statusMarkUp = true;
+
+    /// <summary>How wide the status dot is at 96 dpi - the same eight dots the start window's bar wears.</summary>
+    private const int StatusMark = 8;
 
     /// <summary>
     /// The states a window can be in, in the words the scenario list and the figure use for them: scenario 1
@@ -3158,6 +3196,11 @@ public partial class ChatForm : Form
     {
         base.OnFormClosed(e);
 
+        // The status mark belongs to this window, and it is a handle: re-wearing it hands back the picture it
+        // replaced, and going away hands back the last one.
+        statusMark?.Dispose();
+        statusMark = null;
+
         // Off the UI thread on purpose: awaiting on this thread would need the message loop that is
         // already on its way out, and blocking it directly would deadlock against the same loop.
         var service = Service;
@@ -3197,6 +3240,7 @@ public partial class ChatForm : Form
         // The state first and the reason after it: the reason is for this moment and the state is for whoever
         // looks at the bar afterwards, when the box has been acknowledged and this window has stepped aside.
         SetStatus($"{ConnectionLostState} — {error.Message}");
+        WearStatusMark(up: false);
         ClosingExplanation = error.Message;
         ShowConnectionLost(error);
         Close();
