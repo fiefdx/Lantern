@@ -247,10 +247,17 @@ public static class ToolIcons
     /// The pencil: the mark for changing a room's name.
     /// </summary>
     /// <remarks>
-    /// It is the diagonal that carries the mark, and it runs the width of the button rather than sitting inside it:
-    /// a short line in the middle of a button is a smudge, and it is the length that tells this mark apart from the
-    /// plus it stands beside. The two ticks across it - one near each end - are the pencil: without them the mark
-    /// is a slash, and a slash in a toolbar means nothing or means "no".
+    /// <b>What it used to be, and why that changed.</b> A line from corner to corner with a tick across it near
+    /// each end. Measured, it was a diagonal, and a test was satisfied; seen, it was a slash - and a slash in a
+    /// toolbar means nothing, or means "no". A person who had to be told which of the rail's marks renamed a room
+    /// was right that the mark was not doing its job.
+    /// <para>
+    /// So it is drawn as the thing itself: a body wide enough to hold, narrowing over the last third to a writing
+    /// point at the lower left, and cut by a band near the upper right where an eraser is held. The length is still
+    /// the whole width of the button, because it is the length that tells this mark apart from the plus beside it,
+    /// and the body is filled rather than outlined because an outline two dots wide disappears into a dark pill at
+    /// this size.
+    /// </para>
     /// </remarks>
     public static Bitmap Edit(int pixels, Color ink)
     {
@@ -265,25 +272,68 @@ public static class ToolIcons
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.Clear(Color.Transparent);
 
-        using var shaft = new Pen(ink, Math.Max(1.6f, pixels / 9f))
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round,
-        };
+        // The axis: the writing point at the lower left, the end of the pencil at the upper right.
+        var tip = new PointF(pixels * 0.15f, pixels * 0.85f);
+        var end = new PointF(pixels * 0.85f, pixels * 0.15f);
 
-        // The shaft, from the lower left to the upper right.
-        graphics.DrawLine(shaft, pixels * 0.07f, pixels * 0.93f, pixels * 0.93f, pixels * 0.07f);
+        var alongX = end.X - tip.X;
+        var alongY = end.Y - tip.Y;
+        var span = MathF.Sqrt(alongX * alongX + alongY * alongY);
 
-        // The ticks across it: the shoulder where the wood ends near the writing point, and the band that holds
-        // the eraser at the other end. Lighter than the shaft, so the diagonal stays the thing being read.
-        using var band = new Pen(ink, Math.Max(1.2f, pixels / 13f))
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round,
-        };
+        // Half the body, measured at right angles to the axis. Wide, because a pencil drawn two dots across at this
+        // size is a slash again: the body has to be about a third of the mark to read as a body.
+        var half = pixels * 0.15f;
+        var sideX = -alongY / span * half;
+        var sideY = alongX / span * half;
 
-        graphics.DrawLine(band, pixels * 0.16f, pixels * 0.66f, pixels * 0.34f, pixels * 0.84f);
-        graphics.DrawLine(band, pixels * 0.66f, pixels * 0.16f, pixels * 0.84f, pixels * 0.34f);
+        // Where the wood ends and the point begins. Everything nearer the tip than this narrows to it.
+        var shoulderX = tip.X + alongX * 0.30f;
+        var shoulderY = tip.Y + alongY * 0.30f;
+
+        using var body = new SolidBrush(ink);
+
+        // The point.
+        graphics.FillPolygon(
+            body,
+            [
+                new PointF(shoulderX + sideX, shoulderY + sideY),
+                tip,
+                new PointF(shoulderX - sideX, shoulderY - sideY),
+            ]);
+
+        // The shaft, the same width from the shoulder to the end.
+        graphics.FillPolygon(
+            body,
+            [
+                new PointF(shoulderX + sideX, shoulderY + sideY),
+                new PointF(end.X + sideX, end.Y + sideY),
+                new PointF(end.X - sideX, end.Y - sideY),
+                new PointF(shoulderX - sideX, shoulderY - sideY),
+            ]);
+
+        // The ferrule: the band that holds the eraser, cut out of the body rather than drawn on it. In one colour,
+        // a gap is the only way to say that the end of this is a different part of it.
+        var at = 0.70f;
+        var centreX = tip.X + alongX * at;
+        var centreY = tip.Y + alongY * at;
+        var thickX = alongX / span * (pixels * 0.075f);
+        var thickY = alongY / span * (pixels * 0.075f);
+        var reachX = sideX * 1.8f;
+        var reachY = sideY * 1.8f;
+
+        using var cut = new SolidBrush(Color.Transparent);
+        graphics.CompositingMode = CompositingMode.SourceCopy;
+
+        graphics.FillPolygon(
+            cut,
+            [
+                new PointF(centreX - thickX + reachX, centreY - thickY + reachY),
+                new PointF(centreX + thickX + reachX, centreY + thickY + reachY),
+                new PointF(centreX + thickX - reachX, centreY + thickY - reachY),
+                new PointF(centreX - thickX - reachX, centreY - thickY - reachY),
+            ]);
+
+        graphics.CompositingMode = CompositingMode.SourceOver;
 
         return bitmap;
     }

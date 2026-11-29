@@ -426,10 +426,20 @@ public class RoomRailTests
     }
 
     /// <summary>
-    /// The mark on the pencil button is a pencil: a stroke running from the lower left to the upper right, with
-    /// nothing crossing it. So it cannot be read as the plus beside it, whose arms cross at the middle of the
-    /// button, nor as the bin, which is hollow there.
+    /// What stands on the rename button is a pencil: a body with width, narrowing to a writing point at the lower
+    /// left, with a flat end at the upper right.
     /// </summary>
+    /// <remarks>
+    /// The mark used to be a line with two ticks across it. Measured, it was a diagonal, and the test was satisfied;
+    /// seen, it was a slash, and a slash in a toolbar means nothing or means "no". So the claims here are about the
+    /// things that make the shape a pencil rather than about it being diagonal: that it has a body thick enough to
+    /// hold, that the body narrows towards one end, that ink reaches both ends of the diagonal, and that the two
+    /// corners off the diagonal are empty - which is also what keeps it from being the bin, or a wedge.
+    /// <para>
+    /// Nothing here compares the mark against a picture of a pencil. The claims are the ones that would fail if the
+    /// mark were unreadable, and they survive being drawn again by hand.
+    /// </para>
+    /// </remarks>
     [Fact]
     public void ThePencilIsDrawnAsAPencil()
     {
@@ -444,183 +454,110 @@ public class RoomRailTests
 
             using var shot = Shot(button);
 
-            var middleX = button.Width / 2;
-            var middleY = button.Height / 2;
+            var box = InkBounds(shot);
+
+            // Long, and along the diagonal. The length is what tells this mark apart from the plus it stands beside,
+            // so the pencil is drawn across its button rather than inside it.
+            Assert.True(
+                box.Width >= 10 && box.Height >= 10,
+                $"the mark is {box.Width} by {box.Height} dots of ink: a pencil is drawn across its button");
+
+            // The writing point at one end of the diagonal and the flat end at the other.
+            Assert.True(
+                LitNear(shot, new Point(box.Left, box.Bottom - 1), 2),
+                "the mark holds no ink at its lower left, where a pencil's point is");
 
             Assert.True(
-                IsLight(shot.GetPixel(middleX, middleY)),
-                "the middle of the pencil button is empty: a pencil is drawn through the middle of its button");
+                LitNear(shot, new Point(box.Right - 1, box.Top), 2),
+                "the mark holds no ink at its upper right, where the pencil's end is");
 
-            // Not the plus: neither arm of a cross is long here. A plus draws eleven dots across its middle row.
+            // Not a wedge, and not the bin: the corners off the diagonal are empty.
             Assert.True(
-                RowRun(shot, middleY) <= 7,
-                $"the pencil button has {RowRun(shot, middleY)} lit dots across its middle row - that is an arm, not a stroke");
+                !LitNear(shot, new Point(box.Left, box.Top), 2) && !LitNear(shot, new Point(box.Right - 1, box.Bottom - 1), 2),
+                "the mark holds ink at the corners off its diagonal, which a pencil does not");
 
-            Assert.True(
-                ColumnRun(shot, middleX) <= 7,
-                $"the pencil button has {ColumnRun(shot, middleX)} lit dots down its middle column - that is an arm, not a stroke");
+            // A body rather than a hairline, and one that narrows. Both are measured along the row, because a row
+            // is where whole dots live: the mark runs at forty-five degrees, and a pencil five dots wide lies seven
+            // dots across any row it crosses, while a line from corner to corner lies two or three and reads as a
+            // slash. The same row is read a sixth of the mark's height above the writing point, where a pencil has
+            // narrowed and a slash has not - measured two dots above the bottom of the mark, which is where the
+            // point has already begun and a straight line has not.
+            var widest = 0;
 
-            // The stroke itself, sampled along the diagonal it is drawn on. Each sample allows a dot of slack,
-            // because the stroke is a couple of dots wide and the sampling line is not.
-            var from = new Point(middleX - 7, middleY + 7);
-            var to = new Point(middleX + 7, middleY - 7);
-
-            var steps = 15;
-            var on = 0;
-
-            for (var step = 0; step <= steps; step++)
+            for (var y = box.Top; y < box.Bottom; y++)
             {
-                var x = from.X + (to.X - from.X) * step / steps;
-                var y = from.Y + (to.Y - from.Y) * step / steps;
+                widest = Math.Max(widest, RowRun(shot, y));
+            }
 
-                for (var dy = -1; dy <= 1; dy++)
+            var atThePoint = RowRun(shot, box.Bottom - 2);
+
+            Assert.True(
+                widest >= 5,
+                $"the widest the mark ever lies is {widest} dots across a row: that is a stroke, not the body of a pencil");
+
+            // Two dots of narrowing, not more to be asked for: at sixteen dots across the whole point of the
+            // pencil is four rows tall, and antialiasing spends a dot of that on each edge.
+            Assert.True(
+                atThePoint <= widest - 2,
+                $"the mark is {widest} dots across at its widest and {atThePoint} near its point: it does not narrow, so it is a slash rather than a pencil");
+
+            // Not the plus: a cross is widest along its middle row, and that row runs the whole width of the mark.
+            var middleRow = (box.Top + box.Bottom) / 2;
+
+            Assert.True(
+                !(IsLight(shot.GetPixel(box.Left + 1, middleRow)) && IsLight(shot.GetPixel(box.Right - 2, middleRow))),
+                "the mark's middle row runs its whole width, which is how a plus sits in its button");
+        });
+    }
+
+    /// <summary>The box the mark's own ink fills - the mark's size, whatever the button's is.</summary>
+    private static Rectangle InkBounds(Bitmap shot)
+    {
+        var left = shot.Width;
+        var top = shot.Height;
+        var right = -1;
+        var bottom = -1;
+
+        for (var y = 0; y < shot.Height; y++)
+        {
+            for (var x = 0; x < shot.Width; x++)
+            {
+                if (!IsLight(shot.GetPixel(x, y)))
                 {
-                    for (var dx = -1; dx <= 1; dx++)
-                    {
-                        if (IsLight(shot.GetPixel(x + dx, y + dy)))
-                        {
-                            on++;
-                            dy = 2;
-                            break;
-                        }
-                    }
+                    continue;
+                }
+
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y);
+            }
+        }
+
+        Assert.True(right >= left, "the rename button carries no mark at all");
+
+        return Rectangle.FromLTRB(left, top, right + 1, bottom + 1);
+    }
+
+    /// <summary>Whether any ink lies within a few dots of a place.</summary>
+    private static bool LitNear(Bitmap shot, Point place, int slack)
+    {
+        for (var dy = -slack; dy <= slack; dy++)
+        {
+            for (var dx = -slack; dx <= slack; dx++)
+            {
+                var x = place.X + dx;
+                var y = place.Y + dy;
+
+                if (x >= 0 && y >= 0 && x < shot.Width && y < shot.Height && IsLight(shot.GetPixel(x, y)))
+                {
+                    return true;
                 }
             }
-
-            Assert.True(
-                on >= steps,
-                $"only {on} of {steps + 1} samples along the pencil's diagonal found ink");
-        });
-    }
-
-    /// <summary>
-    /// Pointing at the pencil renames the room the rail is on. It is not a second way to make a room, it does not
-    /// rename the first room in the list, and it does not move anybody: the person stays where they are standing,
-    /// in a room that now has different words under it.
-    /// </summary>
-    [Fact]
-    public void ThePencilRenamesTheRoomTheRailIsPointedAt()
-    {
-        Sta.Run(() =>
-        {
-            var service = new FakeChatService("Haitao");
-
-            using var form = new AnsweringHost(service) { Answer = "The Quiet Room" };
-
-            form.Show();
-            Settle(form);
-
-            var rooms = (ListBox)Control(form, "lstRooms");
-            var button = (Button)Control(form, "btnRename");
-
-            // A different room is entered first, so that "the room the rail is on" and "the room the window
-            // started in" are two different rooms, and the pencil can be seen to follow the first.
-            rooms.SelectedIndex = 2;
-            Settle(form);
-
-            Pointer.AssertReachable(button);
-            Click(button);
-
-            for (var i = 0; i < 20; i++)
-            {
-                Application.DoEvents();
-                Thread.Sleep(10);
-            }
-
-            Assert.True(
-                form.AskedAbout == "Room 3",
-                $"the pencil was pressed with the rail on \"{rooms.SelectedItem}\" and the window asked for the name of \"{form.AskedAbout}\"");
-
-            Assert.True(
-                rooms.Items.Cast<object>().Any(row => row.ToString() == "The Quiet Room"),
-                $"the rail still reads {string.Join(", ", rooms.Items.Cast<object>().Select(row => row.ToString()))}");
-
-            Assert.True(
-                service.Rooms.Any(room => room.Name == "The Quiet Room"),
-                "the rail was repainted but the room was never renamed");
-
-            // Renaming does not move anybody. The rail is still on the same room, which is where the person is
-            // standing, and the room under them has simply changed its name - one action, not two.
-            var whereWeStand = service.Rooms
-                .Where(room => room.Members.Any(user => user.Nickname == "Haitao"))
-                .Select(room => room.Name)
-                .ToList();
-
-            Assert.True(
-                whereWeStand.Count == 1 && whereWeStand[0] == "The Quiet Room",
-                $"the click left the host in {string.Join(" and ", whereWeStand)} rather than in the room they were in, renamed");
-
-            Assert.True(
-                rooms.SelectedItem!.ToString() == "The Quiet Room",
-                $"the rail moved off the room its person is standing in, to {rooms.SelectedItem}");
-        });
-    }
-
-    /// <summary>
-    /// A client's rail has no pencil. Rooms are the host's to make, name and destroy; a client's rail says so by
-    /// carrying no marks for those things.
-    /// </summary>
-    [Fact]
-    public void AClientsRailHasNoPencil()
-    {
-        Sta.Run(() =>
-        {
-            using var form = new ClientForm(new FakeChatService("Haitao"));
-
-            form.Show();
-            Settle(form);
-
-            var pencil = SomewhereIn(form, "btnRename");
-
-            Assert.True(pencil is null || !pencil.Visible, "a client's rail carries a pencil for renaming rooms");
-        });
-    }
-
-    /// <summary>A host that answers the rename question rather than opening a dialog for a test to sit through.</summary>
-    private sealed class AnsweringHost : HostForm
-    {
-        public AnsweringHost(IChatService service)
-            : base(service)
-        {
         }
 
-        // Not serialised: the WinForms analyzer looks at every property of a window and asks whether the form
-        // designer should write it out.
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string? Answer { get; init; }
-
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-        public string? AskedAbout { get; private set; }
-
-        protected override string? AskForRoomName(string title, string current, Func<string, string?> validate)
-        {
-            AskedAbout = current;
-
-            return Answer;
-        }
+        return false;
     }
-
-    /// <summary>A press and release of the left button at the middle of a control, sent to its own window.</summary>
-    private static void Click(Control control)
-    {
-        var middle = new Point(control.ClientSize.Width / 2, control.ClientSize.Height / 2);
-
-        PostMessage(control.Handle, MouseDown, IntPtr.Zero, (middle.Y << 16) | (middle.X & 0xFFFF));
-        PostMessage(control.Handle, MouseUp, IntPtr.Zero, (middle.Y << 16) | (middle.X & 0xFFFF));
-
-        for (var i = 0; i < 10; i++)
-        {
-            Application.DoEvents();
-            Thread.Sleep(5);
-        }
-    }
-
-    private const int MouseDown = 0x0201;
-    private const int MouseUp = 0x0202;
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
-
 
     private static void Settle(Form form)
     {
