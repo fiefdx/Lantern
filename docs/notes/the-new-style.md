@@ -1202,6 +1202,69 @@ sentence; an empty click handler wired to a label because something was double-c
 can be caught by a test - the numbers are the colour, the handler does nothing - so they are caught by
 reading the file, and the reading is worth doing whenever the editor has been open on one of these windows.
 
+## Three things asked of the chat window
+
+The previous rounds were about the start window and the dialogs. This one came back to the middle window, and
+all three asks were small enough to be pointed at and large enough to change what the window says.
+
+### The chat window's status line wears the same dot as the start window's
+
+The bar at the bottom of the chat window had words and no mark. The start window's bar begins with a blue dot,
+and the two bars had drifted: one could be read from the corner of the eye, the other could only be read.
+
+The dot is the same drawn dot at the same eight dots, with `ImageScaling = None` on the item because a status
+item left to itself enlarges the image it is given, the strip inset eight dots from its edge, and
+`ChatForm.WearStatusMark` redrawing it at the window's resolution because WinForms does not scale an image when
+it scales a form.
+
+It also follows the state, which the start window's dot has no reason to do: the connected colour while the chat
+is up, the palette's offline colour once the link is gone. A blue dot beside "connection lost" is a bar saying
+two things at once.
+
+Two things were learned while measuring it, and both are in the test rather than in this file:
+
+* The dot is looked for at a colour distance of **sixty**, not the hundred and fifty used elsewhere. The status
+  line's words are dark ink on a pale strip, and their antialiased edges pass, on the way from ink to paper,
+  through several colours that are not far from a saturated blue. Measured, a loose tolerance counted letters as
+  a mark.
+* Losing a link **closes the window**, and a closed window's status bar has no picture to photograph - the
+  toolstrip drops its image when the form goes. So the claim photographs the bar from inside the telling, the
+  last moment it exists.
+
+### The sentence under the card is gone
+
+`Enter sends the message. Shift+Enter starts a new line.` came from the v1.8 sheet and arrived with increment 5.
+It was true, and it has been asked to go: the card, and the box inside it, are the bottom of the column.
+
+Removing a row is a layout decision, so the layout claims were turned around rather than deleted. The middle
+column is two rows again; the card, as in v1.7, is what finishes level with the two rails; and a new claim
+stands where the old ones were - that no band of empty card is left between the conversation and the box it is
+written in, which is what a removed row would otherwise leave behind.
+
+The keys are no longer described anywhere, and that is not a loss: a test presses Enter and Shift+Enter and
+counts what arrives in the transcript. A sentence beside a box has never been evidence about the box.
+
+### The rail has a pencil between the plus and the bin
+
+Renaming a room existed in the Edit menu and nowhere else, which is how a room called "New Room" stayed called
+that. It now has a mark in the rail: a pencil, between the plus that makes a room and the bin that removes one -
+the three things a host does to a room, in the order somebody reaches for them, and in the order Tab walks them.
+
+The bin stays at the end of the row. A pencil slipped in at the right hand end would stand a harmless mark one
+pixel from the destructive one.
+
+`ToolIcons.Edit` draws it as the plus and the bin are drawn - in code, at the dots this screen uses, because a
+button's image is not scaled with the form. The mark is a stroke from the lower left to the upper right running
+the width of the button, with a tick across it near each end: without the ticks it is a slash, and a slash in a
+toolbar means nothing or means "no". The test that checks it does not compare pictures; it measures that the
+middle of the button holds ink (so it is not the bin, which is hollow there), that neither arm across the middle
+is long (so it is not the plus, whose arms run eleven dots), and that ink is found along the diagonal.
+
+Renaming follows the row the rail is on, and it does not move anybody: the person stays in the room they are
+standing in, which now has different words under it. The rail cannot demonstrate this with the highlighted row,
+because in this program selecting a row *is* entering the room - so the claim goes to the service and asks which
+room the person is a member of afterwards.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
