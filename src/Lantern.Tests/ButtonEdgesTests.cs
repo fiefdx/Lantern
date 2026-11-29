@@ -245,6 +245,12 @@ public sealed class ButtonEdgesTests
 
             var button = (Button)Painting.Require(dialog, "btnOk");
 
+            // The dialog no longer chooses a button when it opens - see DialogStyleTests - so the focus this claim
+            // needs is given on purpose. What is being asked is what a ring looks like when a button has the
+            // keyboard, not whether a confirmation hands the keyboard to a button by itself.
+            button.Focus();
+            Pump();
+
             Assert.True(button.Focused, $"no focus ring is being drawn at all: {button.Text} is not the focused control");
 
             using var bitmap = Painting.Painted(button);
