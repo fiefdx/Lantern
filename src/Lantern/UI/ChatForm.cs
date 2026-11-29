@@ -614,6 +614,13 @@ public partial class ChatForm : Form
     /// <summary>The disc beside a name: big enough to be a person, small enough for a 164 px column.</summary>
     private const int MemberDisc = PersonMark.Size;
 
+    /// <summary>
+    /// How far in from the column's edge a row's content starts. It is one number because it is one alignment: the
+    /// disc of every person and the two words that divide the column start at the same dot. Set as the disc's inset,
+    /// a heading centred by its own text layout drifts several dots right of the people it introduces.
+    /// </summary>
+    private const int MemberInset = 8;
+
     /// <summary>A dot for "this person is here", which is the ordinary state and needs no words.</summary>
     private const int MemberDot = 7;
 
@@ -660,7 +667,7 @@ public partial class ChatForm : Form
 
         // The disc, and the first letter of the name in it. The letter is not the whole identification - the name is
         // written beside it in full - so two people landing on the same colour is a repetition, not a confusion.
-        var disc = new Rectangle(row.Left + 8, row.Top + ((row.Height - MemberDisc) / 2), MemberDisc, MemberDisc);
+        var disc = new Rectangle(row.Left + MemberInset, row.Top + ((row.Height - MemberDisc) / 2), MemberDisc, MemberDisc);
         var smoothing = graphics.SmoothingMode;
 
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -756,6 +763,11 @@ public partial class ChatForm : Form
     /// One of the two words the column is divided by: quiet, small, with the air of a label rather than a row of
     /// the list - no disc, no status dot, no hairline. It is the fastest way the window says who to ask when
     /// something is wrong, and a heading that wore a disc would read as a person with no name.
+    /// <para>
+    /// It begins at the same dot as the discs beneath it (<see cref="MemberInset"/>), and it is drawn without the
+    /// padding a text layout puts around a word: measured, that padding alone was eight dots, which made the two
+    /// words look like a column of their own.
+    /// </para>
     /// </summary>
     private void DrawMemberGroup(Graphics graphics, Rectangle row, string label)
     {
@@ -768,10 +780,10 @@ public partial class ChatForm : Form
             graphics,
             label,
             lstMembers.Font,
-            new Rectangle(row.Left + 10, row.Top, row.Width - 20, row.Height),
+            new Rectangle(row.Left + MemberInset, row.Top, row.Width - (MemberInset * 2), row.Height),
             Palette.Quiet,
             Color.Transparent,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
     }
 
     /// <summary>A word about the list is not a row in it: pointing at "Clients" chooses nothing.</summary>

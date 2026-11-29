@@ -304,6 +304,74 @@ public class MemberColumnTests
         return shot;
     }
 
+    /// <summary>
+    /// The two words the column is divided by are headings over the people under them, so they have to begin where
+    /// the discs begin. A heading placed by a text layout rather than by the same measurement picks up the padding
+    /// that layout adds around a word, and "Host" and "Clients" end up standing several dots to the right of the
+    /// people they introduce - which reads as a third column rather than as a label over this one.
+    /// </summary>
+    [Fact]
+    public void TheWordsThatDivideTheColumnBeginWhereTheDiscsDo()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.Show();
+
+            var members = (ListBox)Find(form, "lstMembers");
+
+            using var shot = Paint(members);
+
+            var heading = -1;
+            var person = -1;
+
+            for (var row = 0; row < members.Items.Count; row++)
+            {
+                var entry = members.Items[row];
+
+                if (heading < 0 && MemberGroups.IsGroup(entry))
+                {
+                    heading = row;
+                }
+
+                if (person < 0 && !MemberGroups.IsGroup(entry))
+                {
+                    person = row;
+                }
+            }
+
+            Assert.True(heading >= 0 && person >= 0, "the column has no heading and a person to line it up with");
+
+            var whereTheWordStarts = FirstInk(shot, RowOf(members, heading), members.BackColor);
+            var whereTheDiscStarts = FirstInk(shot, RowOf(members, person), members.BackColor);
+
+            // Three dots, not zero: the disc is a circle drawn with antialiasing, so its ink reaches a dot or two
+            // outside the box it is given, and no heading can be expected to bleed the same way.
+            Assert.True(
+                Math.Abs(whereTheWordStarts - whereTheDiscStarts) <= 3,
+                $"'{members.Items[heading]}' starts at x={whereTheWordStarts} but the disc of the person under it starts at x={whereTheDiscStarts}");
+        });
+    }
+
+    /// <summary>The first column of a row that holds any ink at all, or -1 when the row is empty.</summary>
+    private static int FirstInk(Bitmap shot, Rectangle row, Color paper)
+    {
+        for (var x = row.Left; x < Math.Min(row.Right, shot.Width); x++)
+        {
+            for (var y = row.Top; y < Math.Min(row.Bottom, shot.Height); y++)
+            {
+                var pixel = shot.GetPixel(x, y);
+
+                if (Math.Abs(pixel.R - paper.R) > 20 || Math.Abs(pixel.G - paper.G) > 20 || Math.Abs(pixel.B - paper.B) > 20)
+                {
+                    return x;
+                }
+            }
+        }
+
+        return -1;
+    }
+
     private static Rectangle RowOf(ListBox members, int index)
         => new(0, index * members.ItemHeight, members.Width, members.ItemHeight);
 
