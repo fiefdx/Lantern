@@ -38,6 +38,11 @@ public sealed class TitleBar : Panel
     private Font? roleFace;
     private Rectangle pill;
 
+    // Which words, at which size on which kind of screen, the ink rows below were measured for.
+    private (int Height, int Dpi, string Words)? measuredFor;
+    private (int First, int Last) nameInk;
+    private (int First, int Last) roleInk;
+
     /// <summary>Makes the band for one window: what the program is called, and the role this window plays.</summary>
     public TitleBar(string program, string role)
     {
@@ -144,12 +149,13 @@ public sealed class TitleBar : Panel
         // The name of the program, in the ink a heading is written in.
         var brand = BrandFace();
         var across = TextRenderer.MeasureText(graphics, program, brand, Size.Empty, TextFormatFlags.NoPrefix).Width;
+        var brandWhere = new Rectangle(Placed(14), 0, across + 4, Height);
 
         TextRenderer.DrawText(
             graphics,
             program,
             brand,
-            new Rectangle(Placed(14), 0, across + 4, Height),
+            brandWhere,
             Palette.Heading,
             Color.Transparent,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -164,9 +170,16 @@ public sealed class TitleBar : Panel
         var word = RoleFace();
         var lettering = TextRenderer.MeasureText(graphics, role, word, Size.Empty, TextFormatFlags.NoPrefix);
 
+        // The name is set by a text layout and the pill by arithmetic, and each centres itself in the band in its
+        // own way - a line box carries leading above and below the letters, and the two ways of setting letters
+        // here disagree about how much, and neither box is the ink. So both are placed from the rows of ink they
+        // actually paint: a pill centred on the band leaves its word two dots above the name it stands beside.
+        var (name, wordInk) = MeasureInk(brandWhere, brand, lettering, word);
+        var middleOfTheName = (name.First + name.Last) / 2f;
+
         pill = new Rectangle(
             Placed(14) + across + Placed(10),
-            (Height - Placed(20)) / 2,
+            (int)Math.Round(middleOfTheName - (Placed(20) - 1) / 2f),
             lettering.Width + Placed(18),
             Placed(20));
 
@@ -183,9 +196,10 @@ public sealed class TitleBar : Panel
 
         using (var ink = new SolidBrush(Palette.Ember))
         {
+            // The word is put where its ink, not its box, comes level with the name's.
             var at = new PointF(
                 pill.Left + (pill.Width - lettering.Width) / 2f,
-                pill.Top + (pill.Height - lettering.Height) / 2f);
+                middleOfTheName - ((roleInk.First + roleInk.Last) / 2f));
 
             graphics.DrawString(role, word, ink, at);
         }
@@ -198,6 +212,103 @@ public sealed class TitleBar : Panel
         {
             graphics.DrawLine(hairline, 0, Height - 1, Width - 1, Height - 1);
         }
+    }
+
+    /// <summary>
+    /// The rows of ink each of the two words paints, measured once for a band of a height on a screen of a density.
+    /// <para>
+    /// A box of words is not the ink of them. Above the tallest letter there is leading, below the lowest there is
+    /// descent, and how much of each depends on which text engine was asked - the name goes through GDI, the word
+    /// in the pill through GDI+, because ClearType leaves a colour cast on letters standing on a coloured ground.
+    /// Setting the two boxes at the same height therefore puts the words two or three dots apart, and the eye reads
+    /// a badge pinned on crooked. The ink is measured once, and the boxes are placed from it.
+    /// </para>
+    /// </summary>
+    private ((int First, int Last) Name, (int First, int Last) Role) MeasureInk(
+        Rectangle brandWhere,
+        Font brand,
+        Size lettering,
+        Font word)
+    {
+        if (measuredFor is { } when && when == (Height, DeviceDpi, program + role))
+        {
+            return (nameInk, roleInk);
+        }
+
+        nameInk = InkRows(
+            brandWhere.Width,
+            Height,
+            0,
+            (graphics) => TextRenderer.DrawText(
+                graphics,
+                program,
+                brand,
+                new Rectangle(0, 0, brandWhere.Width, Height),
+                Palette.Heading,
+                Color.Transparent,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix));
+
+        const int Air = 6;
+
+        roleInk = InkRows(
+            lettering.Width + (Air * 2),
+            lettering.Height + (Air * 2),
+            Air,
+            (graphics) =>
+            {
+                using var ink = new SolidBrush(Palette.Ember);
+                graphics.DrawString(role, word, ink, new PointF(Air, Air));
+            });
+
+        measuredFor = (Height, DeviceDpi, program + role);
+
+        return (nameInk, roleInk);
+    }
+
+    /// <summary>
+    /// The first and last row that hold ink when a word is drawn onto a card the same colour as the band. The rows
+    /// are given back relative to <paramref name="offset"/>, which is where the word was drawn from.
+    /// </summary>
+    private static (int First, int Last) InkRows(int across, int down, int offset, Action<Graphics> draw)
+    {
+        using var sheet = new Bitmap(Math.Max(1, across), Math.Max(1, down));
+
+        using (var graphics = Graphics.FromImage(sheet))
+        {
+            graphics.Clear(Palette.Card);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+
+            draw(graphics);
+        }
+
+        var first = -1;
+        var last = -1;
+
+        for (var y = 0; y < sheet.Height; y++)
+        {
+            for (var x = 0; x < sheet.Width; x++)
+            {
+                var here = sheet.GetPixel(x, y);
+
+                if (Math.Abs(here.R - Palette.Card.R) <= 12
+                    && Math.Abs(here.G - Palette.Card.G) <= 12
+                    && Math.Abs(here.B - Palette.Card.B) <= 12)
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = y;
+                }
+
+                last = y;
+                break;
+            }
+        }
+
+        return first < 0 ? (offset, offset) : (first - offset, last - offset);
     }
 
     /// <summary>The three buttons stand at the right of the band, where a window's buttons are looked for.</summary>
@@ -419,8 +530,99 @@ internal static class TitleChrome
     internal const int HtBottomLeft = 16;
     internal const int HtBottomRight = 17;
 
+    internal const int HtTransparent = -2;
+
     /// <summary>How far inside the window a pointer has to be before it counts as grabbing an edge.</summary>
     internal const int Edge = 6;
+
+    /// <summary>
+    /// Whether a point on the screen lies in the window's own outer ring: the band of pixels that is neither
+    /// content nor decoration but the edge a person grabs to resize the window.
+    /// </summary>
+    internal static bool InRing(Form window, Point screen)
+        => screen.X <= window.Left + Edge
+        || screen.X >= window.Right - Edge
+        || screen.Y <= window.Top + Edge
+        || screen.Y >= window.Bottom - Edge;
+
+    /// <summary>
+    /// A control that has nothing to say about a pixel, saying so.
+    /// <para>
+    /// A borderless window is dragged and resized only where it tells Windows that a pixel is caption or border,
+    /// and Windows asks the window <i>under the pointer</i> first. Every edge of this window has content standing
+    /// at it - room list, members column, menus, status line, the band itself - so each of them would answer "this
+    /// is my client area", and the window would be left with no edge to grab and no caption to drag. A child window
+    /// that answers <c>HTTRANSPARENT</c> has the same question asked of its parent, which is where <see
+    /// cref="HitTest"/> lives.
+    /// </para>
+    /// <para>
+    /// This is fitted to controls with <see cref="NativeWindow"/> rather than by giving each one a subclass: the
+    /// rule is a single rule - a control hands over the window's ring and nothing else - and it has to hold alike
+    /// for a list box, a menu strip, a label and a panel.
+    /// </para>
+    /// </summary>
+    internal sealed class EdgeRelay : NativeWindow
+    {
+        private readonly Control owner;
+        private readonly Form window;
+
+        /// <summary>Other pixels this control hands to the window - for the title band, its own caption.</summary>
+        private readonly Func<Point, bool>? aside;
+
+        internal EdgeRelay(Control owner, Form window, Func<Point, bool>? aside = null)
+        {
+            this.owner = owner;
+            this.window = window;
+            this.aside = aside;
+        }
+
+        /// <summary>Takes over the control's window, and takes it again whenever that window is remade.</summary>
+        internal void Attach()
+        {
+            owner.HandleCreated += (_, _) => Take();
+            owner.HandleDestroyed += (_, _) => Release();
+
+            if (owner.IsHandleCreated)
+            {
+                Take();
+            }
+        }
+
+        private void Take()
+        {
+            if (!owner.IsHandleCreated || Handle == owner.Handle)
+            {
+                return;
+            }
+
+            Release();
+            AssignHandle(owner.Handle);
+        }
+
+        private void Release()
+        {
+            if (Handle != IntPtr.Zero)
+            {
+                ReleaseHandle();
+            }
+        }
+
+        protected override void WndProc(ref System.Windows.Forms.Message message)
+        {
+            if (message.Msg == WmNcHitTest)
+            {
+                var screen = ScreenOf(message);
+
+                if (InRing(window, screen) || aside?.Invoke(screen) == true)
+                {
+                    message.Result = (IntPtr)HtTransparent;
+                    return;
+                }
+            }
+
+            base.WndProc(ref message);
+        }
+    }
 
     /// <summary>
     /// What Windows should do with a pointer at a point on the screen: 0 leaves the answer it already gave alone.

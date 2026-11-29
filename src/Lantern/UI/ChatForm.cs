@@ -179,6 +179,10 @@ public partial class ChatForm : Form
     /// </summary>
     private TitleBar? titleBar;
 
+    // The relays that hand the window back its own outer ring - and, for the band, its caption. See
+    // HandTheWindowItsOwnEdges and TitleChrome.EdgeRelay.
+    private readonly List<TitleChrome.EdgeRelay> windowEdges = [];
+
     private void SetUp()
     {
         // The lantern in the corner. Every window asks for it once, in the constructor path it shares with its
@@ -203,6 +207,12 @@ public partial class ChatForm : Form
         // Added last so that it docks along the outer edge, with the menus under it.
         Controls.Add(titleBar);
         titleBar.SendToBack();
+
+        // Every edge of this window has content standing at it, and Windows asks that content what to do
+        // with a pointer there. A frameless window whose edges are all spoken for by controls can be
+        // neither dragged nor resized, so each control hands the window its outer ring, and the band hands
+        // it the caption as well.
+        HandTheWindowItsOwnEdges();
 
         // The bold face of the room rail is made the first time a row is drawn, so it is handed back here rather
         // than in the designer's Dispose, which knows nothing about it.
@@ -3154,6 +3164,50 @@ public partial class ChatForm : Form
         else if (m.Msg == TitleChrome.WmGetMinMaxInfo)
         {
             TitleChrome.ConstrainToWorkArea(m, this);
+        }
+    }
+
+    /// <summary>
+    /// Fits every control in this window with a relay that hands the window's own pixels back to it.
+    /// <para>
+    /// Windows sends the question about a pixel - is this a caption, a border, or content? - to the window under
+    /// the pointer, and here that is always a control: the room list at the left edge, the members column at the
+    /// right, the status line along the bottom, the band along the top. Each of them answering "content" is a
+    /// window with nothing to grab. So a control hands over the six dots at the window's edge, and the title band
+    /// hands over its own middle as well, which is what makes it a caption Windows will drag, snap and
+    /// double-click. A control standing nowhere near an edge simply never has anything to hand over, which is why
+    /// the rule is applied to all of them rather than to a list somebody has to keep current.
+    /// </para>
+    /// </summary>
+    private void HandTheWindowItsOwnEdges()
+    {
+        windowEdges.Clear();
+
+        foreach (var control in EveryControlIn(this))
+        {
+            // The band is a control standing where a caption would be; it keeps its three buttons and hands over
+            // everything else.
+            Func<Point, bool>? aside = control == titleBar
+                ? place => titleBar!.BoundsOnScreen.Contains(place) && !titleBar!.HoldsPointer(place)
+                : null;
+
+            var relay = new TitleChrome.EdgeRelay(control, this, aside);
+
+            relay.Attach();
+            windowEdges.Add(relay);
+        }
+    }
+
+    private static IEnumerable<Control> EveryControlIn(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+
+            foreach (var deeper in EveryControlIn(child))
+            {
+                yield return deeper;
+            }
         }
     }
 

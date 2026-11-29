@@ -277,6 +277,307 @@ public class TitleBarTests
 
     // ------------------------------------------------------------------ helpers
 
+    /// <summary>
+    /// The answers above are the window's own, and they were all correct while dragging and resizing did nothing.
+    /// The reason is who gets asked: Windows sends the question about a pixel to the window under the pointer, which
+    /// in this window is a control - the room list at the left edge, the members column at the right, the status
+    /// line along the bottom, the band along the top. A control that keeps that question to itself has swallowed the
+    /// window's edge, and a window whose edges are all swallowed can be neither dragged nor resized.
+    /// </summary>
+    [Fact]
+    public void WhateverStandsInTheWindowsRingHandsTheQuestionToTheWindow()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(80, 60);
+            form.Show();
+
+            Pump(14);
+
+            // Every control with pixels in the window's outer ring is asked about one of them. This is asked of the
+            // control's own window rather than of the screen, because on this machine a window belonging to another
+            // program sits over the middle of the display and answers for pixels that are not its business - the
+            // same interference Pointer works around.
+            foreach (var control in EveryControl(form))
+            {
+                var here = control.RectangleToScreen(control.ClientRectangle);
+                var place = RingPixel(form, here);
+
+                if (place is null)
+                {
+                    continue;
+                }
+
+                Assert.True(
+                    HitTestOf(control.Handle, place.Value) == HtTransparent,
+                    $"{control.GetType().Name} \"{control.Name}\" stands at the window's edge with pixels of its own at {place}, and answers a pointer there as itself - the window has nothing to grab at that edge");
+
+                Assert.True(
+                    HitTest(form, place.Value.X, place.Value.Y) is HtLeft or HtRight or HtTop or HtBottom,
+                    $"the window was asked about its own edge at {place} and answered {HitTest(form, place.Value.X, place.Value.Y)}");
+            }
+
+            // The band's own middle is the same matter: it is a control standing over a caption, and unless it hands
+            // the question up, Windows is never told that this band is a caption to drag.
+            var band = Band(form);
+            var inTheBand = new Point(
+                band.BoundsOnScreen.Left + 40,
+                band.BoundsOnScreen.Top + (band.BoundsOnScreen.Height / 2));
+
+            Assert.True(
+                HitTestOf(band.Handle, inTheBand) == HtTransparent,
+                "the band answers a pointer on its own middle as itself, so the window is never told the band is a caption");
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// Dragging is two answers in a row: the control under the pointer says the pixel is not its business, and the
+    /// window says the pixel is a caption. Both are asked here, because the pointer itself cannot be pointed at this
+    /// window - a click injected into this session reaches no window whatever it is aimed at, so a hand moving a
+    /// band is not something that can be shown here. What can be shown is that nothing stands in the way of it.
+    /// </summary>
+    [Fact]
+    public void TheBandGivesItsMiddleToTheWindowAndTheWindowCallsItACaption()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(150, 70);
+            form.Show();
+
+            Pump(14);
+
+            var band = Band(form);
+            var pointed = new Point(
+                band.BoundsOnScreen.Left + 70,
+                band.BoundsOnScreen.Top + (band.BoundsOnScreen.Height / 2));
+
+            var to = new Point(pointed.X + 46, pointed.Y + 30);
+
+            Assert.True(
+                HitTestOf(band.Handle, pointed) == HtTransparent,
+                "the band keeps the question about its own middle to itself");
+
+            Assert.True(
+                HitTest(form, pointed.X, pointed.Y) == HtCaption,
+                $"the window was asked about the band at {pointed} and answered {HitTest(form, pointed.X, pointed.Y)}, which is not a caption");
+
+            // Whether a pointer can be put on the band at all is not known in advance on this machine, so the hand
+            // is tried and, if the window never felt it, said about - the two answers above are what carry the
+            // claim when it cannot (Pointer records the same interference with a window that is not this one).
+            var rest = Cursor.Position;
+            var was = form.Location;
+            var bandWasPointedAt = false;
+
+            band.MouseDown += (_, _) => bandWasPointedAt = true;
+
+            Cursor.Position = pointed;
+            Pump(4);
+
+            var lettingGo = new Thread(
+                () =>
+                {
+                    Thread.Sleep(220);
+                    Cursor.Position = to;
+                    Thread.Sleep(260);
+                    mouse_event(LeftUp, 0, 0, 0, IntPtr.Zero);
+                })
+            {
+                IsBackground = true,
+            };
+
+            lettingGo.Start();
+
+            mouse_event(LeftDown, 0, 0, 0, IntPtr.Zero);
+            Pump(48);
+
+            lettingGo.Join(3000);
+
+            Cursor.Position = rest;
+            Pump(4);
+
+            if (!bandWasPointedAt && form.Location == was)
+            {
+                return;
+            }
+
+            Assert.True(
+                form.Left >= was.X + 30 && form.Top >= was.Y + 18,
+                $"the pointer reached the band at {pointed} and moved {(to.X - pointed.X),3} by {(to.Y - pointed.Y),2}, but the window is still at {form.Location} (it was at {was})");
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>A pixel that lies both in the window's outer ring and in the given rectangle, or null if there is none.</summary>
+    private static Point? RingPixel(Form window, Rectangle where)
+    {
+        var candidates = new[]
+        {
+            new Point(where.Left + 1, where.Top + (where.Height / 2)),
+            new Point(where.Right - 2, where.Top + (where.Height / 2)),
+            new Point(where.Left + (where.Width / 2), where.Top + 1),
+            new Point(where.Left + (where.Width / 2), where.Bottom - 2),
+        };
+
+        foreach (var place in candidates)
+        {
+            if (where.Contains(place) && TitleChromeEdge(window, place))
+            {
+                return place;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether the window itself calls this pixel one of its edges.</summary>
+    private static bool TitleChromeEdge(Form window, Point place)
+        => HitTest(window, place.X, place.Y) is HtLeft or HtRight or HtTop or HtBottom;
+
+    private static IEnumerable<Control> EveryControl(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+
+            foreach (var deeper in EveryControl(child))
+            {
+                yield return deeper;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The program's name and the word beside it are one line of words, and they read as one line only at the same
+    /// height. Each half centres itself in the band in its own way - the name by a text layout, the pill by
+    /// arithmetic - and the two come out two or three dots apart, which reads as a badge pinned on crooked.
+    /// </summary>
+    [Fact]
+    public void TheRoleWordStandsAtTheSameHeightAsTheProgramsName()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+            form.TopMost = true;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(70, 50);
+            form.Show();
+
+            Pump(14);
+
+            var band = Band(form);
+
+            using var sheet = new Bitmap(band.Width, band.Height);
+            band.DrawToBitmap(sheet, new Rectangle(0, 0, band.Width, band.Height));
+
+            var pill = band.PillBounds;
+
+            // The hairline along the bottom of the band is ink too, and it is not a word.
+            var name = InkRows(sheet, 0, pill.Left - 2, until: sheet.Height - 6);
+            var badge = InkRows(sheet, pill.Left, pill.Right, until: sheet.Height - 6);
+            var word = InkRows(sheet, pill.Left, pill.Right, Palette.Ember);
+
+            Assert.True(name is not null, "the band shows no name to align anything with");
+            Assert.True(badge is not null, "the band shows no pill to align");
+            Assert.True(word is not null, "the pill shows no word to align");
+
+            var middleOfName = (name!.Value.First + name.Value.Last) / 2f;
+            var middleOfPill = (badge!.Value.First + badge.Value.Last) / 2f;
+            var middleOfWord = (word!.Value.First + word.Value.Last) / 2f;
+
+            Assert.True(
+                Math.Abs(middleOfName - middleOfPill) <= 2f,
+                $"the name's words run {name.Value.First}-{name.Value.Last} and the pill {badge.Value.First}-{badge.Value.Last}: their middles are {middleOfName:0.#} and {middleOfPill:0.#}");
+
+            Assert.True(
+                Math.Abs(middleOfName - middleOfWord) <= 1.5f,
+                $"the name's words run {name.Value.First}-{name.Value.Last} and the word in the pill {word.Value.First}-{word.Value.Last}: their middles are {middleOfName:0.#} and {middleOfWord:0.#}");
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>The first and last row holding ink across a range of columns, or null when none does.</summary>
+    private static (int First, int Last)? InkRows(Bitmap sheet, int from, int to, Color? only = null, int until = int.MaxValue)
+    {
+        var first = -1;
+        var last = -1;
+
+        for (var y = 0; y < Math.Min(sheet.Height, until); y++)
+        {
+            for (var x = Math.Max(0, from); x <= Math.Min(sheet.Width - 1, to); x++)
+            {
+                var here = sheet.GetPixel(x, y);
+
+                if (only is null)
+                {
+                    if (here.R > 235 && here.G > 235 && here.B > 235)
+                    {
+                        continue;
+                    }
+                }
+                else if (!Near(here, only.Value))
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = y;
+                }
+
+                last = y;
+                break;
+            }
+        }
+
+        return first < 0 ? null : (first, last);
+    }
+
+    /// <summary>Whether a pixel is the colour asked for, allowing for the mixing at an edge.</summary>
+    private static bool Near(Color here, Color wanted)
+        => Math.Abs(here.R - wanted.R) <= 40
+        && Math.Abs(here.G - wanted.G) <= 40
+        && Math.Abs(here.B - wanted.B) <= 40;
+
+    /// <summary>The first and last row holding ink across a range of columns, or null when none does.</summary>
+    private static (int First, int Last)? InkRows(Bitmap sheet, int from, int to)
+    {
+        var first = -1;
+        var last = -1;
+
+        for (var y = 0; y < sheet.Height; y++)
+        {
+            for (var x = Math.Max(0, from); x <= Math.Min(sheet.Width - 1, to); x++)
+            {
+                var here = sheet.GetPixel(x, y);
+
+                if (here.R > 235 && here.G > 235 && here.B > 235)
+                {
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = y;
+                }
+
+                last = y;
+                break;
+            }
+        }
+
+        return first < 0 ? null : (first, last);
+    }
+
     private const int WmNcHitTest = 0x0084;
     private const int HtClient = 1;
     private const int HtCaption = 2;
@@ -284,6 +585,7 @@ public class TitleBarTests
     private const int HtRight = 11;
     private const int HtTop = 12;
     private const int HtBottom = 15;
+    private const int HtTransparent = -2;
 
     /// <summary>A host window that does not ask before closing; the asking has its own tests.</summary>
     private sealed class WithoutAsking : HostForm
@@ -308,6 +610,14 @@ public class TitleBarTests
     private static TitleBar bandOf(Form form) => Band(form);
 
     /// <summary>What Windows would do with a pointer at a point on the screen.</summary>
+    /// <summary>The answer a particular window gives about a particular pixel on the screen.</summary>
+    private static int HitTestOf(IntPtr handle, Point screen)
+        => SendMessage(
+            handle,
+            WmNcHitTest,
+            IntPtr.Zero,
+            (IntPtr)((screen.Y << 16) | (screen.X & 0xFFFF)));
+
     private static int HitTest(Form form, int screenX, int screenY)
         => SendMessage(form.Handle, WmNcHitTest, IntPtr.Zero, (IntPtr)((screenY << 16) | (screenX & 0xFFFF)));
 
