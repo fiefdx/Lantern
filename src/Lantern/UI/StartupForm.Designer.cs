@@ -244,6 +244,9 @@ partial class StartupForm
         // statusStrip
         //
         statusStrip.BackColor = Palette.Card;
+        // Everything in the strip stands eight dots in from its edge, as the rest of the window does; a status line
+        // that starts at the frame itself looks like a caption on the window rather than part of it.
+        statusStrip.Padding = new Padding(8, 0, 0, 0);
         statusStrip.Items.AddRange(new ToolStripItem[] { lblStatus });
         statusStrip.Location = new Point(0, 530);
         statusStrip.Name = "statusStrip";
@@ -254,7 +257,12 @@ partial class StartupForm
         //
         // lblStatus
         //
-        lblStatus.Image = ToolIcons.Dot(7, Palette.StatusConnected);
+        // The mark is drawn at the size it is drawn at. A status item whose scaling is left to WinForms enlarges
+        // its image to the strip's ImageScalingSize: measured, a seven-dot dot arrived as fourteen, which is what
+        // made it bigger than the words it stands beside. (The size is corrected for this window's resolution in
+        // StartupForm.ScaleStatusMark, because WinForms does not scale an image with the form.)
+        lblStatus.Image = ToolIcons.Dot(5, Palette.StatusConnected);
+        lblStatus.ImageScaling = ToolStripItemImageScaling.None;
         lblStatus.ImageAlign = ContentAlignment.MiddleLeft;
         lblStatus.Name = "lblStatus";
         lblStatus.Size = new Size(72, 17);

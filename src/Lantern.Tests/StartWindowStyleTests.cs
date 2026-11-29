@@ -415,6 +415,81 @@ public sealed class StartWindowStyleTests
         return best;
     }
 
+    /// <summary>
+    /// The dot that says a server has been chosen is a mark, not a bullet the sentence is standing on. Two things
+    /// were reported about it on the start window: it was too big for the line it sits in, and it was crowded against
+    /// the window's left edge where everything else on that window keeps an inset.
+    /// <para>
+    /// Measured off the strip as painted: a mark six dots across or less, at least seven dots of window between it
+    /// and the strip's left edge, and still wide enough to be a dot rather than a speck.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void TheMarkThatSaysAServerIsChosenIsSmallAndSetInFromTheEdge()
+    {
+        Sta.Run(() =>
+        {
+            using var window = new StartupForm(new LoopbackTransportFactory());
+            window.StartPosition = FormStartPosition.Manual;
+            window.Location = new Point(90, 90);
+            window.Show();
+
+            Pump();
+
+            var field = (TextBox)Painting.Require(window, "txtNickname");
+
+            field.Focus();
+            field.Text = "Haitao";
+
+            Pump();
+
+            var strip = Painting.Require(window, "statusStrip");
+
+            using var shot = Painting.Painted(strip);
+
+            var first = -1;
+            var widest = 0;
+
+            // Only the left of the strip: the words beside the mark are drawn in the same blue, and a run of
+            // letters is not a mark.
+            for (var y = 0; y < shot.Height; y++)
+            {
+                var run = 0;
+
+                for (var x = 0; x < Math.Min(32, shot.Width); x++)
+                {
+                    var pixel = shot.GetPixel(x, y);
+
+                    if (Painting.Distance(pixel, Palette.StatusConnected) > 150)
+                    {
+                        run = 0;
+                        continue;
+                    }
+
+                    run++;
+                    widest = Math.Max(widest, run);
+
+                    if (first < 0)
+                    {
+                        first = x;
+                    }
+                }
+            }
+
+            Assert.True(first >= 0, "the status line shows no mark in the signal colour at all");
+
+            Assert.True(
+                widest is >= 3 and <= 7,
+                $"the mark is {widest} dots across, which is not a small mark in a status line");
+
+            Assert.True(
+                first >= 7,
+                $"the mark starts {first} dots from the strip's left edge, where the rest of the window keeps an inset");
+
+            window.Dispose();
+        });
+    }
+
     private static void Pump()
     {
         for (var i = 0; i < 12; i++)

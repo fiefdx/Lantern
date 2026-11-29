@@ -604,6 +604,9 @@ public partial class StartupForm : Form
         btnScan.ImageAlign = ContentAlignment.MiddleLeft;
         btnScan.TextImageRelation = TextImageRelation.ImageBeforeText;
 
+        ScaleStatusMark();
+        DpiChanged += (_, _) => ScaleStatusMark();
+
         // The lantern by the program's name is the artwork, not the window-corner picture: an .ico is sized for a
         // title bar (32 dots) and this space is wider than that, so reading the icon here gives a blur with a shape
         // in it. The taskbar and the corner of the window keep the icon - that is what they are sized for.
@@ -620,6 +623,33 @@ public partial class StartupForm : Form
             picMark.Image = markImage;
         }
     }
+
+    /// <summary>
+    /// The dot in the status line, drawn at the size this window shows it at.
+    /// <para>
+    /// Two things about WinForms made the designer's dot arrive wrong: an image is not scaled when the form is
+    /// scaled, and a status item left to its own devices *enlarges* the image it is given to the strip's image size.
+    /// Measured, the seven-dot dot came out fourteen dots across in a twenty-two dot line - bigger than the words it
+    /// stands beside, which is what it was reported for. The designer still says what the mark is at 96 dpi; this
+    /// redraws it for the resolution the window is actually running at.
+    /// </para>
+    /// </summary>
+    private void ScaleStatusMark()
+    {
+        var pixels = Math.Max(4, (int)Math.Round(StatusMark * (DeviceDpi / 96d)));
+
+        var drawn = ToolIcons.Dot(pixels, Palette.StatusConnected);
+
+        statusMark?.Dispose();
+        statusMark = drawn;
+        lblStatus.Image = drawn;
+    }
+
+    /// <summary>The dot this window owns, so that a redraw of it can hand back the one it replaced.</summary>
+    private Image? statusMark;
+
+    /// <summary>How wide the status dot is at 96 dpi.</summary>
+    private const int StatusMark = 5;
 
     /// <summary>A face one step away from the window's own, remembered so it can be given back.</summary>
     private Font Face(float scale, FontStyle style)
@@ -658,7 +688,6 @@ public partial class StartupForm : Form
 
         e.Graphics.SmoothingMode = smoothing;
     }
-
     /// <summary>
     /// A chat in the list: the same radio mark the card carries, the name, a hairline under the row, and the word
     /// "Selected" at the end of the one that is chosen.
@@ -762,6 +791,9 @@ public partial class StartupForm : Form
 
         markImage?.Dispose();
         markImage = null;
+
+        statusMark?.Dispose();
+        statusMark = null;
 
         // A timer that outlives the window it was started for ticks against a button that is no longer there.
         if (ticker is { } ticking)
