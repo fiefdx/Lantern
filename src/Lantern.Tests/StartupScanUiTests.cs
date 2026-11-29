@@ -108,7 +108,10 @@ public class StartupScanUiTests
             Click(form, "btnScan");
 
             PumpUntil(() => Status(form).Contains("scan stopped", StringComparison.Ordinal), "the cancelled scan to be reported");
-            Assert.Equal("Scan", scan.Text);
+
+            // A scan that was stopped part way is still a scan that was run: the next thing this button is
+            // asked to do is look again.
+            Assert.Equal("Scan again", scan.Text);
             Assert.True(Assert.IsType<Button>(Find(form, "btnStartServer")).Enabled);
         });
     }
@@ -202,13 +205,17 @@ public class StartupScanUiTests
         => parent.Controls.Find(name, searchAllChildren: true).FirstOrDefault();
 
     /// <summary>
-    /// A radio inquiry takes seconds. While it runs the only thing that changes in this window is a word on the
-    /// button, and a window that has gone quiet looks exactly like a window that has finished: the person standing
-    /// in front of it cannot tell "still looking" from "nothing there". So while the scan is in the air the button
-    /// turns a circle, and the circle stops when the scan does - a window in flight says so without being read.
+    /// A radio inquiry takes seconds, and while it is in the air the window has to say that it is still looking.
+    /// It says so in the word on the button: 'Scanning…' while the inquiry runs, and the word back again when the
+    /// list has been reported.
+    /// <para>
+    /// There used to be a circle turning beside the word as well. It was asked for, and then asked to be taken
+    /// away: a mark made the button look like a control of another kind, and the word already says what is
+    /// happening. So the button carries no picture at any moment - not at rest, not while looking.
+    /// </para>
     /// </summary>
     [Fact]
-    public void WhileTheRadioIsLookingTheButtonTurnsAndWhenItStopsTheCircleStops()
+    public void WhileTheRadioIsLookingTheButtonSaysSoInItsWordAndWearsNoMark()
     {
         Sta.Run(() =>
         {
@@ -224,65 +231,59 @@ public class StartupScanUiTests
 
             var button = Assert.IsType<Button>(Find(form, "btnScan"));
 
+            Assert.True(button.Image is null, "the scan button carries a picture, and the circle beside its word was asked to go");
+
             Click(form, "btnScan");
+            Pump(6);
 
-            var frames = new List<Bitmap>();
-
-            for (var beat = 0; beat < 3; beat++)
-            {
-                Pump(6);
-                frames.Add(Shot(button));
-            }
-
-            Assert.True(
-                Moved(frames[0], frames[1]) || Moved(frames[1], frames[2]),
-                "nothing turns while the radio is looking: the button holds the same picture through the whole scan");
-
-            foreach (var frame in frames)
-            {
-                frame.Dispose();
-            }
+            Assert.Equal("Scanning…", button.Text);
+            Assert.True(button.Image is null, "the button grew a mark while the radio was looking");
 
             PumpUntil(() => Status(form).Contains("no Lantern chat found", StringComparison.Ordinal), "the scan to be reported");
 
             Pump(10);
-            using var rest = Shot(button);
 
-            Pump(14);
-            using var still = Shot(button);
-
-            Assert.False(Moved(rest, still), "the circle is still turning after the scan is over");
+            Assert.True(button.Image is null, "the mark came back when the scan ended");
+            Assert.Equal("Scan again", button.Text);
 
             form.Dispose();
         });
     }
 
-    private static Bitmap Shot(Control control)
+    /// <summary>
+    /// The button's word is its whole label, and it says whether this is the first look or another one: 'Scan'
+    /// before anything has been clicked, 'Scan again' once a scan has been run. The second word is worth having
+    /// because it says the button is not a one-shot thing that has already been used up.
+    /// </summary>
+    [Fact]
+    public void TheScanButtonCallsItScanAndThenScanAgain()
     {
-        var sheet = new Bitmap(control.Width, control.Height);
-        control.DrawToBitmap(sheet, new Rectangle(0, 0, control.Width, control.Height));
-        return sheet;
-    }
-
-    private static bool Moved(Bitmap left, Bitmap right)
-    {
-        var different = 0;
-
-        for (var y = 0; y < left.Height; y++)
+        Sta.Run(() =>
         {
-            for (var x = 0; x < left.Width; x++)
-            {
-                var a = left.GetPixel(x, y);
-                var b = right.GetPixel(x, y);
+            var transport = new FakeTransport(when: "over Bluetooth");
+            transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([]);
 
-                if (Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 30)
-                {
-                    different++;
-                }
-            }
-        }
+            using var form = new StartupForm(transport);
+            form.Show();
 
-        return different >= 8;
+            Pump(12);
+
+            var button = Assert.IsType<Button>(Find(form, "btnScan"));
+
+            Assert.Equal("Scan", button.Text);
+
+            Click(form, "btnScan");
+            PumpUntil(() => Status(form).Contains("no Lantern chat found", StringComparison.Ordinal), "the first scan to be reported");
+
+            Assert.Equal("Scan again", button.Text);
+
+            Click(form, "btnScan");
+            PumpUntil(() => button.Text == "Scan again" && Status(form).Contains("no Lantern chat found", StringComparison.Ordinal), "the second scan to be reported");
+
+            Assert.Equal("Scan again", button.Text);
+
+            form.Dispose();
+        });
     }
 
     private static void Pump(int beats)
