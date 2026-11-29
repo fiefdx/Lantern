@@ -120,7 +120,6 @@ partial class ConfirmDialog
         //
         // ConfirmDialog
         //
-        AcceptButton = btnOk;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         BackColor = Palette.Card;

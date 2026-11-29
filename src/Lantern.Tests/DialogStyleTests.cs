@@ -166,6 +166,110 @@ public class DialogStyleTests
         }
     }
 
+    /// <summary>
+    /// A warning asks a question, and the answer has to come from a person who read it. A dialog that opens with a
+    /// button already holding the keyboard - its default button, however it got there - answers itself on the first
+    /// Enter, or on a key pressed while the window was still being drawn: a room deleted, a chat stopped, a chat
+    /// left. So nothing is chosen for the person: no default button, no button focused, and the pointer asked.
+    /// <para>
+    /// The safe answer is the one exception worth keeping on the keyboard, because saying no should never cost
+    /// effort: the cancel button is still the dialog's Esc.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void AWarningOpensWithNothingChosenForThePerson()
+    {
+        Sta.Run(() =>
+        {
+            using var dialog = new ConfirmDialog(
+                "Delete Room",
+                "Delete room \"Lab 204\"? Anyone inside it will be removed, and this cannot be undone.",
+                "Delete room",
+                destructive: true);
+
+            dialog.StartPosition = FormStartPosition.Manual;
+            dialog.Location = new Point(60, 60);
+            dialog.Show();
+
+            Pump(8);
+
+            Assert.True(
+                dialog.AcceptButton is null,
+                "the warning carries a default button, so Enter answers a question nobody has read yet");
+
+            Assert.True(
+                dialog.ActiveControl is not Button,
+                $"the warning opens with '{dialog.ActiveControl?.Name}' holding the keyboard");
+
+            // The safe answer keeps its place on the keyboard, and the dangerous one has none. What the keyboard is
+            // left with is the window itself: Tab walks to a button when the person wants one, and Esc says no.
+            // Nothing being chosen is not the same as nothing being reachable: the first Tab lands on a button.
+            Post(dialog, WmKeyDown, Tab);
+            Post(dialog, WmKeyUp, Tab);
+            Pump(12);
+
+            Assert.True(
+                dialog.ActiveControl is Button,
+                $"the keyboard cannot be moved onto a button at all (it sits at '{dialog.ActiveControl?.Name ?? "nothing"}')");
+
+            Post(dialog, WmKeyDown, Escape);
+            Post(dialog, WmKeyUp, Escape);
+            Pump(12);
+
+            Assert.True(
+                dialog.DialogResult == DialogResult.Cancel,
+                $"the safe answer is no longer on the keyboard: after Esc the dialog reports {dialog.DialogResult}");
+
+            dialog.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// The keystroke that used to be the fast way out. Enter now does nothing at all: the button that does the
+    /// damage is only pressed by a pointer, or by a person who moved the keyboard to it deliberately.
+    /// </summary>
+    [Fact]
+    public void EnterDoesNotAnswerAWarning()
+    {
+        Sta.Run(() =>
+        {
+            using var dialog = new ConfirmDialog(
+                "Quit Server",
+                "Stop the chat and go back? Everyone still connected will be told the host has gone.",
+                "Quit server",
+                destructive: true);
+
+            dialog.StartPosition = FormStartPosition.Manual;
+            dialog.Location = new Point(70, 70);
+            dialog.Show();
+
+            Pump(8);
+
+            Post(dialog, WmKeyDown, Return);
+            Post(dialog, WmKeyUp, Return);
+            Pump(8);
+
+            Assert.True(
+                dialog.Visible && dialog.DialogResult == DialogResult.None,
+                $"Enter answered the warning: the dialog reports {dialog.DialogResult} and is visible {dialog.Visible}");
+
+            dialog.Dispose();
+        });
+    }
+
+    private const int WmKeyDown = 0x0100;
+    private const int WmKeyUp = 0x0101;
+
+    private const int Return = 0x0D;
+    private const int Escape = 0x1B;
+    private const int Tab = 0x09;
+
+    private static void Post(Form form, int message, int key)
+        => PostMessage(form.Handle, message, (IntPtr)key, IntPtr.Zero);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
     private static void Pump(int beats)
     {
         for (var beat = 0; beat < beats; beat++)

@@ -14,6 +14,8 @@ namespace Lantern.UI;
 /// beside its words; the words carry the warning and the shape only points at the button that does the damage.
 /// That is the colour sheet's rule that a colour never stands alone, and it is why a mockup's red button cannot
 /// arrive here as a red button on its own.</item>
+/// <item>and that nothing is answered for the person. No default button, and no button holding the keyboard when
+/// the window appears - see <see cref="OnShown"/>.</item>
 /// </list>
 /// </remarks>
 public partial class ConfirmDialog : Form
@@ -91,6 +93,23 @@ public partial class ConfirmDialog : Form
 
     private void PnlBadge_Paint(object? sender, PaintEventArgs e)
         => DialogChrome.WarningBadge((Control)sender!, e);
+
+    /// <summary>
+    /// The keyboard is left with the window rather than handed to either button.
+    /// <para>
+    /// A confirmation of this kind has no default button, deliberately: the fast answer is the dangerous one here.
+    /// A default button, or simply the focus that the first control in the tab order gets, means the Enter key that
+    /// was already under a finger when the window appeared deletes a room, ends a chat, or walks out of one that
+    /// somebody had not finished reading about. The destructive answer is asked for with a pointer. Esc is the one
+    /// answer that keeps the keyboard, because saying no should never cost effort.
+    /// </para>
+    /// </summary>
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+
+        ActiveControl = null;
+    }
 
     /// <summary>Shows the dialog modally to <paramref name="owner"/>.</summary>
     private static bool Ask(IWin32Window? owner, string title, string message, string action, bool destructive)
