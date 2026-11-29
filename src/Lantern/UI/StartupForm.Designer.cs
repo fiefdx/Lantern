@@ -260,9 +260,9 @@ partial class StartupForm
         // 
         // The mark is drawn at the size it is drawn at. A status item whose scaling is left to WinForms enlarges
         // its image to the strip's ImageScalingSize: measured, a seven-dot dot arrived as fourteen, which is what
-        // made it bigger than the words it stands beside. (The size is corrected for this window's resolution in
-        // StartupForm.ScaleStatusMark, because WinForms does not scale an image with the form.)
-        lblStatus.Image = ToolIcons.Dot(5, Palette.StatusConnected);
+        // made it bigger than the words it stands beside. StartupForm.ScaleStatusMark redraws it for this window's
+        // resolution, because WinForms does not scale an image when it scales a form.
+        lblStatus.Image = ToolIcons.Dot(8, Palette.StatusConnected);
         lblStatus.ImageAlign = ContentAlignment.MiddleLeft;
         lblStatus.ImageScaling = ToolStripItemImageScaling.None;
         lblStatus.Name = "lblStatus";

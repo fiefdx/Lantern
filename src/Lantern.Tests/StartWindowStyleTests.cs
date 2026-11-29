@@ -420,12 +420,13 @@ public sealed class StartWindowStyleTests
     /// were reported about it on the start window: it was too big for the line it sits in, and it was crowded against
     /// the window's left edge where everything else on that window keeps an inset.
     /// <para>
-    /// Measured off the strip as painted: a mark six dots across or less, at least seven dots of window between it
-    /// and the strip's left edge, and still wide enough to be a dot rather than a speck.
+    /// Measured off the strip as painted: a mark of six to ten dots across, with at least seven dots of window
+    /// between it and the strip's left edge. The upper bound keeps it a mark rather than the disc it was when it
+    /// arrived fourteen dots wide; the lower bound keeps it seen at all.
     /// </para>
     /// </summary>
     [Fact]
-    public void TheMarkThatSaysAServerIsChosenIsSmallAndSetInFromTheEdge()
+    public void TheMarkThatSaysAServerIsChosenIsADotOfAProportionSetInFromTheEdge()
     {
         Sta.Run(() =>
         {
@@ -479,8 +480,8 @@ public sealed class StartWindowStyleTests
             Assert.True(first >= 0, "the status line shows no mark in the signal colour at all");
 
             Assert.True(
-                widest is >= 3 and <= 7,
-                $"the mark is {widest} dots across, which is not a small mark in a status line");
+                widest is >= 6 and <= 10,
+                $"the mark is {widest} dots across in a {shot.Height}-dot line, which is neither a dot nor a disc");
 
             Assert.True(
                 first >= 7,

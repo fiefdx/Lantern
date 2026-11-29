@@ -583,8 +583,11 @@ public partial class StartupForm : Form
     /// <summary>The dot this window owns, so that a redraw of it can hand back the one it replaced.</summary>
     private Image? statusMark;
 
-    /// <summary>How wide the status dot is at 96 dpi.</summary>
-    private const int StatusMark = 5;
+    /// <summary>
+    /// How wide the status dot is at 96 dpi. It is a dot rather than a speck: measured at five it arrived as three
+    /// dots of ink in a twenty-two dot line, which was too small to be seen out of the corner of the eye.
+    /// </summary>
+    private const int StatusMark = 8;
 
     /// <summary>A face one step away from the window's own, remembered so it can be given back.</summary>
     private Font Face(float scale, FontStyle style)
