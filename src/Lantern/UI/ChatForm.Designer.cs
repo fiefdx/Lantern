@@ -257,8 +257,11 @@ partial class ChatForm
         // window. Three pixels is nothing to describe and unmistakable on a screen, because what it mislines is the
         // edges a person reads as the shape of the window (see WireframeParityTests).
         // The card is flush with the conversation above it: the transcript's margin is the column's inset, and the
+
         // card takes the same one, so their two edges are one line. The contents are inset again by the panel's own
+
         // padding, which is inside the outline rather than outside it.
+
         pnlInput.Margin = new Padding(3, 3, 3, 0);
         pnlInput.Name = "pnlInput";
         pnlInput.RowCount = 2;
@@ -463,35 +466,38 @@ partial class ChatForm
         btnUnderline.UseVisualStyleBackColor = false;
         btnUnderline.Click += BtnUnderline_Click;
         //
-        // btnSize - "Aa" is drawn at the size the tool is about to give, and the arrow says this one opens a list
-        // rather than doing something on its own. The width is measured, not guessed: at the large size the tool
-        // sets its own word to 13 points, which needs 46 of these 58 - and a tool whose word is cut off says "A"
-        // where it meant to say "Aa". A test measures it, so the next word change has to earn its pixels.
+        // btnSize - "Aa" is drawn at the size the tool is about to give, at half the step the words themselves
+        // move by (ComposerStyle.ToolSizeFont). The width is measured rather than guessed: at the largest size its
+        // word takes 28 of these 34 dots, and a tool whose word is cut off says "A" where it meant to say "Aa".
+        // It used to be 58 wide because its word was set at thirteen points with an arrow typed after it, which
+        // made it the widest thing on the card for a demonstration, and the button beside it had to match.
         //
         btnSize.AccessibleName = "Font size";
         btnSize.Location = new Point(98, 2);
         btnSize.Name = "btnSize";
-        btnSize.Size = new Size(58, 24);
+        btnSize.Size = new Size(34, 24);
         btnSize.TabIndex = 3;
-        btnSize.Text = "Aa ▼";
+        btnSize.Text = "Aa";
         toolTip.SetToolTip(btnSize, "The size of the next words: normal, large or small");
         btnSize.UseVisualStyleBackColor = false;
         btnSize.Click += BtnSize_Click;
         //
         // btnColor - "A" wears the colour the tool is about to give. It used to say "press again for the next
         // colour", which was the old way: five of the six colours were behind a click nobody thought to make.
+        // It is 30 wide because its word is sixteen and its font never changes; the other 28 dots of the 58 it
+        // used to take were blank card, which reads as a broken tool rather than a wide one.
         //
         btnColor.AccessibleName = "Font colour";
-        btnColor.Location = new Point(162, 2);
+        btnColor.Location = new Point(136, 2);
         btnColor.Name = "btnColor";
-        btnColor.Size = new Size(58, 24);
+        btnColor.Size = new Size(30, 24);
         btnColor.TabIndex = 4;
 
         // The "A" wears the colour it is on, and that is black - the ink of the box these words are typed in. Left
         // alone it inherited the panel's graphite, so the tool's resting face was a colour nobody had chosen and
         // the menu's first word had to be "automatic" to cover for it.
         btnColor.ForeColor = ComposerStyle.Default.Color!.Value;
-        btnColor.Text = "A ▼";
+        btnColor.Text = "A";
         toolTip.SetToolTip(btnColor, "The colour of the next words - black is what they are now");
         btnColor.UseVisualStyleBackColor = false;
         btnColor.Click += BtnColor_Click;

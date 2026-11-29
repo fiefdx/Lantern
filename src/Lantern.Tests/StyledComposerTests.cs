@@ -3,7 +3,6 @@ using System.Text;
 using Lantern.Core;
 using Lantern.Domain;
 using Lantern.UI;
-using SkiaSharp;
 using Xunit;
 
 namespace Lantern.Tests;
@@ -579,6 +578,98 @@ public class StyledComposerTests
         });
     }
 
+    /// <summary>
+    /// The two tools that open a list take no more of the strip than the mark they show needs.
+    /// <para>
+    /// They used to be 58 dots apiece, which is what the size tool needed when its word was set to thirteen points
+    /// with an arrow typed after it - and so the colour tool, whose word never changes size, carried thirteen dots of
+    /// blank card on each side of an "A". The width of a tool is what a person reads as the tool, and a tool that is
+    /// mostly empty card reads as something broken rather than as something narrow.
+    /// </para>
+    /// <para>
+    /// Measured from the face of the button, not from its properties: the outline is skipped (it is the button's edge
+    /// rather than what the button is showing) and what is left is the gap of card between that outline and the ink.
+    /// The gap has to be there - words pressed against an outline look cut off - and has to be small.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void TheDropdownToolsAreNoWiderThanWhatTheyShow()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
+            form.Show();
+            Pump();
+
+            Enter(form);
+            Pump();
+
+            var size = Find(form, "btnSize")!;
+            var color = Find(form, "btnColor")!;
+
+            foreach (var (tool, showing) in new[] { (size, "normal"), (size, "large"), (color, "colour") })
+            {
+                if (showing == "large")
+                {
+                    Pick(form, "btnSize", "Large");
+                    Pump();
+                }
+
+                var (left, right) = InkSpan(tool);
+
+                Assert.True(left > Edge, $"{tool.Name} at {showing}: its mark is against the outline on the left");
+                Assert.True(right < tool.Width - Edge, $"{tool.Name} at {showing}: its mark is cut off on the right");
+                Assert.True(
+                    left - Edge <= Room && tool.Width - Edge - right <= Room,
+                    $"{tool.Name} at {showing} carries {left - Edge} and {tool.Width - Edge - right} dots of blank card beside its mark");
+            }
+
+            Assert.True(
+                size.Width + color.Width <= 76,
+                $"the two list tools take {size.Width} + {color.Width} of the strip between them");
+        });
+    }
+
+    /// <summary>How many dots of outline to skip when photographing a tool, and how much card is allowed inside it.</summary>
+    private const int Edge = 4;
+
+    /// <summary>
+    /// The most blank card allowed between a tool's outline and its mark. A dot more or less than this is not
+    /// visible; a band of it is, and the colour tool used to carry thirteen on each side of one letter.
+    /// </summary>
+    private const int Room = 9;
+
+    /// <summary>The leftmost and rightmost columns inside the outline that hold the tool's own ink.</summary>
+    private static (int Left, int Right) InkSpan(Control tool)
+    {
+        using var shot = new Bitmap(tool.Width, tool.Height);
+        tool.DrawToBitmap(shot, new Rectangle(0, 0, tool.Width, tool.Height));
+
+        var left = -1;
+        var right = -1;
+
+        for (var x = Edge; x < tool.Width - Edge; x++)
+        {
+            for (var y = Edge / 2; y < tool.Height - Edge / 2; y++)
+            {
+                // Anything darker than the card the tool stands on: the word, the arrow, or a smear of neither.
+                if (Painting.Distance(shot.GetPixel(x, y), Lantern.UI.Palette.Card) > 90)
+                {
+                    if (left < 0)
+                    {
+                        left = x;
+                    }
+
+                    right = x;
+
+                    break;
+                }
+            }
+        }
+
+        return (left, right);
+    }
+
     [Fact]
     public void TheColorToolWearsTheColorItIsAboutToGive()
     {
@@ -650,25 +741,38 @@ public class StyledComposerTests
         });
     }
 
+    /// <summary>
+    /// What says "this one opens a list" is the list, not an arrow typed into the word.
+    /// <para>
+    /// The two menu tools used to wear "Aa ▼" and "A ▼", and the arrow rather than the letter is what made them
+    /// twice as wide as the buttons beside them: at the size the size tool demonstrates its word, the arrow cost
+    /// more dots than the word did, and the colour tool ended up a single letter standing in a field of blank card.
+    /// The arrow has gone, and what answers for it is what these tools have always also done - each is named for the
+    /// thing it changes, and clicking it opens the list of choices the arrow was only advertising.
+    /// </para>
+    /// <para>
+    /// The part about the font's glyph table goes with it. That claim was worth having while a code point was being
+    /// typed into a word, because a family with no glyph for it draws .notdef: a box on a toolbar, meaning nothing,
+    /// about the width of the arrow it was meant to be. Nothing wears that code point now.
+    /// </para>
+    /// </summary>
     [Fact]
-    public void TheArrowSayingAToolOpensAMenuIsAGlyphTheFontHas()
+    public void TheListToolsSayWhatTheyChangeWithoutAnArrow()
     {
         Sta.Run(() =>
         {
             using var form = new Lantern.UI.HostForm(new FakeChatService("Haitao"));
-            var family = ((Button)Find(form, "btnSize")!).Font.FontFamily.Name;
+            var size = (Button)Find(form, "btnSize")!;
+            var colour = (Button)Find(form, "btnColor")!;
 
-            Assert.Contains((char)DropdownArrow, ((Button)Find(form, "btnSize")!).Text);
-            Assert.Contains((char)DropdownArrow, ((Button)Find(form, "btnColor")!).Text);
+            Assert.True(size.Text == "Aa" && colour.Text == "A", "one of the two list tools still wears a typed arrow");
 
-            // Measured rather than assumed, because a code point the font has no glyph for comes back as .notdef - a
-            // replacement box on a toolbar, meaning nothing at all, and about the width of the arrow it replaced. The
-            // font's own table is the only honest answer to "will this draw".
-            using var typeface = SKFontManager.Default.MatchFamily(family);
+            Assert.True(size.AccessibleName == "Font size", "the size tool no longer says which thing it changes");
+            Assert.True(colour.AccessibleName == "Font colour", "the colour tool no longer says which thing it changes");
 
-            Assert.NotNull(typeface);
-            Assert.True(typeface!.GetGlyph(DropdownArrow) != 0,
-                $"'{family}' has no glyph for U+{DropdownArrow:X4}, so both menu tools would wear a box");
+            // And the list itself, which is the whole of the affordance now: three sizes, and the palette.
+            Assert.True(Menu(form, "btnSize").Items.Count == 3, "the size tool no longer opens the three sizes");
+            Assert.True(Menu(form, "btnColor").Items.Count >= 6, "the colour tool no longer opens the palette");
         });
     }
 
@@ -1160,8 +1264,6 @@ public class StyledComposerTests
     }
 
     /// <summary>The arrow on the two tools that open a menu (U+25BC, black down-pointing triangle).</summary>
-    private const int DropdownArrow = 0x25BC;
-
     /// <summary>The word a tool draws, in the font it is drawn in, does it fit inside the tool?</summary>
     private static bool Fits(Button tool) => Needed(tool) <= tool.ClientSize.Width;
 

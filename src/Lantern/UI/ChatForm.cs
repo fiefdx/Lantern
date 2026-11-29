@@ -1388,7 +1388,10 @@ public partial class ChatForm : Form
         // The size tool is drawn at the size it is about to give and the colour tool wears the colour it is about
         // to give, because "Aa" and "A" in the room's own font and colour would be two buttons saying "something
         // about ink" and nothing about which.
-        btnSize.Font = ComposerStyle.SizeFont(txtMessage.Font, here.Size);
+        // The tool's word demonstrates the size rather than carrying it (ComposerStyle.ToolSizeFont): the short
+        // version is that a word set at the size on offer needs a button the strip has no room for. The menu beside
+        // it is set at the real sizes, because that is where the truth about the next words is written.
+        btnSize.Font = ComposerStyle.ToolSizeFont(txtMessage.Font, here.Size);
         // The colour the tool is wearing, or the colour it is on: black. Not SystemColors.ControlText, which is a
         // colour the machine picks, and this window has stopped asking the machine to pick colours for it.
         var ink = ComposerStyle.Colour(here.Color) ?? ComposerStyle.Default.Color!.Value;

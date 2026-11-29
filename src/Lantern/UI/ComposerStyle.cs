@@ -117,6 +117,42 @@ public static class ComposerStyle
     }
 
     /// <summary>
+    /// The size the size tool's own word is drawn at, which is a smaller step than the words themselves move by.
+    /// <para>
+    /// The tool demonstrates a size rather than being it. Its word used to be set at the size it offers, so choosing
+    /// Large grew it from nine points to thirteen and needed a button eighteen dots wider to hold the result; that is
+    /// how the two tools that open lists became the widest things on the card, and how the colour tool - whose word
+    /// never changes - came to carry a band of blank card on each side of one letter. The half step is the one the
+    /// reading side already uses, and it still reads: measured in the box's own font, "Aa" is 21 dots small, 23
+    /// normal and 28 large, which is enough for a tool to say which way it is about to set the words without taking
+    /// the strip with it.
+    /// </para>
+    /// <para>
+    /// The menu keeps the sizes exactly as they are, because a dropdown has room for the truth, and it is the menu
+    /// that says what the next words will actually be wearing.
+    /// </para>
+    /// </summary>
+    public static Font ToolSizeFont(Font baseFont, int size)
+    {
+        ArgumentNullException.ThrowIfNull(baseFont);
+
+        var delta = size switch
+        {
+            StyledRun.Small => TranscriptStyle.SmallDelta / 2f,
+            StyledRun.Large => TranscriptStyle.LargeDelta / 2f,
+            _ => 0f,
+        };
+
+        return new Font(
+            baseFont.Name,
+            baseFont.Size + delta,
+            baseFont.Style,
+            baseFont.Unit,
+            baseFont.GdiCharSet,
+            baseFont.GdiVerticalFont);
+    }
+
+    /// <summary>
     /// The side of a tool button that is a picture rather than a word - the face of the emoji tool and the page of
     /// the share tool - measured so that the whole of the picture is inside the whole of the button.
     /// <para>
