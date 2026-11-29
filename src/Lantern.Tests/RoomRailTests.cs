@@ -171,7 +171,7 @@ public class RoomRailTests
     {
         Sta.Run(() =>
         {
-            Check(new HostForm(new FakeChatService("Haitao")), "btnNew", "btnDelete");
+            Check(new HostForm(new FakeChatService("Haitao")), "btnNew", "btnRename", "btnDelete");
             Check(new ClientForm(new FakeChatService("Haitao")), "btnLeave");
         });
     }
@@ -191,6 +191,7 @@ public class RoomRailTests
     /// </remarks>
     [Theory]
     [InlineData("btnNew")]
+    [InlineData("btnRename")]
     [InlineData("btnDelete")]
     public void TheRoomButtonsSayNothing(string name)
     {
@@ -384,6 +385,242 @@ public class RoomRailTests
                 $"the Leave button ends {leave.Right} and the room list ends {rooms.Right}: it is {rooms.Right - leave.Right} px short of the right side of the column it manages");
         });
     }
+
+
+    /// <summary>
+    /// The pencil for renaming stands between the plus that makes a room and the bin that removes one.
+    /// </summary>
+    /// <remarks>
+    /// The three things a host does to a room, in the order somebody reaches for them: make one, change its name,
+    /// destroy it. Renaming already existed in the Edit menu and nowhere else, which is how a room called "New
+    /// Room" stayed called that.
+    /// <para>
+    /// It sits between the other two rather than after them because the bin is the destructive end of the row: a
+    /// pencil slipped in at the right hand end puts it one pixel from the thing that deletes the room, and the
+    /// order of controls in a flow strip is also the order Tab walks them in.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ThePencilStandsBetweenThePlusAndTheBin()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var added = OnScreen(Control(form, "btnNew"));
+            var pencil = OnScreen(Control(form, "btnRename"));
+            var bin = OnScreen(Control(form, "btnDelete"));
+
+            Assert.True(
+                pencil.Left >= added.Right - 1 && pencil.Right <= bin.Left + 1,
+                $"the pencil runs {pencil.Left}-{pencil.Right}, the plus ends at {added.Right} and the bin starts at {bin.Left}: it is not between them");
+
+            // One of these, not a fourth shape: the same dots as its neighbours, so the row of them reads as a set.
+            Assert.True(
+                pencil.Width == added.Width && pencil.Height == added.Height,
+                $"the pencil is {pencil.Width} by {pencil.Height} and its neighbours are {added.Width} by {added.Height}");
+        });
+    }
+
+    /// <summary>
+    /// The mark on the pencil button is a pencil: a stroke running from the lower left to the upper right, with
+    /// nothing crossing it. So it cannot be read as the plus beside it, whose arms cross at the middle of the
+    /// button, nor as the bin, which is hollow there.
+    /// </summary>
+    [Fact]
+    public void ThePencilIsDrawnAsAPencil()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new HostForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var button = (Button)Control(form, "btnRename");
+
+            using var shot = Shot(button);
+
+            var middleX = button.Width / 2;
+            var middleY = button.Height / 2;
+
+            Assert.True(
+                IsLight(shot.GetPixel(middleX, middleY)),
+                "the middle of the pencil button is empty: a pencil is drawn through the middle of its button");
+
+            // Not the plus: neither arm of a cross is long here. A plus draws eleven dots across its middle row.
+            Assert.True(
+                RowRun(shot, middleY) <= 7,
+                $"the pencil button has {RowRun(shot, middleY)} lit dots across its middle row - that is an arm, not a stroke");
+
+            Assert.True(
+                ColumnRun(shot, middleX) <= 7,
+                $"the pencil button has {ColumnRun(shot, middleX)} lit dots down its middle column - that is an arm, not a stroke");
+
+            // The stroke itself, sampled along the diagonal it is drawn on. Each sample allows a dot of slack,
+            // because the stroke is a couple of dots wide and the sampling line is not.
+            var from = new Point(middleX - 7, middleY + 7);
+            var to = new Point(middleX + 7, middleY - 7);
+
+            var steps = 15;
+            var on = 0;
+
+            for (var step = 0; step <= steps; step++)
+            {
+                var x = from.X + (to.X - from.X) * step / steps;
+                var y = from.Y + (to.Y - from.Y) * step / steps;
+
+                for (var dy = -1; dy <= 1; dy++)
+                {
+                    for (var dx = -1; dx <= 1; dx++)
+                    {
+                        if (IsLight(shot.GetPixel(x + dx, y + dy)))
+                        {
+                            on++;
+                            dy = 2;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            Assert.True(
+                on >= steps,
+                $"only {on} of {steps + 1} samples along the pencil's diagonal found ink");
+        });
+    }
+
+    /// <summary>
+    /// Pointing at the pencil renames the room the rail is on. It is not a second way to make a room, it does not
+    /// rename the first room in the list, and it does not move anybody: the person stays where they are standing,
+    /// in a room that now has different words under it.
+    /// </summary>
+    [Fact]
+    public void ThePencilRenamesTheRoomTheRailIsPointedAt()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+
+            using var form = new AnsweringHost(service) { Answer = "The Quiet Room" };
+
+            form.Show();
+            Settle(form);
+
+            var rooms = (ListBox)Control(form, "lstRooms");
+            var button = (Button)Control(form, "btnRename");
+
+            // A different room is entered first, so that "the room the rail is on" and "the room the window
+            // started in" are two different rooms, and the pencil can be seen to follow the first.
+            rooms.SelectedIndex = 2;
+            Settle(form);
+
+            Pointer.AssertReachable(button);
+            Click(button);
+
+            for (var i = 0; i < 20; i++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+
+            Assert.True(
+                form.AskedAbout == "Room 3",
+                $"the pencil was pressed with the rail on \"{rooms.SelectedItem}\" and the window asked for the name of \"{form.AskedAbout}\"");
+
+            Assert.True(
+                rooms.Items.Cast<object>().Any(row => row.ToString() == "The Quiet Room"),
+                $"the rail still reads {string.Join(", ", rooms.Items.Cast<object>().Select(row => row.ToString()))}");
+
+            Assert.True(
+                service.Rooms.Any(room => room.Name == "The Quiet Room"),
+                "the rail was repainted but the room was never renamed");
+
+            // Renaming does not move anybody. The rail is still on the same room, which is where the person is
+            // standing, and the room under them has simply changed its name - one action, not two.
+            var whereWeStand = service.Rooms
+                .Where(room => room.Members.Any(user => user.Nickname == "Haitao"))
+                .Select(room => room.Name)
+                .ToList();
+
+            Assert.True(
+                whereWeStand.Count == 1 && whereWeStand[0] == "The Quiet Room",
+                $"the click left the host in {string.Join(" and ", whereWeStand)} rather than in the room they were in, renamed");
+
+            Assert.True(
+                rooms.SelectedItem!.ToString() == "The Quiet Room",
+                $"the rail moved off the room its person is standing in, to {rooms.SelectedItem}");
+        });
+    }
+
+    /// <summary>
+    /// A client's rail has no pencil. Rooms are the host's to make, name and destroy; a client's rail says so by
+    /// carrying no marks for those things.
+    /// </summary>
+    [Fact]
+    public void AClientsRailHasNoPencil()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new ClientForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var pencil = SomewhereIn(form, "btnRename");
+
+            Assert.True(pencil is null || !pencil.Visible, "a client's rail carries a pencil for renaming rooms");
+        });
+    }
+
+    /// <summary>A host that answers the rename question rather than opening a dialog for a test to sit through.</summary>
+    private sealed class AnsweringHost : HostForm
+    {
+        public AnsweringHost(IChatService service)
+            : base(service)
+        {
+        }
+
+        // Not serialised: the WinForms analyzer looks at every property of a window and asks whether the form
+        // designer should write it out.
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string? Answer { get; init; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public string? AskedAbout { get; private set; }
+
+        protected override string? AskForRoomName(string title, string current, Func<string, string?> validate)
+        {
+            AskedAbout = current;
+
+            return Answer;
+        }
+    }
+
+    /// <summary>A press and release of the left button at the middle of a control, sent to its own window.</summary>
+    private static void Click(Control control)
+    {
+        var middle = new Point(control.ClientSize.Width / 2, control.ClientSize.Height / 2);
+
+        PostMessage(control.Handle, MouseDown, IntPtr.Zero, (middle.Y << 16) | (middle.X & 0xFFFF));
+        PostMessage(control.Handle, MouseUp, IntPtr.Zero, (middle.Y << 16) | (middle.X & 0xFFFF));
+
+        for (var i = 0; i < 10; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(5);
+        }
+    }
+
+    private const int MouseDown = 0x0201;
+    private const int MouseUp = 0x0202;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr PostMessage(IntPtr hWnd, int message, IntPtr wParam, IntPtr lParam);
+
 
     private static void Settle(Form form)
     {

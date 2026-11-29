@@ -243,6 +243,51 @@ public static class ToolIcons
         return bitmap;
     }
 
+    /// <summary>
+    /// The pencil: the mark for changing a room's name.
+    /// </summary>
+    /// <remarks>
+    /// It is the diagonal that carries the mark, and it runs the width of the button rather than sitting inside it:
+    /// a short line in the middle of a button is a smudge, and it is the length that tells this mark apart from the
+    /// plus it stands beside. The two ticks across it - one near each end - are the pencil: without them the mark
+    /// is a slash, and a slash in a toolbar means nothing or means "no".
+    /// </remarks>
+    public static Bitmap Edit(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a pencil smaller than ten pixels is a slash");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var shaft = new Pen(ink, Math.Max(1.6f, pixels / 9f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+        };
+
+        // The shaft, from the lower left to the upper right.
+        graphics.DrawLine(shaft, pixels * 0.07f, pixels * 0.93f, pixels * 0.93f, pixels * 0.07f);
+
+        // The ticks across it: the shoulder where the wood ends near the writing point, and the band that holds
+        // the eraser at the other end. Lighter than the shaft, so the diagonal stays the thing being read.
+        using var band = new Pen(ink, Math.Max(1.2f, pixels / 13f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+        };
+
+        graphics.DrawLine(band, pixels * 0.16f, pixels * 0.66f, pixels * 0.34f, pixels * 0.84f);
+        graphics.DrawLine(band, pixels * 0.66f, pixels * 0.16f, pixels * 0.84f, pixels * 0.34f);
+
+        return bitmap;
+    }
+
     public static Bitmap Dot(int pixels, Color ink)
     {
         var bitmap = new Bitmap(pixels, pixels);

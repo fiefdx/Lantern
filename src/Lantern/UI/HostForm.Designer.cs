@@ -29,6 +29,7 @@ partial class HostForm
     {
         components = new System.ComponentModel.Container();
         btnNew = new Button();
+        btnRename = new Button();
         btnDelete = new Button();
         toolTip = new ToolTip(components);
         pnlRoomActions.SuspendLayout();
@@ -55,6 +56,24 @@ partial class HostForm
         btnNew.UseVisualStyleBackColor = false;
         btnNew.Click += OnNewRoomClick;
         //
+        // btnRename
+        //
+        // The pencil, between the plus that makes a room and the bin that removes one - the three things a host
+        // does to a room, in the order somebody reaches for them. The bin stays at the end of the row: putting the
+        // pencil after it would stand a harmless mark beside a destructive one, in a strip three buttons wide.
+        btnRename.Margin = new Padding(0, 2, 6, 2);
+        btnRename.Name = "btnRename";
+        btnRename.Size = new Size(26, 26);
+        btnRename.TabIndex = 1;
+
+        btnRename.FlatStyle = FlatStyle.Flat;
+        btnRename.ForeColor = Palette.OnDark;
+        btnRename.Text = string.Empty;
+        btnRename.AccessibleName = "Rename room";
+        toolTip.SetToolTip(btnRename, "Name the highlighted room something else");
+        btnRename.UseVisualStyleBackColor = false;
+        btnRename.Click += OnRenameRoomClick;
+        //
         // btnDelete
         //
         // The bin, for the same reason as the plus. A plus and a bin are told apart at a glance in a rail this
@@ -62,7 +81,7 @@ partial class HostForm
         btnDelete.Margin = new Padding(0, 2, 0, 2);
         btnDelete.Name = "btnDelete";
         btnDelete.Size = new Size(26, 26);
-        btnDelete.TabIndex = 1;
+        btnDelete.TabIndex = 2;
 
         btnDelete.FlatStyle = FlatStyle.Flat;
         btnDelete.ForeColor = Palette.OnDark;
@@ -89,6 +108,7 @@ partial class HostForm
     #endregion
 
     private Button btnNew;
+    private Button btnRename;
     private Button btnDelete;
     private ToolTip toolTip;
 }

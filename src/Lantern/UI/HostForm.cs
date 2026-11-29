@@ -35,12 +35,14 @@ public partial class HostForm : ChatForm
         // The two management buttons live in the base form's header strip so both roles keep an
         // identical layout (compare Figures 3 and 4).
         pnlRoomActions.Controls.Add(btnNew);
+        pnlRoomActions.Controls.Add(btnRename);
         pnlRoomActions.Controls.Add(btnDelete);
         FitRoomActions();
 
         // Both are a raised dark shape on the rail rather than a chip the size of the control, and the rail is what
         // shows through their corners.
         DialogChrome.Round(btnNew, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
+        DialogChrome.Round(btnRename, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
         DialogChrome.Round(btnDelete, Palette.SelectedOnDark, Palette.OnDark, surface: Palette.Midnight);
 
         // The marks themselves: a plus for another room, a bin for the highlighted one. Drawn in code at the dots
@@ -49,16 +51,20 @@ public partial class HostForm : ChatForm
         var mark = Math.Max(12, (int)Math.Round(16 * (DeviceDpi / 96d)));
 
         btnNew.Image = ToolIcons.Plus(mark, Palette.OnDark);
+        btnRename.Image = ToolIcons.Edit(mark, Palette.OnDark);
         btnDelete.Image = ToolIcons.Trash(mark, Palette.OnDark);
 
         SetRoomEditingEnabled(Service.IsHost);
         btnNew.Enabled = Service.IsHost;
+        btnRename.Enabled = Service.IsHost;
         btnDelete.Enabled = Service.IsHost;
     }
 
     private async void OnNewRoomClick(object? sender, EventArgs e) => await CreateRoomAsync();
 
     private async void OnDeleteRoomClick(object? sender, EventArgs e) => await DeleteRoomAsync();
+
+    private async void OnRenameRoomClick(object? sender, EventArgs e) => await RenameRoomAsync();
 
     /// <summary>Edit ▸ New room. The same thing the button does, because it is the same thing being asked for.</summary>
     protected override async void NewRoomMenuItem_Click(object? sender, EventArgs e) => await CreateRoomAsync();
@@ -119,8 +125,18 @@ public partial class HostForm : ChatForm
         await RunAsync(() => Service.DeleteRoomAsync(room.Id));
     }
 
-    /// <summary>Edit ▸ Rename: the same dialog, pre-filled (F3). Leaving the name alone is a no-op.</summary>
-    protected override async void RenameMenuItem_Click(object? sender, EventArgs e)
+    /// <summary>Edit ▸ Rename room.</summary>
+    protected override async void RenameMenuItem_Click(object? sender, EventArgs e) => await RenameRoomAsync();
+
+    /// <summary>
+    /// The pencil, and Edit ▸ Rename room: the room the rail is pointing at, asked for a new name, changed.
+    /// </summary>
+    /// <remarks>
+    /// It follows the highlighted row rather than the room the host is standing in, because that is what the
+    /// pencil is next to. A room is renamed without anybody moving: two actions pressed into one would mean a
+    /// person who only wanted the name changed had also left the room they were in.
+    /// </remarks>
+    private async Task RenameRoomAsync()
     {
         if (SelectedRoom is not { } current)
         {
