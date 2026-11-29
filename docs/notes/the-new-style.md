@@ -1181,6 +1181,27 @@ the palette is kept for the room rail, where a whole column is dark on purpose; 
 keeps the window's ground. The edge is load-bearing: white on the window's near-white paper has no outline
 without one.
 
+### Three more, asked the next round
+
+**The dot went too small.** Cutting it from fourteen dots to five had overshot: measured on the strip, five
+arrived as three dots of ink in a twenty-two dot line, which is a speck rather than a mark. Eight now, six
+dots of ink, nine dots in from the edge. The claim carries both bounds for the same reason - the upper one
+stops it being a disc again, the lower one would have failed the version just replaced.
+
+**The Scan button's word is its state.** It was built saying 'Scan again' before anything had been clicked
+and put back to 'Scan' afterwards, which is the pair the wrong way round. Now 'Scan' until a scan has run -
+including one stopped part way, which was still a scan - and 'Scan again' after. The circle beside the word
+went: at rest it was a refresh mark, and while looking it was a ring turning on a timer, and both made the
+button look like a control of another kind when the word already says what is happening. Taking it away
+removed a timer, an angle, a picture-swapping method and one drawn icon that had no other user.
+
+**What a form editor writes back is not all layout.** A session in the editor rewrote the start window's
+designer file: new sizes and positions, which are what the editor is for and were left alone; five cards
+whose colour came out as `Color.FromArgb(255, 255, 255)` instead of a palette token; a leading space on a
+sentence; an empty click handler wired to a label because something was double-clicked. None of those three
+can be caught by a test - the numbers are the colour, the handler does nothing - so they are caught by
+reading the file, and the reading is worth doing whenever the editor has been open on one of these windows.
+
 ## What the mockups show that the code cannot do yet, or cannot do at all
 
 * **HOST next to a sender's name.** Knowable in the host's own window for the host's own messages,
