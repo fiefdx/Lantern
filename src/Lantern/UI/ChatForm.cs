@@ -3118,17 +3118,24 @@ public partial class ChatForm : Form
 
     private void ClearChatMenuItem_Click(object? sender, EventArgs e) => ClearTranscript();
 
-    private void AboutMenuItem_Click(object? sender, EventArgs e)
-        => MessageBox.Show(
-            this,
-            // Say what this build actually does. Until M4 the radio is never touched, and a demo where
-            // the About box claims Bluetooth while the windows talk to 127.0.0.1 is a demo that ends in
-            // an argument about whether anything was proven. M4: name the transport in use here.
-            "Lantern\nGroup chat between Windows machines.\n\nDevelopment build: messages travel over a "
-                + "local loopback transport (127.0.0.1), not Bluetooth yet.",
-            "About Lantern",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
+    private void AboutMenuItem_Click(object? sender, EventArgs e) => ShowAbout();
+
+    /// <summary>
+    /// Help ▸ About: who this program is, which build of it is running, and what it is for.
+    /// <para>
+    /// A window of this program rather than a message box, so that it is drawn in the same inks as the rest of the
+    /// window and can be measured like the rest of it - and so that the version it states is read off the build
+    /// rather than typed out beside the code that shows it. The text it replaced claimed this was a development
+    /// build whose messages travel over a local loopback and not over Bluetooth, and that stopped being true when
+    /// the radio started being used; a sentence written next to the code that shows it is how that happens.
+    /// </para>
+    /// </summary>
+    protected virtual void ShowAbout()
+    {
+        using var box = new AboutDialog();
+
+        box.ShowDialog(this);
+    }
 
     private void QuitMenuItem_Click(object? sender, EventArgs e) => OnQuitRequested();
 

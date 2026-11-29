@@ -10,6 +10,11 @@
     <RootNamespace>Lantern</RootNamespace>
     <AssemblyName>Lantern</AssemblyName>
 
+    <!-- The one place the version is written. The About box reads it back out of the built assembly
+         (AboutDialog.VersionText), so the sentence about which build this is cannot fall behind the
+         build - which is how the previous About text went stale. -->
+    <Version>1.8.0</Version>
+
     <!-- Definition of Done rule 1: compiles without warnings. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>

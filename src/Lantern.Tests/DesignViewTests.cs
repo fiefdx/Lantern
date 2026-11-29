@@ -29,6 +29,7 @@ public class DesignViewTests
         typeof(ConfirmDialog),
         typeof(PictureViewerForm),
         typeof(EmojiPickerForm),   // v1.6: added to the program and to this list on the same day
+        typeof(AboutDialog),       // v1.8: the message box that became a window of this program
     ];
 
     public static TheoryData<Type> EveryWindow()
