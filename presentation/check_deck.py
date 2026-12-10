@@ -7,7 +7,7 @@ from pptx import Presentation
 from pptx.util import Emu
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-prs = Presentation(os.path.join(HERE, "Lantern-v2.0.0-pitch.pptx"))
+prs = Presentation(os.path.join(HERE, "Lantern-project-presentation.pptx"))
 
 SW = prs.slide_width / 914400.0
 SH = prs.slide_height / 914400.0

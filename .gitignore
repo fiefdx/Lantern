@@ -53,3 +53,7 @@ Desktop.ini
 
 # VS per-user state
 *.user
+
+# ---- office lock files, left behind by an open document ----
+.~lock.*#
+~$*

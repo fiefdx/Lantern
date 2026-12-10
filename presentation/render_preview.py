@@ -157,7 +157,7 @@ def render(prs, index, slide):
     return canvas
 
 
-prs = Presentation(os.path.join(HERE, "Lantern-v2.0.0-pitch.pptx"))
+prs = Presentation(os.path.join(HERE, "Lantern-project-presentation.pptx"))
 slides = [render(prs, i, s) for i, s in enumerate(prs.slides, start=1)]
 
 THUMB = 620

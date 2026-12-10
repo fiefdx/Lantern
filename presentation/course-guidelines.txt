@@ -1,0 +1,24 @@
+Project presentations guidelines
+Michael Dorsey posted on Dec 9, 2026 10:38 AM
+Hello class, here is a friendly reminder of what I expect to see in your project presentation next week.
+
+Your presentation should be approximately 10 minutes and include the following:
+
+Describe what your project is, how it works, and how your team went about designing it.
+Demonstrate the most important features.
+Discuss the most important lesson that was learned in this project (for example, if your group had to start the project over, what would they do differently or the same?)
+Rubric:
+
+All group members must participate. This doesn't mean that each member must speak. It is acceptable for a member to participate by controlling the computer.
+Description of the project
+Description of design
+Demo of final project
+Discuss lesson learned
+Other important notes:
+
+You do not need to prepare a slideshow or any formal documentation (but you may if you'd like).
+Assume that your audience does not have a technical background. Therefore, do not show any of your code.
+Make sure that the computer used to make the presentation has an HDMI outlet so that it can connect to the projector. 
+"Wow" us with the best features of your project. What are you proud of and are eager to share with the rest of the class?
+Please be a good classmate and attend the other group's presentations. You may learning something!
+And most importantly......have fun!

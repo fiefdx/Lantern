@@ -1,10 +1,23 @@
-"""Build the Lantern v2.0.0 pitch deck.
+"""Build the Lantern project presentation.
 
 Run:  python presentation/build_deck.py
-Out:  presentation/Lantern-v2.0.0-pitch.pptx
+Out:  presentation/Lantern-project-presentation.pptx
 
-The deck is built in the product's own palette (src/Lantern/UI/Palette.cs), on blank slides, so that the
-screenshots - which are of the real windows, taken from the running program - look like they belong there.
+Written against the course guidelines in requirements/Project presentations guidelines.txt:
+
+  * about ten minutes;
+  * what the project is, how it works, and how the team went about designing it;
+  * a demonstration of the most important features;
+  * the most important lesson learned - what the group would do differently, and what it would do the same;
+  * every group member takes part;
+  * the audience is not technical, so no code appears anywhere;
+  * and "wow" them with the best features.
+
+The deck is built in the product's own palette (src/Lantern/UI/Palette.cs) around screenshots taken from the
+running program, so the pictures and the slides look like the same object.
+
+The script that goes with it - what to say, in whose voice, against what clock - is
+presentation/presentation-script.md.
 """
 
 import os
@@ -13,7 +26,7 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
-from pptx.util import Emu, Inches, Pt
+from pptx.util import Inches, Pt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = os.path.join(HERE, "assets")
@@ -33,6 +46,8 @@ HAZE = RGBColor(0x92, 0x99, 0xA5)
 
 HEAD = "Segoe UI Semibold"
 BODY = "Segoe UI"
+
+TEAM = "Haitao Yang   \u00b7   Okechukwu Ebogu   \u00b7   Julia Ferreira Moraes Welerson   \u00b7   Victory Oleru"
 
 W, H = Inches(13.333), Inches(7.5)
 
@@ -83,32 +98,46 @@ def text(s, x, y, w, h, body, size=16, color=GRAPHITE, bold=False, font=BODY, al
     return box
 
 
-def rich(s, x, y, w, h, parts, size=16, line=1.2, space_after=6, align=PP_ALIGN.LEFT):
-    """One text box whose paragraphs each hold runs: [(words, colour, bold, font), ...]."""
-    box = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+def bullets(s, x, y, w, items, size=16, gap=10, color=GRAPHITE, tick=AMBER):
+    """A list where the words before "|" carry the point and the rest explain it."""
+    box = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(0.4))
     tf = box.text_frame
     tf.word_wrap = True
     tf.margin_left = tf.margin_right = 0
     tf.margin_top = tf.margin_bottom = 0
 
-    for i, paragraph in enumerate(parts):
+    for i, item in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.alignment = align
-        p.line_spacing = line
-        p.space_after = Pt(space_after)
+        p.space_after = Pt(gap)
+        p.line_spacing = 1.2
 
-        for words, colour, bold, font in paragraph:
-            run = p.add_run()
-            run.text = words
-            run.font.size = Pt(size)
-            run.font.color.rgb = colour
-            run.font.bold = bold
-            run.font.name = font
+        mark = p.add_run()
+        mark.text = "\u2014  "
+        mark.font.size = Pt(size)
+        mark.font.color.rgb = tick
+        mark.font.bold = True
+        mark.font.name = BODY
+
+        lead, _, rest = item.partition("|")
+
+        run = p.add_run()
+        run.text = lead.strip()
+        run.font.size = Pt(size)
+        run.font.color.rgb = MIDNIGHT
+        run.font.bold = True
+        run.font.name = BODY
+
+        if rest:
+            tail = p.add_run()
+            tail.text = "  " + rest.strip()
+            tail.font.size = Pt(size)
+            tail.font.color.rgb = color
+            tail.font.name = BODY
 
     return box
 
 
-def headline(s, words, kicker=None, y=0.55, size=33, width=11.9, ink=MIDNIGHT, lines=1):
+def headline(s, words, kicker=None, y=0.5, size=31, width=11.9, ink=MIDNIGHT, lines=1):
     if kicker:
         text(s, 0.72, y, width, 0.3, kicker.upper(), size=11.5, color=EMBER, bold=True, font=HEAD, space_after=0)
         y += 0.36
@@ -155,44 +184,6 @@ def chip(s, x, y, w, label, fill=WASH, ink=EMBER, size=11.5, h=0.34):
     return shape
 
 
-def bullets(s, x, y, w, items, size=16, gap=10, color=GRAPHITE, tick=AMBER):
-    box = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(0.4))
-    tf = box.text_frame
-    tf.word_wrap = True
-    tf.margin_left = tf.margin_right = 0
-    tf.margin_top = tf.margin_bottom = 0
-
-    for i, item in enumerate(items):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.space_after = Pt(gap)
-        p.line_spacing = 1.2
-
-        mark = p.add_run()
-        mark.text = "\u2014  "
-        mark.font.size = Pt(size)
-        mark.font.color.rgb = tick
-        mark.font.bold = True
-        mark.font.name = BODY
-
-        lead, _, rest = item.partition("|")
-
-        run = p.add_run()
-        run.text = lead.strip()
-        run.font.size = Pt(size)
-        run.font.color.rgb = MIDNIGHT
-        run.font.bold = bool(rest)
-        run.font.name = BODY
-
-        if rest:
-            tail = p.add_run()
-            tail.text = "  " + rest.strip()
-            tail.font.size = Pt(size)
-            tail.font.color.rgb = color
-            tail.font.name = BODY
-
-    return box
-
-
 def picture(s, name, x, y, w=None, h=None):
     path = os.path.join(A, name)
 
@@ -202,11 +193,9 @@ def picture(s, name, x, y, w=None, h=None):
     return s.shapes.add_picture(path, Inches(x), Inches(y), height=Inches(h))
 
 
-def footer(s, n, dark=False):
-    ink = HAZE if not dark else RGBColor(0x5A, 0x66, 0x7C)
-
-    text(s, 0.72, 6.92, 5.0, 0.3, "Lantern  v2.0.0", size=9.5, color=ink, font=BODY, space_after=0)
-    text(s, 11.1, 6.92, 1.5, 0.3, "%02d" % n, size=9.5, color=ink, font=BODY, align=PP_ALIGN.RIGHT, space_after=0)
+def footer(s, n):
+    text(s, 0.72, 6.98, 6.0, 0.3, "Lantern  \u00b7  project presentation", size=9.5, color=HAZE, font=BODY, space_after=0)
+    text(s, 11.1, 6.98, 1.5, 0.3, "%02d" % n, size=9.5, color=HAZE, font=BODY, align=PP_ALIGN.RIGHT, space_after=0)
 
 
 def notes(s, words):
@@ -223,7 +212,7 @@ def table(s, x, y, w, rows, widths, size=12.5, row_h=0.42):
     for r, row in enumerate(rows):
         grid.rows[r].height = Inches(row_h if r else row_h + 0.06)
 
-        for c, cell in enumerate(row):
+        for c, cell_text in enumerate(row):
             box = grid.cell(r, c)
             box.margin_left = Inches(0.09)
             box.margin_right = Inches(0.06)
@@ -231,7 +220,7 @@ def table(s, x, y, w, rows, widths, size=12.5, row_h=0.42):
             box.margin_bottom = Inches(0.03)
             box.vertical_anchor = MSO_ANCHOR.MIDDLE
 
-            words, ink, bold, fill = cell if isinstance(cell, tuple) else (cell, GRAPHITE, False, None)
+            words, ink, bold, fill = cell_text if isinstance(cell_text, tuple) else (cell_text, GRAPHITE, False, None)
 
             box.fill.solid()
             box.fill.fore_color.rgb = fill or (MIDNIGHT if r == 0 else (WHITE if r % 2 else PAPER))
@@ -248,10 +237,6 @@ def table(s, x, y, w, rows, widths, size=12.5, row_h=0.42):
     return shape
 
 
-def yes(no):
-    return ("\u2713" if no else "\u2014", BLUE if no else HAZE, no, None)
-
-
 # ================================================================ 1 · title
 s = slide(MIDNIGHT)
 
@@ -261,414 +246,301 @@ bar.fill.fore_color.rgb = AMBER
 bar.line.fill.background()
 bar.shadow.inherit = False
 
-chip(s, 0.85, 1.25, 3.5, "LANTERN  \u00b7  v2.0.0  \u00b7  WINDOWS 10 & 11", fill=HARBOR, ink=MIST)
-text(s, 0.85, 2.05, 11.2, 1.6, "Group chat for the room\nyou are actually in.", size=52, color=WHITE, bold=True, font=HEAD, line=1.02)
-text(s, 0.85, 4.05, 10.6, 0.9,
-     "No Wi-Fi. No accounts. No cloud. Just the laptops in the room, and the radios in them.",
-     size=21, color=MIST, font=BODY)
-text(s, 0.85, 5.65, 11.0, 0.7,
-     "Rooms, messages that read the way you say them, pictures and files \u2014 hand to hand, over Bluetooth.",
-     size=14.5, color=HAZE, font=BODY)
-text(s, 0.85, 6.85, 11.0, 0.35, "Demo runs on two laptops. Neither of them touches the internet.", size=12.5, color=AMBER, font=HEAD, bold=True)
+chip(s, 0.85, 1.15, 4.4, "PROJECT PRESENTATION  \u00b7  TEN MINUTES  \u00b7  TWO LAPTOPS", fill=HARBOR, ink=MIST)
+text(s, 0.85, 1.95, 11.4, 1.7, "Group chat for the room\nyou are actually in.", size=50, color=WHITE, bold=True, font=HEAD, line=1.02)
+text(s, 0.85, 3.95, 11.0, 0.6, "Lantern  \u00b7  no Wi-Fi, no accounts, no cloud \u2014 just the laptops in the room and the radios in them.",
+     size=18, color=MIST)
+text(s, 0.85, 5.1, 11.4, 0.4, TEAM, size=15, color=HAZE, bold=True, font=HEAD)
+text(s, 0.85, 6.3, 11.4, 0.4, "Nothing on these two machines touches the internet. That is the whole point.",
+     size=13.5, color=AMBER, bold=True, font=HEAD)
 
-notes(s, "Open by taking the network away. Ask: how many of you have lost a group's coordination to a dead "
-         "network this month? Then make the promise in one breath: Lantern is group chat that works when "
-         "everything else is showing a spinner - and we are about to run it on two laptops that are not "
-         "connected to anything.")
+footer(s, 1)
+notes(s, "Forty seconds. Say the sentence on the slide, then the promise, then hand to the demo driver so the two "
+         "laptops are visibly on the table and switched on before you start talking about anything else. "
+         "Do not explain Bluetooth yet - the question 'wait, how does it talk?' is one you want them to ask.")
 
-# ================================================================ 2 · the moment it breaks
+# ================================================================ 2 · what the project is
 s = slide()
-headline(s, "The room is full.\nThe conversation is nowhere.", kicker="the problem", size=32, lines=2)
+headline(s, "A room full of people, one conversation,\nand no network needed.", kicker="what the project is", size=30, lines=2)
+
+bullets(s, 0.72, 2.5, 6.5, [
+    "Rooms | the host opens them, renames them, closes them; everyone else picks one and talks",
+    "Messages that read the way you say them | bold, sizes, colours and emoji, sent as part of the message",
+    "Pictures and files | a photo sits in the conversation; a big file crosses the room with progress you can read aloud",
+    "Nobody signs up | a nickname is the whole registration. No accounts, no server, no cloud",
+], size=16, gap=15)
+
+picture(s, "shot_start_card.png", 7.7, 2.45, w=4.9)
+text(s, 7.7, 6.75, 4.9, 0.3, "The first window. Press Start, or Scan and join.", size=12, color=HAZE)
+
+footer(s, 2)
+notes(s, "Fifty seconds. Four things, one breath each. Point at the picture while saying the fourth bullet, because "
+         "that is where a classmate's mind goes: 'who is the admin, what is the password' - there is none. Say the "
+         "word Bluetooth once here and move on.")
+
+# ================================================================ 3 · why it exists
+s = slide()
+headline(s, "The room is full.\nThe conversation is nowhere.", kicker="why we built it", size=30, lines=2)
 
 scenes = [
-    ("10:42", "The Wi-Fi dies mid-exercise.", "Twenty-four students, four groups, one whiteboard and a task nobody can finish because the instructions are online."),
-    ("07:15", "No signal at the trailhead.", "Six people, one briefing that changed overnight, and a leader repeating it to whoever is close enough to hear."),
-    ("14:05", "The network does not reach the loading bay.", "Three shifts, one form, and a supervisor walking back to a desk to tell people what changed."),
+    ("10:42", "The Wi-Fi dies mid-exercise.", "Twenty-four students, four groups, and instructions that live on a website."),
+    ("07:15", "No signal at the trailhead.", "Six people, a briefing that changed overnight, and a leader repeating it to whoever is close enough."),
+    ("14:05", "The network does not reach the loading bay.", "Three shifts, one form, a supervisor walking back to a desk to say what changed."),
 ]
 
 x = 0.72
 for clock, title, body in scenes:
-    card(s, x, 2.35, 3.75, 2.85)
-    text(s, x + 0.3, 2.65, 3.15, 0.3, clock, size=12, color=EMBER, bold=True, font=HEAD)
-    text(s, x + 0.3, 3.05, 3.15, 0.8, title, size=17.5, color=MIDNIGHT, bold=True, font=HEAD, line=1.1)
-    text(s, x + 0.3, 4.0, 3.15, 1.1, body, size=13, color=GRAPHITE, line=1.25)
+    card(s, x, 2.4, 3.75, 2.5)
+    text(s, x + 0.3, 2.68, 3.15, 0.3, clock, size=12, color=EMBER, bold=True, font=HEAD)
+    text(s, x + 0.3, 3.06, 3.15, 0.75, title, size=17, color=MIDNIGHT, bold=True, font=HEAD, line=1.1)
+    text(s, x + 0.3, 3.92, 3.15, 0.95, body, size=13, color=GRAPHITE, line=1.25)
     x += 3.97
 
-text(s, 0.72, 5.7, 11.9, 0.6,
+text(s, 0.72, 5.35, 11.9, 0.5,
      "Every one of these groups is standing within five metres of a laptop.",
      size=19, color=MIDNIGHT, bold=True, font=HEAD)
-text(s, 0.72, 6.2, 11.9, 0.5,
+text(s, 0.72, 5.92, 11.9, 0.6,
      "They are not short of hardware. They are short of a way to talk that does not depend on something far away.",
-     size=14, color=GRAPHITE)
+     size=14.5, color=GRAPHITE)
 
-notes(s, "Let each card sit for a moment and ask who has lived it. The point of the slide is the last line: "
-         "nobody here lacks a device - they lack a path that is local. Everything else in this deck follows "
-         "from taking that sentence seriously.")
+footer(s, 3)
+notes(s, "Forty seconds, and let the last line land before moving. Ask a show-of-hands question - 'who has had a "
+         "class or a trip die because the network did?' - and stop talking while hands go up. This is the slide "
+         "that makes the rest of the ten minutes matter.")
 
-# ================================================================ 3 · what people do instead
+# ================================================================ 4 · how it works
 s = slide()
-headline(s, "What people do instead \u2014 and what it costs", kicker="the workaround", size=32)
+headline(s, "One laptop becomes the room.\nThe others join it.", kicker="how it works", size=30, lines=2)
 
-rows = [
-    ("Pass one phone around", "one person reads the answer out loud, and the record belongs to whoever held it"),
-    ("Shout it, then repeat it", "the stragglers miss it, so it gets said three times and written nowhere"),
-    ("Tether a hotspot", "a phone battery is gone in forty minutes, and it still needs a carrier signal to be worth anything"),
-    ("\u201cSend it to me later\u201d", "later is tomorrow. Later is never. The file is still on the camera"),
-]
-
-y = 2.45
-for lead, cost in rows:
-    card(s, 0.72, y, 11.9, 0.78)
-    text(s, 1.02, y + 0.22, 3.6, 0.4, lead, size=15.5, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
-    text(s, 4.9, y + 0.15, 7.35, 0.55, cost, size=13, color=GRAPHITE, space_after=0, line=1.2)
-    y += 0.87
-
-text(s, 0.72, 6.05, 11.9, 0.5,
-     "The cost is not the message. It is the five minutes every time, and the record nobody has afterwards.",
-     size=16.5, color=EMBER, bold=True, font=HEAD)
-
-notes(s, "This slide is for nodding along to. Say each workaround in the flat voice of somebody who has done it. "
-         "The line at the bottom is the one to leave in the room: the loss is time and a missing record, not "
-         "just inconvenience.")
-
-# ================================================================ 4 · the idea
-s = slide()
-headline(s, "You already own the network.", kicker="the idea", size=32)
-
-text(s, 0.72, 2.3, 6.0, 1.1,
-     "Every laptop in the room has a Bluetooth radio. Lantern makes one machine the room, and everybody else "
-     "joins it \u2014 no router, no SIM, no sign-up, no app store, no administrator.",
-     size=16, color=GRAPHITE, line=1.3)
-text(s, 0.72, 3.4, 6.0, 0.6,
-     "About twenty seconds from opening the app to a message in somebody else's window.",
-     size=17, color=MIDNIGHT, bold=True, font=HEAD, line=1.25)
-
-facts = [
-    ("~10 m", "one room. The range is the whole footprint, which is the point"),
-    ("13 frames", "a wire protocol we wrote ourselves, built for messages and files"),
-    ("0", "accounts, servers, licences, or things to plug in"),
-]
-
-y = 4.2
-for big, small in facts:
-    card(s, 0.72, y, 6.0, 0.74)
-    text(s, 1.0, y + 0.2, 1.5, 0.4, big, size=16.5, color=EMBER, bold=True, font=HEAD, space_after=0)
-    text(s, 2.5, y + 0.24, 4.1, 0.4, small, size=12.5, color=GRAPHITE, space_after=0)
-    y += 0.84
-
-# the picture of it: one host, three clients
-box = card(s, 7.15, 2.3, 5.45, 4.25, fill=MIDNIGHT, line=MIDNIGHT)
-text(s, 7.55, 2.6, 4.6, 0.4, "ONE HOST, EVERYONE NEARBY", size=11.5, color=AMBER, bold=True, font=HEAD)
-
-host = card(s, 7.55, 3.1, 4.6, 0.66, fill=HARBOR, line=HARBOR)
-text(s, 7.75, 3.24, 4.2, 0.4, "Laptop A  \u2014  runs the room", size=13.5, color=WHITE, bold=True, font=HEAD, space_after=0)
-
-for i, name in enumerate(["Laptop B", "Laptop C", "Laptop D"]):
-    card(s, 7.55, 4.05 + i * 0.72, 4.6, 0.56, fill=WHITE, line=MIST)
-    text(s, 7.75, 4.19 + i * 0.72, 4.2, 0.32, "%s  \u2014  scans, joins, picks a room" % name, size=12, color=GRAPHITE, space_after=0)
-
-notes(s, "The idea in one line: the laptops are the infrastructure. Say 'zero infrastructure' out loud and let "
-         "the buyers translate it - nothing to buy, nothing to administer, nothing for the IT department to "
-         "object to. The right-hand picture is deliberately boring: one hub, everyone else a client. That is "
-         "why it works on a machine nobody configured.")
-
-# ================================================================ 5 · the product
-s = slide()
-headline(s, "One window. Where you are, what is being said, who is here.", kicker="the product", size=27)
-
-picture(s, "shot_chat_card.png", 0.72, 1.95, h=4.72)
-
-columns = [
-    ("ROOMS", "The host makes them, renames them, closes them. Everyone else picks one and talks."),
-    ("CONVERSATION", "Sender's mark, the time, then what they meant - words with weight, a photo, a file."),
-    ("WHO IS HERE", "Host and clients listed apart, each with a mark saying they are still with you."),
-]
-
-y = 2.05
-for title, body in columns:
-    chip(s, 7.75, y, 2.3, title)
-    text(s, 7.75, y + 0.44, 4.75, 0.9, body, size=13.5, color=GRAPHITE, line=1.28)
-    y += 1.55
-
-text(s, 0.72, 6.75, 11.9, 0.35,
-     "Every pixel above is the running program, captured off the window itself.",
-     size=12.5, color=HAZE)
-
-notes(s, "One sentence per column. Rooms on the left - the host makes them, renames them, closes them. The "
-         "middle is the conversation, with each sender's mark, the time, and whatever they sent - words, a "
-         "photo, a file. On the right, who is actually in the room with you, host and clients separated. "
-         "Nothing here is hidden in a menu, because a room you cannot read is a room you cannot run.")
-
-# ================================================================ 6 · formatting
-s = slide()
-headline(s, "\u201cMeet at the trailhead in ten\u201d\nshould not look like \u201cok\u201d.", kicker="messages that carry their own urgency", size=28, lines=2)
-
-bullets(s, 0.72, 2.75, 6.1, [
-    "Bold, italic, underline, three sizes, eight inks | the emphasis you would use with your voice",
-    "It travels with the message | not as a screenshot - styling is part of the protocol, one run per stretch of the sentence",
-    "Both machines see the same thing | and an older build still reads the words, because a message with no styling carries no styling",
-    "The tools are in the box | one keystroke, and the tool shows the size and ink it is about to give",
-], size=15.5, gap=14)
-
-picture(s, "crop_format_card.png", 7.0, 2.75, w=5.6)
-
-notes(s, "This is the slide that makes people smile, because every one of them has typed something urgent in "
-         "lower case and watched it read as shrug. The technical point matters commercially: the styling is on "
-         "the wire, so the room sees what the sender meant - and the protocol degrades politely instead of "
-         "breaking when somebody has an older build.")
-
-# ================================================================ 7 · sharing
-s = slide()
-headline(s, "The photo, the form, the plan \u2014\nin the same breath as the sentence.", kicker="pictures and files", size=28, lines=2)
-
-bullets(s, 0.72, 2.7, 6.1, [
-    "Pictures up to 5 MB, inline | a thumbnail in the transcript; double-click it and it opens full size to zoom",
-    "Any file up to 512 MB | 8 KiB chunks with back-pressure, so a fast sender cannot drown a slow receiver",
-    "Progress you can read aloud | \u201creceiving risk-assessment.pdf 34% \u2014 1.7 MB of 5.0 MB\u201d",
-    "The receiver chooses the folder | and incoming bytes go to disk as they arrive, not into memory",
-    "Join or leave any time | a person who walks out of range does not stop the room; it says so, plainly",
-], size=15.5, gap=13)
-
-picture(s, "crop_share_card.png", 7.05, 3.05, w=5.55)
-
-notes(s, "Concrete beats abstract here: name the file, read the progress line out loud. Then the trust line - a "
-         "file shared in a room exists on the machines in that room and nowhere else, which is the sentence a "
-         "school or a clinic actually needs to hear.")
-
-# ================================================================ 8 · trust
-s = slide()
-headline(s, "The network is the room.", kicker="privacy, by construction", size=32)
-
-items = [
-    ("Nothing to sign up to", "a nickname. No phone number, no email, no password to forget or leak."),
-    ("Nothing in the cloud", "no server, no workspace, no tenant, no analytics, no vendor holding the log."),
-    ("Nothing kept", "chat history is never written to disk. What is stored is room names, not what people said."),
-    ("Nothing to breach centrally", "there is no centre. The only traffic is between the machines in the room."),
+steps = [
+    ("1", "One person presses Start.", "That laptop holds the list of rooms and passes everything on to everybody else."),
+    ("2", "Everyone else presses Scan.", "The room appears on their screen. They click it. No password, no invitation, no code to read out."),
+    ("3", "The radios do the rest.", "Messages, photos and files go laptop to laptop over Bluetooth - the chip that is already in every machine."),
 ]
 
 y = 2.4
-for title, body in items:
-    card(s, 0.72, y, 7.6, 0.92)
-    text(s, 1.02, y + 0.2, 3.2, 0.4, title, size=15, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
-    text(s, 4.25, y + 0.14, 3.95, 0.66, body, size=12, color=GRAPHITE, space_after=0, line=1.22)
-    y += 1.02
+for n, title, body in steps:
+    card(s, 0.72, y, 6.25, 1.02)
+    text(s, 0.98, y + 0.28, 0.4, 0.4, n, size=17, color=AMBER, bold=True, font=HEAD, space_after=0)
+    text(s, 1.5, y + 0.16, 5.3, 0.4, title, size=15.5, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
+    text(s, 1.5, y + 0.55, 5.3, 0.45, body, size=12.5, color=GRAPHITE, space_after=0, line=1.2)
+    y += 1.12
 
-card(s, 8.55, 2.4, 4.05, 2.6)
-text(s, 8.85, 2.65, 3.5, 0.5, "Said plainly", size=13, color=EMBER, bold=True, font=HEAD)
-text(s, 8.85, 3.15, 3.5, 1.7,
-     "The gate today is Windows pairing: a machine that is paired and knows the service can join. "
-     "Authenticated sessions and an encrypted channel are the first two items of v2.1.",
-     size=12.5, color=GRAPHITE, line=1.3)
+card(s, 7.35, 2.4, 5.25, 3.5, fill=MIDNIGHT, line=MIDNIGHT)
+text(s, 7.7, 2.68, 4.6, 0.35, "ONE HOST, EVERYONE NEARBY", size=11.5, color=AMBER, bold=True, font=HEAD)
+card(s, 7.7, 3.15, 4.55, 0.6, fill=HARBOR, line=HARBOR)
+text(s, 7.9, 3.28, 4.2, 0.35, "Laptop A  \u2014  runs the room", size=13, color=WHITE, bold=True, font=HEAD, space_after=0)
+for i, name in enumerate(["Laptop B", "Laptop C", "Laptop D"]):
+    card(s, 7.7, 3.95 + i * 0.62, 4.55, 0.5, fill=WHITE, line=MIST)
+    text(s, 7.9, 4.06 + i * 0.62, 4.2, 0.32, "%s  \u2014  scans, joins, talks" % name, size=12, color=GRAPHITE, space_after=0)
 
-text(s, 0.72, 6.45, 11.9, 0.4,
-     "For a classroom, a clinic or a field team, that is not a limitation list - it is the feature list.",
-     size=16.5, color=MIDNIGHT, bold=True, font=HEAD)
+card(s, 7.35, 6.05, 5.25, 0.82, fill=WASH, line=WASH)
+text(s, 7.65, 6.2, 4.7, 0.6,
+     "There is no server anywhere else. Nothing is stored in a cloud. The only place your words go is the other laptops in the room.",
+     size=12, color=EMBER, line=1.25, space_after=0)
 
-notes(s, "Be scrupulous here, because this is where credibility is won or lost. What we claim is locality and "
-         "non-retention - both true, both architectural. What we do not claim is encryption: pairing is the "
-         "gate today, and the encrypted channel is first on the roadmap. Saying it in front of them is why "
-         "they believe the rest.")
+footer(s, 4)
+notes(s, "Sixty seconds, and no jargon - the audience is not technical. Say 'the chip that is already in every "
+         "machine' rather than naming the radio standard. If somebody asks how it avoids two machines both "
+         "shouting, the answer is on the appendix slide, not here: one laptop is in charge and the others only "
+         "speak to it.")
 
-# ================================================================ 9 · who it is for
+# ================================================================ 5 · how we designed it: the plan
 s = slide()
-headline(s, "Who we are selling to", kicker="five rooms that already exist", size=32)
+headline(s, "We planned a demo every week,\nand never planned a week without one.", kicker="how we designed it", size=29, lines=2)
 
-rows = [
-    [("Segment", MIDNIGHT, True, None), ("The moment", GRAPHITE, False, None), ("What they send", GRAPHITE, False, None)],
-    ["Education", "the Wi-Fi dies mid-lesson; a class on a hillside with no signal", "instructions, a photo of the board, the permission form"],
-    ["Outdoor & field programmes", "no signal at the trailhead, the survey site, the base camp", "head counts, weather calls, route photos, a risk assessment"],
-    ["Events & venues", "a hall with four hundred people and a network that cannot cope", "run-of-show changes, volunteer call-outs, floor plans"],
-    ["Care & clinical training", "corridors and wards where Wi-Fi is banned, absent or not trusted", "drill notes, equipment lists, safeguarding prompts"],
-    ["Industrial & retail floors", "cold stores, plant rooms, loading bays: no coverage by design", "checklists, incident photos, parts lists"],
-]
-
-table(s, 0.72, 2.4, 11.9, rows, [3.2, 4.6, 4.1], size=12.5, row_h=0.66)
-
-text(s, 0.72, 6.45, 11.9, 0.4,
-     "All five buy the same thing: a room that works when the building's network does not.",
-     size=15.5, color=EMBER, bold=True, font=HEAD)
-
-notes(s, "Pick one segment and go one level deeper live - the one your audience recognises. Ask them which of "
-         "the five they are, in the room, right now. Every row is the same product; what changes is the "
-         "sentence they need to send and who is allowed to be in the room.")
-
-# ================================================================ 10 · why not just...
-s = slide()
-headline(s, "Why not just use what you have?", kicker="the field", size=32)
-
-rows = [
-    ["", "Works with\nno internet", "No accounts", "Group chat\nin rooms", "Sends any file", "Windows\nlaptop", "Nothing to\nadminister"],
-    ["WhatsApp / Messenger"] + [yes(False), yes(False), yes(True), yes(True), yes(True), yes(False)],
-    ["Slack / Teams"] + [yes(False), yes(False), yes(True), yes(True), yes(True), yes(False)],
-    ["AirDrop / file drop"] + [yes(True), yes(True), yes(False), yes(True), yes(True), yes(True)],
-    ["Push-to-talk (Zello)"] + [yes(False), yes(False), yes(False), yes(False), yes(True), yes(False)],
-    ["Mesh messengers"] + [yes(True), yes(True), yes(False), yes(False), yes(False), yes(True)],
-    [("Lantern", MIDNIGHT, True, WASH)] + [("\u2713", EMBER, True, WASH), ("\u2713", EMBER, True, WASH), ("\u2713", EMBER, True, WASH), ("\u2713", EMBER, True, WASH), ("\u2713", EMBER, True, WASH), ("\u2713", EMBER, True, WASH)],
-]
-
-table(s, 0.72, 2.35, 11.9, rows, [2.9, 1.62, 1.5, 1.62, 1.6, 1.36, 1.3], size=12, row_h=0.5)
-
-text(s, 0.72, 6.35, 11.9, 0.45,
-     "Nothing else on that list is a group room, on a laptop you already have, with nothing to set up.",
-     size=16.5, color=MIDNIGHT, bold=True, font=HEAD)
-
-notes(s, "Answer the objection before it is asked. Chat apps need the internet. File drop is one-to-one and is "
-         "not a conversation. Push-to-talk is audio only and internet-bound. Mesh tools are admirable but "
-         "phone-first, slow and demanding of the person using them. We are not beating them at their game; we "
-         "are the only thing that fits a room of laptops. If somebody challenges a cell, agree with the nuance - "
-         "the shape of the row is what sells.")
-
-# ================================================================ 11 · proof
-s = slide()
-headline(s, "Built to be handed over and forgotten about.", kicker="why it can be trusted in the field", size=30)
-
-items = [
-    ("850", "automated tests \u2014 and they need no radio, no second laptop and no booked lab, because a loopback transport stands in behind the same interfaces"),
-    ("0", "compiler warnings, as a group rule rather than an aspiration"),
-    ("13", "frames of our own protocol, on a length-prefixed codec that survives bytes arriving one at a time"),
-    ("atomic", "room storage: a new list is written to a temporary file and moved into place, so a power cut leaves the last good rooms"),
-    ("signed", "end-to-end checklists on paper, closed out by somebody who did not write the code"),
-]
-
-y = 2.45
-for big, body in items:
-    card(s, 0.72, y, 11.9, 0.72)
-    text(s, 1.0, y + 0.2, 1.5, 0.4, big, size=15.5, color=EMBER, bold=True, font=HEAD, space_after=0)
-    text(s, 2.6, y + 0.19, 9.7, 0.45, body, size=13, color=GRAPHITE, space_after=0, line=1.2)
-    y += 0.82
-
-text(s, 0.72, 6.6, 11.9, 0.4,
-     "A teacher should be able to open this, run it, and never think about how it works.",
-     size=16, color=MIDNIGHT, bold=True, font=HEAD)
-
-notes(s, "For the procurement-shaped people in the room, quality is not pride, it is risk. Two lines to say: "
-         "the tests do not need the hardware, so the behaviour they protect is the behaviour you will see on a "
-         "hillside; and the one hard thing in this class of product - a byte stream that arrives in pieces - is "
-         "engineered rather than hoped at.")
-
-# ================================================================ 12 · the demo
-s = slide()
-headline(s, "Three minutes. Two laptops. No network.", kicker="watch it", size=32)
-
-steps = [
-    ("1", "Laptop A", "Open Lantern. Type a nickname. Start server. The status dot comes up."),
-    ("2", "Laptop B", "Scan. Laptop A appears. Join. The host's rooms appear; pick \u201cTrailhead\u201d."),
-    ("3", "Together", "A sends a large bold line. B sends a photo. A sends a 2.3 MB PDF and everybody reads the progress."),
-    ("4", "The walk", "Carry B out of range. B says the connection was lost \u2014 no spinner, no mystery. Walk back and rejoin."),
-    ("5", "The room", "Rename a room. Close a room. The rail remembers, because the host owns the list."),
-]
-
-y = 2.35
-for n, who, what in steps:
-    card(s, 0.72, y, 8.3, 0.75)
-    text(s, 0.95, y + 0.2, 0.4, 0.4, n, size=15.5, color=AMBER, bold=True, font=HEAD, space_after=0)
-    text(s, 1.45, y + 0.21, 1.7, 0.4, who, size=13.5, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
-    text(s, 3.25, y + 0.22, 5.6, 0.45, what, size=12.5, color=GRAPHITE, space_after=0, line=1.15)
-    y += 0.84
-
-card(s, 9.25, 2.35, 3.35, 3.5)
-text(s, 9.55, 2.6, 2.8, 0.4, "If the room fights us", size=13.5, color=EMBER, bold=True, font=HEAD)
-text(s, 9.55, 3.1, 2.8, 2.5,
-     "Both halves of the same machine, over the loopback transport: the identical windows, the identical "
-     "protocol, no radio at all.\n\nThe fallback has been run in the automated tests since the day it was "
-     "written, which is the only reason it is worth promising.",
-     size=12.5, color=GRAPHITE, line=1.3)
-
-notes(s, "Rehearse this with the actual laptops and the actual pairing. Step four is the moment that sells - the "
-         "app saying plainly that a person left, rather than going quiet. If the radio fails, run the fallback "
-         "without apology; the point of the demo is the behaviour, not the spectrum.")
-
-# ================================================================ 13 · limits
-s = slide()
-headline(s, "Limits, said plainly.", kicker="what it is not", size=32)
-
-bullets(s, 0.72, 2.45, 6.1, [
-    "Range is a room | about ten metres. Lantern is deliberately not a wide-area network",
-    "The host is the hub | if the host laptop sleeps or walks off, the room stops. It says so and lets you restart",
-    "Bluetooth is not fibre | a photo is seconds; a twenty-megabyte video is minutes, so send the message, not the movie",
-    "Pairing is Windows' job | Lantern will not pair, prompt or repair a broken pairing",
-    "No Lantern-side encryption yet | the gate is pairing. This is the first thing on the roadmap, not a footnote",
-    "Windows today | Windows 10 and 11. Android comes later, and is on the list",
-], size=14.5, gap=11)
-
-card(s, 7.15, 2.45, 5.45, 3.6, fill=WASH, line=WASH)
-text(s, 7.5, 2.8, 4.8, 0.5, "Why a pitch has a limits slide", size=15, color=EMBER, bold=True, font=HEAD)
-text(s, 7.5, 3.4, 4.8, 2.4,
-     "Because a limitation you find out about on a hillside costs you the room, and a limitation we tell you "
-     "about costs us nothing but honesty.\n\nIt also tells you what we think this is: not a messaging app that "
-     "sometimes works offline. A local room that works on purpose, and does one thing properly.",
-     size=13, color=GRAPHITE, line=1.35)
-
-notes(s, "Do not rush this and do not apologise in it. Naming the range, the host dependency and the bandwidth "
-         "shows we know the product; naming the encryption gap shows we know the difference between local and "
-         "secure. Then hand straight to the roadmap slide, which is the same list with dates on it.")
-
-# ================================================================ 14 · roadmap
-s = slide()
-headline(s, "What happens next", kicker="roadmap", size=32)
-
-lanes = [
-    ("NOW  \u00b7  v2.1", ["Authenticated pairing", "Encrypted channel between host and client", "Reconnect: what happens when a client drops, said properly"]),
-    ("NEXT  \u00b7  v2.2", ["Offline queue \u2014 the messages you missed out of range", "Search inside a room's session", "Larger transfers with resume"]),
-    ("LATER  \u00b7  v2.3+", ["Room templates and roles for organisations", "Portable host on a USB stick for machines you may not install on", "Android client"]),
+weeks = [
+    ("Week 1", "A window that opens", "The shell, and the rules about what a message may contain"),
+    ("Week 2", "Two windows chat", "The chat itself, over a pretend radio"),
+    ("Week 3", "Rooms stay", "Rooms survive closing the app; the list updates live"),
+    ("Week 4", "Real Bluetooth", "The pretend radio is swapped for a real one"),
+    ("Week 5", "Photos, files, sound", "A picture inline, a file with progress, a beep when something lands"),
+    ("Week 6", "Walk it, then ship it", "Every use case walked through end to end, version 1.0 tagged"),
 ]
 
 x = 0.72
-for title, items in lanes:
-    card(s, x, 2.4, 3.83, 3.15, fill=WHITE)
-    text(s, x + 0.3, 2.7, 3.2, 0.35, title, size=12.5, color=EMBER, bold=True, font=HEAD)
-    rule = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x + 0.3), Inches(3.12), Inches(0.7), Inches(0.05))
-    rule.fill.solid()
-    rule.fill.fore_color.rgb = AMBER
-    rule.line.fill.background()
-    rule.shadow.inherit = False
+for week, title, body in weeks:
+    card(s, x, 2.4, 1.92, 2.3)
+    text(s, x + 0.18, 2.62, 1.6, 0.3, week.upper(), size=10.5, color=EMBER, bold=True, font=HEAD, space_after=0)
+    text(s, x + 0.18, 2.98, 1.6, 0.6, title, size=13.5, color=MIDNIGHT, bold=True, font=HEAD, line=1.1, space_after=0)
+    text(s, x + 0.18, 3.72, 1.6, 0.9, body, size=10.5, color=GRAPHITE, line=1.2, space_after=0)
+    x += 2.02
 
-    y = 3.35
-    for item in items:
-        text(s, x + 0.3, y, 3.25, 0.8, item, size=13, color=GRAPHITE, line=1.25, space_after=0)
-        y += 0.78
+items = [
+    ("One owner, one backup", "every module had a person who drove it and a second who could finish it"),
+    ("Done means tested by someone else", "the person who wrote it was never the person who signed it off"),
+    ("No warnings allowed", "the build refuses to be untidy, so problems stay visible"),
+    ("Every task leaves a note", "a page saying how the thing is used, written by whoever built it"),
+]
 
-    x += 4.03
+x = 0.72
+for title, body in items:
+    card(s, x, 5.0, 2.9, 1.45)
+    text(s, x + 0.22, 5.2, 2.5, 0.44, title, size=13, color=MIDNIGHT, bold=True, font=HEAD, space_after=0, line=1.1)
+    text(s, x + 0.22, 5.7, 2.5, 0.6, body, size=11, color=GRAPHITE, line=1.2, space_after=0)
+    x += 3.02
 
-text(s, 0.72, 6.35, 11.9, 0.45,
-     "In that order because security comes before convenience, and convenience comes before platforms.",
+footer(s, 5)
+notes(s, "Sixty seconds. The point is not the individual weeks; it is that the plan was made of things you could "
+         "see working, so the group could never be three weeks into a mystery. Name who owned what if the class "
+         "has not heard it yet - the owners are in the group contract, one driver and one backup per module.")
+
+# ================================================================ 6 · the design decision that mattered
+s = slide()
+headline(s, "We built the whole program twice.\nThe second time, only the wires changed.", kicker="how we designed it \u2014 the decision that mattered", size=28, lines=2)
+
+card(s, 0.72, 2.5, 11.9, 1.5, fill=WASH, line=WASH)
+text(s, 1.05, 2.72, 11.2, 1.1,
+     "The risky part was the radio, so we refused to build anything on top of it. Every part of the app that "
+     "needs to send something was written against a simple agreement - 'send this, receive that' - and we built a "
+     "pretend radio behind it. Two weeks later the chat was finished and tested, and no Bluetooth had been touched.",
+     size=15, color=GRAPHITE, line=1.35)
+
+choices = [
+    ("One laptop in charge, not everyone talking to everyone",
+     "a room with an owner is a room where everybody sees the same list"),
+    ("We wrote our own message format",
+     "so a message could carry bold text, a picture or half a file, and be checked on arrival"),
+    ("A big file goes over in small pieces",
+     "and the sender waits when the receiver is full, so nothing is dropped and progress can be shown"),
+    ("The look of the window was designed before it was built",
+     "paper first, then the real thing, measured pixel by pixel against the drawing"),
+]
+
+y = 4.35
+for title, body in choices:
+    text(s, 0.72, y, 6.0, 0.35, title, size=13.5, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
+    text(s, 6.95, y + 0.02, 5.65, 0.4, body, size=13, color=GRAPHITE, space_after=0)
+    y += 0.55
+
+footer(s, 6)
+notes(s, "Sixty seconds. This is the slide the guidelines ask for - how the team went about designing - and the "
+         "pretend radio is the answer. Say what it bought in plain words: the scary part arrived last, into a "
+         "program that already worked, so the bugs that were left had nowhere to hide.")
+
+# ================================================================ 7 · the demo
+s = slide()
+headline(s, "Now watch it.", kicker="the demonstration \u2014 about three minutes", size=34)
+
+steps = [
+    ("Two laptops", "Laptop A starts the room. Laptop B scans, sees it, joins. Nothing installed, nothing configured."),
+    ("Say it loudly", "A message in large bold text - and the same message arrives reading exactly the same."),
+    ("Hand something over", "A photo from B, then a multi-megabyte document from A, with progress in plain words."),
+    ("Walk away", "Carry B out of range. The room says so in a second. Walk back and rejoin."),
+]
+
+y = 2.1
+for n, (title, body) in enumerate(steps, start=1):
+    card(s, 0.72, y, 5.75, 0.9)
+    text(s, 0.96, y + 0.25, 0.4, 0.4, str(n), size=16, color=AMBER, bold=True, font=HEAD, space_after=0)
+    text(s, 1.42, y + 0.13, 4.9, 0.4, title, size=14.5, color=MIDNIGHT, bold=True, font=HEAD, space_after=0)
+    text(s, 1.42, y + 0.49, 4.9, 0.45, body, size=11.5, color=GRAPHITE, space_after=0, line=1.2)
+    y += 0.99
+
+picture(s, "shot_chat_card.png", 6.85, 2.1, w=5.78)
+text(s, 6.85, 6.32, 5.78, 0.35, "What the room looks like on the other laptop.", size=11, color=HAZE)
+
+text(s, 0.72, 6.12, 5.75, 0.85,
+     "If the wireless fights us, both halves run on one laptop over the same stand-in radio the tests use: "
+     "identical windows, no signal involved. Both machines are paired before we stand up.",
+     size=11.5, color=GRAPHITE, line=1.25)
+
+footer(s, 7)
+notes(s, "Three minutes, and the demo is the middle of the presentation, not an afterthought. The driver says "
+         "nothing while clicking; the speaker narrates one sentence per step and then stops to let the screen "
+         "prove it. Step four is the moment people remember - do it slowly, and read the line the window says "
+         "out loud. Full words and timings are in presentation-script.md.")
+
+# ================================================================ 8 · the best features
+s = slide()
+headline(s, "The parts we are most proud of", kicker="what we would show a friend first", size=31)
+
+picture(s, "crop_format_card.png", 0.72, 2.1, w=5.6)
+text(s, 0.72, 5.3, 5.6, 0.4, "A message that carries its own urgency", size=15.5, color=MIDNIGHT, bold=True, font=HEAD)
+text(s, 0.72, 5.78, 5.6, 0.75,
+     "Bold, sizes, colours and emoji are not a picture of text. They travel inside the message, so every laptop in "
+     "the room shows what the sender meant.", size=12.5, color=GRAPHITE, line=1.25)
+
+picture(s, "crop_share_card.png", 7.02, 2.1, w=5.6)
+text(s, 7.02, 5.3, 5.6, 0.4, "A file that behaves like something you hand over", size=15.5, color=MIDNIGHT, bold=True, font=HEAD)
+text(s, 7.02, 5.78, 5.6, 0.75,
+     "It arrives as a card with a save button, and the transfer says how far it has got: 34%, one point seven of "
+     "five megabytes.", size=12.5, color=GRAPHITE, line=1.25)
+
+footer(s, 8)
+notes(s, "Fifty seconds, two things only. Both are on screen, so do not read the captions aloud - explain the "
+         "decision behind each. The first: emphasis is part of the message, which is why the two windows agree. "
+         "The second: a file is an event in the conversation, with a beginning, a progress line and a save button, "
+         "which is why you can trust it in the middle of a job.")
+
+# ================================================================ 9 · the lesson
+s = slide()
+headline(s, "Make the part you can test,\nthen plug the hard part in.", kicker="the most important thing we learned", size=29, lines=2)
+
+text(s, 0.72, 2.45, 6.1, 2.6,
+     "The radio was the part we could not control: pairing that behaves differently on every machine, a signal "
+     "that changes when somebody walks off, a partner device that is switched off in the lab.\n\nSo we did not "
+     "build on it. We built a stand-in we did control, and put the whole program on top of that. By the time real "
+     "Bluetooth arrived, every bug that was left had to be about the radio.\n\nThat one decision is the reason we "
+     "had a working demo instead of a hopeful one.",
+     size=14.5, color=GRAPHITE, line=1.32, space_after=10)
+
+card(s, 7.15, 2.45, 5.45, 1.85)
+text(s, 7.45, 2.68, 4.9, 0.35, "WE WOULD DO AGAIN", size=11.5, color=EMBER, bold=True, font=HEAD)
+text(s, 7.45, 3.12, 4.9, 1.1,
+     "Write the test before the behaviour. Show something working every week. Keep tasks small enough to finish "
+     "in a sitting. Let someone else be the one who says it works.",
+     size=13, color=GRAPHITE, line=1.3)
+
+card(s, 7.15, 4.45, 5.45, 1.85)
+text(s, 7.45, 4.68, 4.9, 0.35, "WE WOULD DO EARLIER", size=11.5, color=EMBER, bold=True, font=HEAD)
+text(s, 7.45, 5.12, 4.9, 1.1,
+     "Two real laptops on a real table in week one, not week five: assumptions survived far too long. And one "
+     "written page, agreed first, about exactly what goes over the air.",
+     size=13, color=GRAPHITE, line=1.3)
+
+text(s, 0.72, 6.4, 11.9, 0.4,
+     "If we started over, we would keep the plan and change the order: the risky thing goes last, on purpose.",
      size=15.5, color=MIDNIGHT, bold=True, font=HEAD)
 
-notes(s, "The sequence is the argument: fix trust first, then make it forgiving, then widen the reach. If a "
-         "customer's blocker is encryption, say plainly that v2.1 is where it lands and offer them a say in "
-         "what 'done' means for their procurement.")
+footer(s, 9)
+notes(s, "Seventy seconds - this is the slide the guidelines specifically ask for, so do not rush it. Tell it as a "
+         "story, not a moral. Two concrete details are worth having ready: which assumptions survived into week "
+         "five, and what the two windows disagreed about before the written page existed. Finish on the last line "
+         "and pause.")
 
-# ================================================================ 15 · the ask
+# ================================================================ 10 · limits and what comes next
 s = slide()
-headline(s, "What we are asking for", kicker="the pilot", size=32)
+headline(s, "What it is not, and what happens next", kicker="being straight about it", size=31)
 
-card(s, 0.72, 2.45, 6.1, 3.2)
-text(s, 1.05, 2.75, 5.4, 0.4, "Three pilots, eight weeks", size=17, color=MIDNIGHT, bold=True, font=HEAD)
-bullets(s, 1.05, 3.4, 5.4, [
-    "Two classrooms, one field or events programme",
-    "We install, we stand in the corner, we stay out of the way",
-    "We want the two things that break, and the sentence you wish you could send",
-    "You get a build tuned to your room, fixes inside the week, and a training call",
-], size=14.5, gap=11)
+card(s, 0.72, 2.3, 5.85, 3.8)
+text(s, 1.02, 2.55, 5.2, 0.35, "IT IS NOT", size=11.5, color=EMBER, bold=True, font=HEAD)
+bullets(s, 1.02, 3.05, 5.2, [
+    "Wide area | about ten metres. It is a room, not a network you can lean on from home",
+    "Independent of the host | if that laptop sleeps or walks off, the room stops until somebody starts it again",
+    "Fast | a photo is seconds, a very large film is minutes, so send the message rather than the movie",
+    "Encrypted by us yet | the door today is the pairing Windows does. A locked channel of our own is first on the list",
+], size=12.5, gap=9)
 
-card(s, 7.15, 2.45, 5.45, 3.2)
-text(s, 7.48, 2.75, 4.8, 0.4, "How it is paid for", size=17, color=MIDNIGHT, bold=True, font=HEAD)
-bullets(s, 7.48, 3.4, 4.8, [
-    "Free | personal use and classrooms, permanently",
-    "Lantern for Sites | one-time licence per site, with updates and support",
-    "Education pricing | by design, not by exception",
-    "No subscription for something that has no server | we cannot meter what we never see",
-], size=14.5, gap=11)
+card(s, 6.75, 2.3, 5.85, 3.8)
+text(s, 7.05, 2.55, 5.2, 0.35, "NEXT", size=11.5, color=EMBER, bold=True, font=HEAD)
+bullets(s, 7.05, 3.05, 5.2, [
+    "A locked channel | words travel unreadable between the laptops in the room",
+    "Coming back | a laptop that wandered out of range gets what it missed",
+    "Find it again | search the conversation you are standing in",
+    "Other devices | a phone version, and a host that runs from a USB stick on a machine you may not install on",
+], size=12.5, gap=9)
 
-text(s, 0.72, 6.1, 11.9, 0.45,
-     "Numbers are agreed per institution. What we would rather agree first is which room.",
-     size=15.5, color=EMBER, bold=True, font=HEAD)
+text(s, 0.72, 6.4, 11.9, 0.4,
+     "We would rather you heard the limits from us than found them on a hillside.",
+     size=15.5, color=MIDNIGHT, bold=True, font=HEAD)
 
-notes(s, "Ask for something small and specific: a room, eight weeks, and the two things that break. Pricing is "
-         "on the slide because buyers need to know it exists, but do not negotiate in the room - the ask is the "
-         "pilot. Close by asking which room they want first, and be quiet until somebody answers.")
+footer(s, 10)
+notes(s, "Forty seconds, brisk and unapologetic. Naming the range, the host dependency and the missing encryption "
+         "is not weakness in front of assessors - it is evidence that the group knows what it built. Put the "
+         "encryption limit and the roadmap on the same breath: it is the first thing we are doing.")
 
-# ================================================================ 16 · close
+# ================================================================ 11 · thank you
 s = slide(MIDNIGHT)
 
 bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(0.16), H)
@@ -677,59 +549,74 @@ bar.fill.fore_color.rgb = AMBER
 bar.line.fill.background()
 bar.shadow.inherit = False
 
-text(s, 0.85, 2.5, 11.0, 1.3, "Lantern. The room talks.", size=48, color=WHITE, bold=True, font=HEAD)
-text(s, 0.85, 3.9, 11.0, 0.6, "v2.0.0 is tagged, installed, and running on the two laptops behind me.", size=19, color=MIST)
-text(s, 0.85, 4.95, 11.0, 0.9,
-     "Which room do we pilot first?",
-     size=22, color=AMBER, bold=True, font=HEAD)
-text(s, 0.85, 6.7, 11.0, 0.4, "Lantern  \u00b7  C# / Windows Forms / .NET 10  \u00b7  Bluetooth RFCOMM  \u00b7  no accounts, no cloud", size=12, color=HAZE)
-
-notes(s, "Four words, then the question. Let the silence do the work - the first person to name a room is the "
-         "pilot.")
-
-# ================================================================ 17 · appendix: how it works
-s = slide()
-headline(s, "Appendix \u2014 how it works, in one slide", kicker="for the technical question", size=28)
+text(s, 0.85, 1.9, 11.0, 1.2, "Lantern. The room talks.", size=46, color=WHITE, bold=True, font=HEAD)
+text(s, 0.85, 3.15, 11.4, 0.5, "It is on the table. Come and join a room and try to break it.", size=18, color=MIST)
 
 rows = [
-    ["Layer", "What it is", "Why it matters to you"],
-    ["UI", "Three windows over one shared chat body. Talks only to an interface, never to a socket.", "The behaviour you see is testable without any hardware at all"],
-    ["Core", "The engine: who is in which room, what gets relayed, what is refused and why.", "Rules live in one place, so the answer is the same on every machine"],
-    ["Domain", "Messages, rooms, people, and the rules in them: 16-character nicknames, 500-character messages, 5 MB pictures.", "Nothing has to agree twice about what is allowed"],
-    ["Storage", "Rooms and known hosts as JSON under the user's local app data, written atomically.", "A power cut cannot lose the room list"],
-    ["Transport", "A 13-frame protocol over Bluetooth RFCOMM, and a loopback twin behind the same two interfaces.", "The tests and the field run the same code path"],
+    ("Haitao Yang", "the windows: what you see, and how it behaves"),
+    ("Okechukwu Ebogu", "the chat itself: messages, rooms, people and their rules"),
+    ("Julia Ferreira Moraes Welerson", "what the app remembers: rooms on disk, release checks"),
+    ("Victory Oleru", "the wireless: how things cross the room, files included"),
 ]
 
-table(s, 0.72, 2.35, 11.9, rows, [1.6, 5.6, 4.7], size=12, row_h=0.62)
+y = 4.2
+for name, what in rows:
+    text(s, 0.85, y, 4.2, 0.35, name, size=14.5, color=WHITE, bold=True, font=HEAD, space_after=0)
+    text(s, 5.15, y + 0.02, 7.2, 0.35, what, size=13.5, color=HAZE, space_after=0)
+    y += 0.5
 
-text(s, 0.72, 6.5, 11.9, 0.4,
-     "Everything above runs in one folder: Lantern.exe, no installer, no service, nothing registered.",
-     size=14, color=GRAPHITE)
+text(s, 0.85, 6.5, 11.0, 0.4, "Thank you. Questions?", size=16, color=AMBER, bold=True, font=HEAD)
 
-notes(s, "Keep this slide for the person at the back who wants to know how it is built. The line that matters: "
-         "the same code path runs under test and over the radio, which is why 850 tests tell you something "
-         "about a hillside.")
+footer(s, 11)
+notes(s, "Twenty seconds. Say thank you, then go and stand by the laptops - the best ending for this project is a "
+         "classmate joining a room and sending something. If a question needs detail you cannot answer on your feet, "
+         "say who owns that part rather than guessing: the four lines on this slide are also the answer to 'who "
+         "did what'.")
 
-# ================================================================ 18 · appendix: numbers
+# ================================================================ 12 · appendix: under the hood, in plain words
 s = slide()
-headline(s, "Appendix \u2014 the numbers we would stand behind", kicker="evidence", size=28)
+headline(s, "Appendix \u2014 under the hood, in plain words", kicker="for questions, not for presenting", size=28)
+
+rows = [
+    [("", MIDNIGHT, True, None), ("What we decided", GRAPHITE, False, None), ("What it buys", GRAPHITE, False, None)],
+    ["Who is in charge", "one laptop runs the room; the others only talk to it", "everybody sees the same rooms and the same list of people, all the time"],
+    ["What goes over the air", "a short message format we wrote ourselves, checked on arrival", "a message can carry bold text, a picture, or a piece of a large file"],
+    ["Big files", "small pieces, and the sender waits when the receiver is full", "nothing is quietly lost, and progress can be shown as a percentage"],
+    ["What is kept", "room names only; the conversation itself is never written to disk", "a lost laptop does not hand over what people said in it"],
+    ["How it is tested", "everything runs against a stand-in radio, so the tests need no hardware", "850 checks run on any machine in seconds, with no lab setup"],
+]
+
+table(s, 0.72, 2.3, 11.9, rows, [2.3, 4.8, 4.8], size=12, row_h=0.66)
+
+text(s, 0.72, 6.4, 11.9, 0.4,
+     "No code on any slide: the audience is the class, not the marker.",
+     size=13, color=HAZE)
+
+footer(s, 12)
+notes(s, "Only open this if somebody asks how it works. Every row answers a question in ordinary language; none of "
+         "it needs a term of art. If the question is technical enough to want terminology, answer verbally - the "
+         "slides stay for the class.")
+
+# ================================================================ 13 · appendix: numbers
+s = slide()
+headline(s, "Appendix \u2014 the numbers we would stand behind", kicker="for questions, not for presenting", size=28)
 
 figures = [
-    ("850", "automated tests, no radio required"),
+    ("850", "automatic checks, none of which need a radio"),
     ("0", "compiler warnings, enforced by the build"),
-    ("13", "protocol frame types, ours"),
-    ("8 KiB", "file chunks, with back-pressure"),
-    ("512 MB", "largest file a room will carry"),
+    ("149", "commits over nine weeks, in small pieces"),
+    ("4", "people, each owning one part with a backup on another"),
+    ("512 MB", "largest file the room will carry"),
     ("5 MB", "largest picture in a message"),
-    ("500", "characters in a message \u2014 a face emoji counts as one"),
-    ("~20 s", "from opening the app to a message in another laptop's window"),
+    ("500", "characters in a message - a face counts as one"),
+    ("~20 s", "from opening the app to a message in another laptop"),
 ]
 
-x, y = 0.72, 2.4
+x, y = 0.72, 2.35
 for i, (big, small) in enumerate(figures):
     card(s, x, y, 2.86, 1.6)
-    text(s, x + 0.25, y + 0.25, 2.4, 0.5, big, size=24, color=EMBER, bold=True, font=HEAD, space_after=0)
-    text(s, x + 0.25, y + 0.9, 2.4, 0.6, small, size=12, color=GRAPHITE, line=1.2, space_after=0)
+    text(s, x + 0.25, y + 0.25, 2.4, 0.5, big, size=23, color=EMBER, bold=True, font=HEAD, space_after=0)
+    text(s, x + 0.25, y + 0.88, 2.4, 0.6, small, size=11.5, color=GRAPHITE, line=1.2, space_after=0)
 
     x += 3.02
     if i % 4 == 3:
@@ -737,13 +624,15 @@ for i, (big, small) in enumerate(figures):
         y += 1.78
 
 text(s, 0.72, 6.35, 11.9, 0.45,
-     "And the checks only hardware can close are on paper: two-laptop field tests, walked through and signed.",
-     size=14, color=GRAPHITE)
+     "And the checks that only hardware can close are on paper: two-laptop field tests, walked through and signed "
+     "by somebody who did not write the code.",
+     size=13.5, color=GRAPHITE)
 
-notes(s, "Numbers to hand for questions: how big a file, how many characters, how long a transfer. If asked about "
-         "concurrent clients, answer with what has actually been tested and what has been field-checked, and say "
-         "which is which.")
+footer(s, 13)
+notes(s, "Numbers for the questions at the back: how big, how many, how long. Be exact about which numbers come "
+         "from the automated checks and which come from standing in a corridor with two laptops; if you do not "
+         "know, say who owns that part.")
 
-out = os.path.join(HERE, "Lantern-v2.0.0-pitch.pptx")
+out = os.path.join(HERE, "Lantern-project-presentation.pptx")
 prs.save(out)
-print("wrote", out, len(prs.slides.__iter__.__self__._sldIdLst), "slides")
+print("wrote", out, "%d slides" % len(prs.slides._sldIdLst))
