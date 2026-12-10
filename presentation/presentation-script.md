@@ -287,7 +287,7 @@ on as if nothing had happened, because nothing had.
 | Question | Who | The short answer |
 | --- | --- | --- |
 | Is it secure? Can people read our messages? | Victory | Nothing leaves the room, and nothing is stored anywhere. Today the door is Windows pairing; a locked channel of our own is the first thing on the list. We would rather say that than be asked twice. |
-| How many people can be in a room? | Okechukwu | The rules are written for a normal room - think a dozen, not a thousand. It is a hub, so the honest answer is "as many as one laptop can talk to at once comfortably". |
+| How many people can be in a room? | Okechukwu | Nothing in the program turns anybody away: we put a hundred and fifty members on one laptop and every message reached every one of them. The ceiling is the radio, not the code - Bluetooth lets one laptop talk to seven, and our own field notes record adapters that would not hold three. Then say what a room actually spends: a chat line to twelve people is under three kilobytes of air, while a five-megabyte document to those twelve is sixty megabytes out of one radio. So: a dozen people talking is easy, one big file is where you feel it. |
 | What happens if the host leaves? | Okechukwu | The room stops, and everybody is told. Handing the room to another laptop is on the list, not in it yet. |
 | Why not just use WhatsApp? | Haitao | All of them need the internet, and most of them need accounts. Everything on this table is within five metres of a laptop. That is the gap. |
 | Does it work on phones? | Victory | Not yet. Windows today, Android later. |

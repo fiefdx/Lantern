@@ -513,32 +513,39 @@ notes(s, "Seventy seconds - this is the slide the guidelines specifically ask fo
 s = slide()
 headline(s, "What it is not, and what happens next", kicker="being straight about it", size=31)
 
-card(s, 0.72, 2.3, 5.85, 3.8)
-text(s, 1.02, 2.55, 5.2, 0.35, "IT IS NOT", size=11.5, color=EMBER, bold=True, font=HEAD)
-bullets(s, 1.02, 3.05, 5.2, [
+card(s, 0.72, 2.25, 5.85, 4.0)
+text(s, 1.02, 2.5, 5.2, 0.35, "IT IS NOT", size=11.5, color=EMBER, bold=True, font=HEAD)
+bullets(s, 1.02, 2.98, 5.2, [
     "Wide area | about ten metres. It is a room, not a network you can lean on from home",
     "Independent of the host | if that laptop sleeps or walks off, the room stops until somebody starts it again",
     "Fast | a photo is seconds, a very large film is minutes, so send the message rather than the movie",
+    "For a crowd | we measured a hundred and fifty members on one laptop; the radio allows seven, and some adapters three",
     "Encrypted by us yet | the door today is the pairing Windows does. A locked channel of our own is first on the list",
-], size=12.5, gap=9)
+], size=12, gap=8)
 
-card(s, 6.75, 2.3, 5.85, 3.8)
-text(s, 7.05, 2.55, 5.2, 0.35, "NEXT", size=11.5, color=EMBER, bold=True, font=HEAD)
-bullets(s, 7.05, 3.05, 5.2, [
+card(s, 6.75, 2.25, 5.85, 4.0)
+text(s, 7.05, 2.5, 5.2, 0.35, "NEXT", size=11.5, color=EMBER, bold=True, font=HEAD)
+bullets(s, 7.05, 2.98, 5.2, [
     "A locked channel | words travel unreadable between the laptops in the room",
     "Coming back | a laptop that wandered out of range gets what it missed",
     "Find it again | search the conversation you are standing in",
     "Other devices | a phone version, and a host that runs from a USB stick on a machine you may not install on",
-], size=12.5, gap=9)
+], size=12, gap=8)
 
 text(s, 0.72, 6.4, 11.9, 0.4,
      "We would rather you heard the limits from us than found them on a hillside.",
      size=15.5, color=MIDNIGHT, bold=True, font=HEAD)
 
 footer(s, 10)
-notes(s, "Forty seconds, brisk and unapologetic. Naming the range, the host dependency and the missing encryption "
+notes(s, "Fifty seconds, brisk and unapologetic. Naming the range, the host dependency and the missing encryption "
          "is not weakness in front of assessors - it is evidence that the group knows what it built. Put the "
-         "encryption limit and the roadmap on the same breath: it is the first thing we are doing.")
+         "encryption limit and the roadmap on the same breath: it is the first thing we are doing.\n\n"
+         "The capacity line is measured, not guessed, and it is worth saying slowly: nothing in the program turns "
+         "anybody away - we had a hundred and fifty members on one laptop and every message reached every one of "
+         "them. Bluetooth itself allows one laptop to talk to seven, and our own field notes record adapters that "
+         "would not hold three. Chat is cheap - a line to a room of twelve is under three kilobytes of air. Files "
+         "are what a room actually spends: a five-megabyte document to twelve people is sixty megabytes coming out "
+         "of one radio.")
 
 # ================================================================ 11 · thank you
 s = slide(MIDNIGHT)
