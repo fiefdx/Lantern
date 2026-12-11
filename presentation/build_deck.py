@@ -246,12 +246,11 @@ bar.fill.fore_color.rgb = AMBER
 bar.line.fill.background()
 bar.shadow.inherit = False
 
-chip(s, 0.85, 1.15, 4.4, "PROJECT PRESENTATION  \u00b7  TEN MINUTES  \u00b7  TWO LAPTOPS", fill=HARBOR, ink=MIST)
 text(s, 0.85, 1.95, 11.4, 1.7, "Group chat for the room\nyou are actually in.", size=50, color=WHITE, bold=True, font=HEAD, line=1.02)
 text(s, 0.85, 3.95, 11.0, 0.6, "Lantern  \u00b7  no Wi-Fi, no accounts, no cloud \u2014 just the laptops in the room and the radios in them.",
      size=18, color=MIST)
 text(s, 0.85, 5.1, 11.4, 0.4, TEAM, size=15, color=HAZE, bold=True, font=HEAD)
-text(s, 0.85, 6.3, 11.4, 0.4, "Nothing on these two machines touches the internet. That is the whole point.",
+text(s, 0.85, 6.3, 11.4, 0.4, "Nothing on these machines touches the internet. That is the whole point.",
      size=13.5, color=AMBER, bold=True, font=HEAD)
 
 footer(s, 1)
@@ -400,7 +399,7 @@ choices = [
     ("One laptop in charge, not everyone talking to everyone",
      "a room with an owner is a room where everybody sees the same list"),
     ("We wrote our own message format",
-     "so a message could carry bold text, a picture or half a file, and be checked on arrival"),
+     "so, a message could carry bold text, a picture or half a file, and be checked on arrival"),
     ("A big file goes over in small pieces",
      "and the sender waits when the receiver is full, so nothing is dropped and progress can be shown"),
     ("The look of the window was designed before it was built",
@@ -423,10 +422,10 @@ s = slide()
 headline(s, "Now watch it.", kicker="the demonstration \u2014 about three minutes", size=34)
 
 steps = [
-    ("Two laptops", "Laptop A starts the room. Laptop B scans, sees it, joins. Nothing installed, nothing configured."),
+    ("Three laptops", "Laptop A starts the room. Laptop B and C scans, sees it, joins. Nothing installed, nothing configured."),
     ("Say it loudly", "A message in large bold text - and the same message arrives reading exactly the same."),
-    ("Hand something over", "A photo from B, then a multi-megabyte document from A, with progress in plain words."),
-    ("Walk away", "Carry B out of range. The room says so in a second. Walk back and rejoin."),
+    ("Hand something over", "A photo from B, then a multi-megabyte document from C, with progress in plain words."),
+    ("Walk away", "Laptop B leave the room. The room says so in a second. And can rejoin."),
 ]
 
 y = 2.1
@@ -441,8 +440,7 @@ picture(s, "shot_chat_card.png", 6.85, 2.1, w=5.78)
 text(s, 6.85, 6.32, 5.78, 0.35, "What the room looks like on the other laptop.", size=11, color=HAZE)
 
 text(s, 0.72, 6.12, 5.75, 0.85,
-     "If the wireless fights us, both halves run on one laptop over the same stand-in radio the tests use: "
-     "identical windows, no signal involved. Both machines are paired before we stand up.",
+     "All machines are paired before we stand up.",
      size=11.5, color=GRAPHITE, line=1.25)
 
 footer(s, 7)
@@ -595,10 +593,6 @@ rows = [
 
 table(s, 0.72, 2.3, 11.9, rows, [2.3, 4.8, 4.8], size=12, row_h=0.66)
 
-text(s, 0.72, 6.4, 11.9, 0.4,
-     "No code on any slide: the audience is the class, not the marker.",
-     size=13, color=HAZE)
-
 footer(s, 12)
 notes(s, "Only open this if somebody asks how it works. Every row answers a question in ordinary language; none of "
          "it needs a term of art. If the question is technical enough to want terminology, answer verbally - the "
@@ -629,11 +623,6 @@ for i, (big, small) in enumerate(figures):
     if i % 4 == 3:
         x = 0.72
         y += 1.78
-
-text(s, 0.72, 6.35, 11.9, 0.45,
-     "And the checks that only hardware can close are on paper: two-laptop field tests, walked through and signed "
-     "by somebody who did not write the code.",
-     size=13.5, color=GRAPHITE)
 
 footer(s, 13)
 notes(s, "Numbers for the questions at the back: how big, how many, how long. Be exact about which numbers come "

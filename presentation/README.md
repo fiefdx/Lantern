@@ -53,7 +53,7 @@ here so the rules travel with the thing they govern), and the deck is built to t
 
 | the guidelines ask for | where it is |
 | --- | --- |
-| about ten minutes | eleven slides at 30–70 seconds each, and a demo of 2:45 |
+| about ten minutes | eleven slides at 25–70 seconds each, and a demo of 3:00 on three laptops |
 | what the project is | slides 2 and 3 |
 | how it works | slide 4, in ordinary words and one picture |
 | how the team went about designing it | slides 5 and 6 - the weekly demo plan, owners and backups, and the pretend radio |
@@ -62,6 +62,26 @@ here so the rules travel with the thing they govern), and the deck is built to t
 | every member takes part | four speaking parts and a driver, in the script; the last slide says who owned what |
 | no code, the audience is not technical | no code anywhere, and no jargon either: "pretend radio", not loopback transport |
 | wow them with the best features | the demo's walk-away, and slide 8 |
+
+## The deck was edited by hand once, and what that means
+
+After the deck was first generated it was opened in the office suite and adjusted by hand: the caption pill came
+off the title slide, "two laptops" became "three laptops" throughout the demonstration, the fallback sentence
+came off the demo slide, and two footlines came off the appendix slides.
+
+Two things followed, and both are rules rather than one-off chores:
+
+* **`build_deck.py` is brought back in line in the same commit as the hand edit.** The generator and the file
+  have to describe the same deck, or the next person who runs the generator quietly deletes somebody's work.
+* **The deck is not regenerated after a hand edit.** Regenerating rewrites every shape, and the office suite
+  leaves formatting behind that the generator does not know about - spacing, anchors, what got grouped. The
+  presenter notes that had gone stale were therefore edited *inside* the .pptx with `python-pptx`, notes only,
+  and the file was re-opened afterwards to prove it survived. So: change the words in the generator and
+  regenerate, or change the deck and update the generator - never let the two drift, and never regenerate over
+  somebody's hand without saying so.
+
+The one thing carried over unchanged is a comma nobody asked for: slide 6 reads "so, a message could carry".
+It is in the deck and in the generator, and it is wrong in both. Say the word and both get fixed.
 
 ## Where the screenshots come from
 
