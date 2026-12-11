@@ -12,26 +12,43 @@ Swap them freely - what matters is that all four take part, and that driving the
 0:25  02 What the project is      HAITAO        0:40
 1:05  03 Why we built it          HAITAO        0:40
 1:45  04 How it works             OKECHUKWU     0:45
-2:30  05 How we designed it       JULIA         0:55
-3:25  06 The decision that saved  OKECHUKWU     0:55
-4:20  07 THE DEMO                 VICTORY talks, HAITAO drives   2:45
-7:05  08 What we are proud of     HAITAO        0:45
-7:50  09 The lesson we learned    JULIA         1:10
-9:00  10 Limits and what's next   VICTORY       0:50
-9:50  11 Thank you                VICTORY       0:20
-10:10 end
+2:30  05 How we designed it       JULIA         0:50
+3:20  06 The decision that saved  OKECHUKWU     1:00
+4:20  07 THE DEMO                 VICTORY talks; three operators   3:00
+7:20  08 What we are proud of     HAITAO        0:45
+8:05  09 The lesson we learned    JULIA         1:10
+9:15  10 Limits and what's next   VICTORY       0:50
+10:05 11 Thank you                VICTORY       0:20
+10:25 end
 ```
+
+The demo is three laptops now, which is why the clock runs a few seconds past ten. That is the right trade: a
+room with three people in it is the product, and a pair only proves a pair. If the rehearsal comes in over
+eleven minutes, take it out of slides 5 and 6 - not out of the demo.
 
 The words themselves add up to about nine and a half minutes of talking; the rest is the show-of-hands, the
 hand-overs, and the pauses a demo needs when you are waiting for a file to arrive. Rehearse with a timer once -
 after that the numbers are only there to tell you which slide to shorten.
 
+Three machines, three operators, one voice:
+
+| machine | who | what it does in the demo |
+| --- | --- | --- |
+| **A** | **Haitao** | the host. Starts the room, sends the loud message, is the one that announces the walk-away |
+| **B** | **Julia** | sends the photo, then walks off with it |
+| **C** | **Okechukwu** | sends the three-megabyte document, and is the proof the room kept talking while B was gone |
+| slides | whoever is nearest the clicker | never Haitao: his hands are on the host |
+
+**Victory narrates and touches nothing.** A narrator reaching for a keyboard is how a demo looks like it is
+falling apart, even when it is not.
+
 Two rules that matter more than the words:
 
 * **Nobody talks while the demo is being clicked, except the narrator.** Two people explaining one click is
   how a demo looks like it is going wrong.
-* **Practise the walk-away twice.** Carrying a laptop out of range is the moment people remember, and it is
-  the one place where an awkward pause is visible to the whole room.
+* **Practise the walk-away twice, on these three machines.** Carrying a laptop out of range is the moment
+  people remember, it is the one place where an awkward pause is visible to the whole room, and it is also the
+  step that depends on two radio links surviving at once - see the fallback below.
 
 ---
 
@@ -42,22 +59,34 @@ The night before, and again at the break:
 - [ ] Laptop A plugs into the projector, and the projector shows **duplicate**, not extend. Confirm the slide
       window and the app window can both be seen.
 - [ ] A second HDMI cable in the bag, and a copy of the deck on a USB stick.
-- [ ] Both laptops at full charge, power cables packed, sleep disabled on both (closing a lid mid-demo ends the
-      room - the host *is* the server).
-- [ ] Bluetooth on both, and **already paired**. Pairing on stage is the single most common way this demo dies.
-- [ ] Lantern open on both. Nickname typed on both. Neither connected yet - the joining is part of the show.
-- [ ] On A: a document of about three megabytes on the desktop, named something a person would recognise.
+- [ ] **All three** laptops at full charge, power cables packed, sleep disabled on all three (closing a lid
+      mid-demo ends the room - the host *is* the server).
+- [ ] Bluetooth on all three, and **already paired**: A with B, and A with C. **B and C do not need to be
+      paired with each other** - nothing in this design talks sideways. Pairing on stage is the single most
+      common way this demo dies.
+- [ ] The three-machine run rehearsed twice end to end, including the walk-away, on these exact machines.
+      That is the only way to find out whether A's card will hold two client links, which is the one question
+      this demo asks of the hardware.
+- [ ] Lantern open on all three. Nickname typed on all three. None connected yet - the joining is part of the show.
+- [ ] On C: a document of about three megabytes on the desktop, named something a person would recognise.
 - [ ] On B: two or three photos, one of them small.
 - [ ] Sound on, volume audible from the back of the room: the notification beep is part of the demo.
-- [ ] Phone on silent, notifications off on both laptops, mail client closed.
+- [ ] Phone on silent, notifications off on all three laptops, mail client closed.
 - [ ] One run of the whole thing end to end, out loud, timed. If it comes in over eleven minutes, cut the third
       story on slide 3 and the last bullet on slide 5 - never cut the demo.
 
-The fallback, agreed and rehearsed, so nobody has to decide it on stage: if the wireless is being difficult,
-Laptop B closes and the second half runs on **one laptop with two copies of the program**. Those two copies
-talk to each other over the same stand-in radio the automated tests use. Same windows, same behaviour, no
-signal involved. Say it plainly and carry on - the class will not know the difference, and pretending otherwise
-would be a strange thing to do in front of an assessor.
+**The fallback, agreed and rehearsed, so nobody has to work it out on stage.** It is deliberately not on the
+slide any more - the slide says what we plan, not what we are afraid of - which is precisely why the decision
+has to exist before the room does. Two versions, picked at the rehearsal and written on this sheet:
+
+1. **A will not hold two links at once.** This is a real limitation of some cards - our own field notes record
+   adapters that refuse a third session. C stays in its bag for the first three steps and joins after the
+   walk-away, which still shows a room growing. Say nothing about it; nobody knows what was planned.
+2. **The radio in this room is hostile.** B and C sit down and the second half runs on **one laptop with two
+   copies of the program**, talking over the same stand-in radio the automated checks use. Same windows, same
+   behaviour, no signal involved. Say it in one flat sentence - "the wireless here is being difficult, so here
+   they are side by side on one machine" - and carry on. The class will not know the difference, and
+   pretending otherwise would be a strange thing to do in front of an assessor.
 
 ---
 
@@ -65,11 +94,11 @@ would be a strange thing to do in front of an assessor.
 
 > Lantern. Group chat for the room you are actually in.
 >
-> There are two laptops on this table. Neither one is connected to the internet, and neither one knows the
+> There are three laptops on this table. None of them is connected to the internet, and none of them knows the
 > building's Wi-Fi password. In about eight minutes they will be having a conversation, and one of them will
-> have handed a document to the other.
+> have handed a document to another.
 >
-> *[gesture at the two machines]* Haitao, Okechukwu, Julia and Victory. And this is Lantern.
+> *[gesture at the three machines]* Haitao, Okechukwu, Julia and Victory. And this is Lantern.
 
 **Hand to yourself on slide two. Nothing to click yet.**
 
@@ -139,90 +168,88 @@ would be a strange thing to do in front of an assessor.
 
 ---
 
-## 06 · The decision that mattered — Okechukwu, 0:55
+## 06 · The decision that mattered — Okechukwu, 1:00
 
 > One decision shaped everything else.
 >
-> The radio was the risky part. Pairing behaves differently on every machine, and the other laptop is usually
-> switched off in the lab. So we refused to build anything on top of it.
+> The radio was the risky part: pairing behaves differently on every machine, and the other laptop is usually
+> switched off in the lab. So we refused to build on top of it.
 >
 > Everything that sends something was written against a simple agreement - *send this, receive that* - and
 > behind it we built a **pretend radio**. Two weeks later the whole chat was finished and tested, and no
 > Bluetooth had been touched. When the real one arrived, it slotted into a program that already worked.
 >
-> Two smaller choices behind it: one laptop in charge, so everybody sees the same list; and our own message
-> format, so a message can carry bold text, a picture, or half a file.
+> Four smaller decisions sit under it, all on the slide. One laptop in charge, so everybody sees the same list.
+> Our own message format, so a message can carry bold text, a picture, or half a file. A big file going over in
+> small pieces, with the sender waiting when the receiver is full - which is why nothing gets lost.
 
 ---
 
-## 07 · The demo — Victory talks, Haitao drives, 2:45
+## 07 · The demo — Victory talks, three operators, 3:00
 
-*Haitao drives from the slides' side. Both screens are visible on the projector: Laptop A full screen, Laptop
-B either on the projector in a second view or held up. If only one screen can be shown, show A and hold B up
-for steps two and four.*
+*The projector shows **A** and nothing else. B and C live in Julia's and Okechukwu's hands, lid open, screen
+bright, held at chest height - and lifted toward the room at the three moments marked below. If the room has a
+second monitor, B and C go on it side by side and nobody lifts anything. What the room must never have to do is
+imagine a screen it cannot see.*
 
-**Step one — join up. About 40 seconds.**
+**Step one — three laptops. About 55 seconds.**
 
-> Laptop A starts the room.
+> Three laptops on this table, and not one cable between them.
 >
-> *[A: type a nickname, press Start server. Wait for the status to change.]*
+> *[A: nickname already typed; press Start server.]*
 >
-> Watch the status line at the bottom - that is A saying it is now hosting.
+> A has just become the room. That line at the bottom of the projector is A saying it out loud.
 >
-> *[B: press Scan. Wait.]*
+> *[B: press Scan. Wait for the list to come back.]*
 >
-> B is looking now. It found the room without being told it existed.
+> B is looking. Nobody told it a room existed, or where it was, or what it was called.
 >
 > *[B: pick the room, join.]*
 >
-> And B is in. Nothing installed, nothing configured, no code typed by hand.
+> B is in. *[C: Scan, pick, join.]* And C the same way - two clicks each, nothing installed, nothing
+> configured, no code read out across a table.
 
-**Step two — say it loudly. About 35 seconds.**
+**Step two — say it loudly. About 30 seconds.**
 
-> Now a message that means something. On A: bold, the biggest size, and I will type it out.
+> Now something that matters. *[A: type "MEET AT THE TRAILHEAD IN 10", bold, biggest size, send.]*
 >
-> *[A: type "MEET AT THE TRAILHEAD IN 10", apply bold and large, send.]*
->
-> That is what a message looks like when it matters. And on B - *[turn B toward the room]* - the same message,
-> reading exactly the same. The emphasis is not a screenshot. It travels inside the message.
+> That is a message shouting the way a person would. B, C - *[lift both]* - same words, same size, same shout.
+> The emphasis is not a picture of text. It travels inside the message, so nobody in the room has to guess what
+> was meant.
 
 **Step three — hand something over. About 50 seconds.**
 
-> Talking is only half of it. B, send a photo.
+> Talking is half of it. B - a photo, please. *[B: pick a picture, send.]*
 >
-> *[B: pick a picture, send.]*
+> It lands in the conversation, where a photo belongs. Double-click - *[open it]* - there it is.
 >
-> A picture sits in the conversation, and you can open it. Double-click - *[open it]* - there it is.
+> And C has something heavier. Three megabytes. *[C: send the file. Let the progress line appear.]*
 >
-> Now the other way, something bigger. On A, this document - about three megabytes.
+> Read that line with me: how far it has got, out of how much. It goes over in small pieces, and if the laptop
+> receiving it is the slightest bit behind, the one sending it waits. That is why nothing gets lost, and why
+> the number can be trusted.
 >
-> *[A: send the file. Let the progress line appear.]*
->
-> Read that line out with me: how far it has got, out of how much. It is going over in small pieces, and if B
-> is the slightest bit behind, A waits. That is why nothing gets lost, and why you can tell what is happening.
->
-> *[Let the notification sound be heard.]* And you heard that - B is telling the room something landed.
+> *[Let the beep be heard.]* And you heard that - somewhere, something landed.
 
-**Step four — walk away. About 35 seconds.**
+**Step four — walk away. About 30 seconds.**
 
-> Last thing. I am going to take B for a walk.
+> Last thing. Julia is going to take B for a walk.
 >
-> *[Walk out of range. Slowly. Wait for A to notice - about a second or two.]*
+> *[She walks. Slowly, and she does not hurry the pause.]*
 >
-> A says so. Not "something is wrong", not a spinner: one person left the room.
+> A says so - not "something went wrong", not a spinner: one person left the room. And look at C - C never
+> stopped talking, because a room is not a phone call.
 >
-> *[Walk back, rejoin.]* And back in, no fuss. That is what a room should do when a person leaves it.
+> *[Julia walks back, taps join.]* Back in, no fuss.
 
 **Step five — one line to close it. About 15 seconds.**
 
-> Two laptops, no network, no accounts, about a minute from switched on to talking. That is the product.
+> Three laptops, no network, no accounts, about a minute from switched on to being in the same room. That is
+> the product.
 
-*If anything fails:* say what failed in one flat sentence, sit Laptop B down, and run the same two steps on one
-laptop. "The radio in this room is being difficult, so here they are side by side on one machine." Then carry
-on as if nothing had happened, because nothing had.
-
----
-
+*If anything fails:* one flat sentence, then carry on as if nothing had happened, because nothing has. "The
+wireless in this room is being difficult, so here they are side by side on one machine." Whichever fallback was
+chosen at the rehearsal is the one that gets used - nobody invents a plan in front of a room.
 ## 08 · What we are proud of — Haitao, 0:45
 
 > Two things I would show a friend first, both on this slide.
@@ -293,6 +320,8 @@ on as if nothing had happened, because nothing had.
 | Does it work on phones? | Victory | Not yet. Windows today, Android later. |
 | Did you write the networking yourself? | Victory | The message format is ours. The radio underneath is the ordinary Bluetooth that ships with the machine. |
 | How did you test something that needs two laptops? | Julia | We made a stand-in radio, so 850 automatic checks test everything except the radio itself. The radio gets two laptops and a printed checklist, signed by someone who did not write the code. |
+| Why three laptops? Two would be simpler. | Julia | Because a room with several people in it is the thing we built; two laptops only prove a pair. Three also lets you watch somebody leave while the rest keep talking, which is the hardest part to believe. |
+| Will one laptop's radio really carry three machines? | Victory | Two links into the host, which is inside Bluetooth's own limit of seven - though not inside every adapter's limit, and ours is not seven. That is exactly why the run is rehearsed twice on these three machines, and why what we do if a card refuses is written down beforehand. |
 | What was hardest? | Julia | That the risky part was not the code, it was the assumptions. Two machines disagree politely until you put them in the same room. |
 | What does it store? | Julia | Room names. The conversation itself is never written to disk. |
 | How long did it take, and who did what? | Haitao | Nine weeks, four of us, one part each with a backup on someone else's part. It is on the last slide. |
@@ -309,7 +338,7 @@ Cut in this order, and nobody will notice:
 
 1. Slide 3's third story (the loading bay) - two examples make the point as well as three.
 2. The last bullet on slide 5's four rules.
-3. Slide 6's three smaller choices - keep the pretend radio, it is the answer to the question being asked.
+3. Slide 6's smaller decisions - name one and let the slide carry the rest. Keep the pretend radio either way: it is the answer to the question being asked.
 4. The limits list down to two items.
 
 Never cut: the demo, the lesson, and the last line of either.
