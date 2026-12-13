@@ -274,15 +274,25 @@ public sealed class StartWindowStyleTests
     }
 
     /// <summary>
-    /// A chat in the list is a row: a mark, the name, a hairline, and the word "Selected" on the row that is chosen.
+    /// A chat in the list is a row: a mark, the name and a hairline - and the chosen one is known by its ground,
+    /// which is the only thing that says it.
     /// </summary>
     /// <remarks>
-    /// The mockup draws each server with the same Bluetooth mark the card uses, and marks the chosen row with a
-    /// wash and the word rather than with a blue bar. The list is a ListBox, which draws a selection nobody asked
-    /// for, so the row is painted.
+    /// <para>
+    /// The mockup draws each server with the same Bluetooth mark the card uses, and marks the chosen row with a wash
+    /// rather than with the blue bar a ListBox draws for itself. The list is owner-drawn so that is what happens.
+    /// </para>
+    /// <para>
+    /// There used to be the word “Selected” at the end of the chosen row as well, and it went. It said over again
+    /// what the ground had already said, and it did not even arrive whole: the room kept for it was a constant in
+    /// dots while the word itself was set in the window's own face, so on a screen drawing 120 dots to the inch the
+    /// last letters fell outside it and the row ended reading “Selecte”. A row that says half a word is worse than a
+    /// row that says nothing, and the test below is the one that would have failed at the time: it asks for blue
+    /// ink at the end of the row and calls it a fault when it finds any.
+    /// </para>
     /// </remarks>
     [Fact]
-    public void AChatInTheListIsARowWithAMarkANameAndAWord()
+    public void AChosenRowIsKnownByItsGroundAndWearsNoWord()
     {
         Sta.Run(() =>
         {
@@ -303,30 +313,51 @@ public sealed class StartWindowStyleTests
             list.DrawToBitmap(image, new Rectangle(Point.Empty, list.ClientSize));
 
             var row = new Rectangle(0, 0, image.Width, list.ItemHeight);
+            var unchosen = new Rectangle(0, list.ItemHeight, image.Width, list.ItemHeight);
 
             Assert.True(
                 LongestRun(image, row, Palette.SelectedWash) >= image.Width / 3,
                 $"the chosen row is not washed: the row of {list.Items[0]} has no SelectedWash band");
 
-            // The blue of the mark and of the word "Selected". Not asked for as an exact colour: what has to be
-            // there is something blue and something strong enough to be noticed at the end of the row.
-            var blue = 0;
+            Assert.True(
+                LongestRun(image, unchosen, Palette.SelectedWash) < image.Width / 3,
+                "the row that was not chosen is painted like the row that was, so the ground says nothing");
 
-            for (var x = 0; x < image.Width; x++)
+            // The radio mark, in the signal blue, at the start of the row. Not asked for as an exact colour: what
+            // has to be there is something blue and something strong enough to be noticed.
+            Assert.True(
+                BlueIn(image, new Rectangle(0, row.Top, image.Width / 2, row.Height)) >= 12,
+                "the row of a chat holds no blue at its start, so it carries no mark");
+
+            // And no blue at the end of either row. The word “Selected” was the only blue thing down there, in the
+            // same SignalBlue as the mark, so this is the word being gone.
+            var end = BlueIn(image, new Rectangle(image.Width / 2, row.Top, image.Width / 2, list.ItemHeight * 2));
+
+            Assert.True(
+                end == 0,
+                $"the end of the rows holds {end} pixels of signal blue, which is the word “Selected” being painted again");
+        });
+    }
+
+    /// <summary>How much signal-blue ink lies in this part of a picture.</summary>
+    private static int BlueIn(Bitmap image, Rectangle area)
+    {
+        var blue = 0;
+
+        for (var x = area.Left; x < area.Right && x < image.Width; x++)
+        {
+            for (var y = area.Top; y < area.Bottom && y < image.Height; y++)
             {
-                for (var y = row.Top; y < row.Bottom; y++)
-                {
-                    var c = image.GetPixel(x, y);
+                var c = image.GetPixel(x, y);
 
-                    if (c.B > 140 && c.B - c.R > 60 && c.B - c.G > 40)
-                    {
-                        blue++;
-                    }
+                if (c.B > 140 && c.B - c.R > 60 && c.B - c.G > 40)
+                {
+                    blue++;
                 }
             }
+        }
 
-            Assert.True(blue >= 12, $"the row of a chat holds {blue} blue pixels, so it carries no mark and no word");
-        });
+        return blue;
     }
 
     // ---------------------------------------------------------------- finding the window's pieces

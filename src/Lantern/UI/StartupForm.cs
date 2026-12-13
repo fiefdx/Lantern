@@ -213,7 +213,19 @@ public partial class StartupForm : Form
 
     // ---------------------------------------------------------------- joining
 
-    private async void BtnJoin_Click(object? sender, EventArgs e)
+    private void BtnJoin_Click(object? sender, EventArgs e) => JoinSelected();
+
+    /// <summary>
+    /// Join the chat the list holds chosen.
+    /// <para>
+    /// The button, a double-click on a row and Enter while the list has the keyboard all come here, because they are
+    /// three ways of asking for one thing. A list of things to open that cannot be opened by pointing at it twice is
+    /// the reason this was reported as “clicking does not work”: a person clicks the chat they want, clicks it again
+    /// because nothing happened, and the only way the window would say what it still wanted was a small button in the
+    /// bottom corner of the card, under a list that has just asked for their whole attention.
+    /// </para>
+    /// </summary>
+    private async void JoinSelected()
     {
         if (!TryValidateNickname())
         {
@@ -259,8 +271,51 @@ public partial class StartupForm : Form
         }
     }
 
+    /// <summary>
+    /// A chosen chat makes the Join button worth having, and it also becomes what Enter means - while the list has
+    /// the keyboard.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Enter belongs to the thing in front of it. The window's own default button is the one that starts a chat here,
+    /// which is right while somebody is deciding, and wrong the moment they have pointed at a chat in the list and
+    /// pressed Enter: that person means Join, and pressing Enter used to start hosting a chat on this machine
+    /// instead. So the default follows the list while the list holds the keyboard, and goes back the moment the list
+    /// loses it - Enter in the nickname box still means what it meant.
+    /// </para>
+    /// <para>
+    /// This is the default button rather than a key handler because a list does not take Enter itself: the form
+    /// takes it before the list is ever asked, which is the same reason a TextBox can put a newline where a ListBox
+    /// cannot.
+    /// </para>
+    /// </remarks>
     private void LstServers_SelectedIndexChanged(object? sender, EventArgs e)
         => btnJoin.Enabled = lstServers.SelectedItem is not null;
+
+    private void LstServers_Enter(object? sender, EventArgs e) => AcceptButton = btnJoin;
+
+    private void LstServers_Leave(object? sender, EventArgs e) => AcceptButton = btnStartServer;
+
+    /// <summary>
+    /// Pointing at a chat twice is the same as choosing it and pressing Join.
+    /// </summary>
+    /// <remarks>
+    /// The list itself has already moved the selection to the row under the pointer by the time this is asked;
+    /// asking for the row by name is what keeps a double-click in the empty space under the last chat from joining
+    /// whatever happened to be chosen before.
+    /// </remarks>
+    private void LstServers_MouseDoubleClick(object? sender, MouseEventArgs e)
+    {
+        var row = lstServers.IndexFromPoint(e.Location);
+
+        if (row < 0)
+        {
+            return;
+        }
+
+        lstServers.SelectedIndex = row;
+        JoinSelected();
+    }
 
     // -------------------------------------------------------------- plumbing
 
@@ -650,13 +705,21 @@ public partial class StartupForm : Form
     }
 
     /// <summary>
-    /// A chat in the list: the same radio mark the card carries, the name, a hairline under the row, and the word
-    /// "Selected" at the end of the one that is chosen.
+    /// A chat in the list: the same radio mark the card carries, the name, and a hairline under the row. The chosen
+    /// row is known by its ground - the wash - and by nothing else.
     /// </summary>
     /// <remarks>
-    /// Painted rather than left to the list, because a ListBox draws a selected row as a blue bar with white words -
-    /// which is the one thing the mockup is careful not to do: the chosen row is a wash and a word, so the list never
-    /// looks like it is shouting.
+    /// <para>
+    /// Painted rather than left to the list, because a ListBox draws a selected row as a blue bar with white words,
+    /// which is the one thing the mockup is careful not to do. The list never looks like it is shouting.
+    /// </para>
+    /// <para>
+    /// There used to be the word “Selected” at the end of the chosen row as well, and it went for two reasons. It
+    /// was the only thing in the window that repeated what the window had already said in its own words - a row is
+    /// chosen or it is not, and its ground says that - and it did not arrive whole: the room kept for it was a
+    /// constant in dots while the words in it were set in the window's own face, so on a screen at 120 dots to the
+    /// inch the word was cut off mid-letter. A label that says “Selecte” is worse than no label.
+    /// </para>
     /// </remarks>
     private void LstServers_DrawItem(object? sender, DrawItemEventArgs e)
     {
@@ -692,7 +755,9 @@ public partial class StartupForm : Form
 
         textLeft += markSide;
 
-        var words = new Rectangle(textLeft, row.Top, row.Width - textLeft - wordSide, row.Height);
+        // The name has the rest of the row to itself, and it is the only word on the row. A chat named after
+        // somebody's machine can be long, and EndEllipsis is what keeps it inside rather than over the edge.
+        var words = new Rectangle(textLeft, row.Top, row.Width - textLeft - 8, row.Height);
 
         TextRenderer.DrawText(
             e.Graphics,
@@ -702,27 +767,10 @@ public partial class StartupForm : Form
             ink,
             ground,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-
-        if (chosen)
-        {
-            var word = new Rectangle(row.Right - wordSide, row.Top, wordSide - 8, row.Height);
-
-            TextRenderer.DrawText(
-                e.Graphics,
-                "Selected",
-                lstServers.Font,
-                word,
-                Palette.Primary,
-                ground,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-        }
     }
 
     /// <summary>How wide the radio mark at the start of a row is, counting the space beside it.</summary>
     private const int markSide = 26;
-
-    /// <summary>How much room the word "Selected" keeps at the end of a row.</summary>
-    private const int wordSide = 74;
 
     /// <summary>
     /// How many chats the last scan found, said in words under the heading. The mockup has this line - "2 servers

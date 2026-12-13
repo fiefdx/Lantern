@@ -228,6 +228,12 @@ partial class StartupForm
         lstServers.TabIndex = 3;
         lstServers.DrawItem += LstServers_DrawItem;
         lstServers.SelectedIndexChanged += LstServers_SelectedIndexChanged;
+        lstServers.MouseDoubleClick += LstServers_MouseDoubleClick;
+
+        // While the list has the keyboard, Enter means the chat it holds chosen. The designer still says what the
+        // window's default is when nothing is chosen (btnStartServer, below).
+        lstServers.Enter += LstServers_Enter;
+        lstServers.Leave += LstServers_Leave;
         // 
         // btnJoin
         // 

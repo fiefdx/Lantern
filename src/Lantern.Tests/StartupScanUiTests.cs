@@ -308,6 +308,234 @@ public class StartupScanUiTests
     /// WinForms synchronization context, which means its continuations only run when the loop is pumped;
     /// blocking on a task here would hang the very thread the handler needs.
     /// </summary>
+    /// <summary>
+    /// The list of chats is pointed at: a click on a row chooses that chat, and a click on a different row moves
+    /// the choice to it. Nothing else in the window says which one was picked from.
+    /// </summary>
+    /// <remarks>
+    /// Written as mouse messages rather than <c>SelectedIndex = 1</c>, because the field being asked about is
+    /// whether the pointer reaches the row at all: the message pump asks Windows who owns a pixel and addresses the
+    /// message to that window, so a list that is covered, or disabled, or not where it thinks it is, selects nothing
+    /// however correct its handlers are. Every earlier test here set <c>SelectedIndex</c> itself, which is the
+    /// program agreeing to select something rather than a person asking it to.
+    /// </remarks>
+    [Fact]
+    public void PointingAtARowChoosesThatChatAndMovesTheChoiceWhenItMoves()
+    {
+        Sta.Run(() =>
+        {
+            var (form, list, join) = WindowWithTwoChatsFound();
+
+            Assert.Equal(-1, list.SelectedIndex);
+            Assert.False(join.Enabled, "nothing is chosen yet, so there is nothing to join");
+
+            PointAndClick(list, new Point(list.Width / 2, (list.ItemHeight * 1) + (list.ItemHeight / 2)));
+
+            Assert.Equal(1, list.SelectedIndex);
+            Assert.True(join.Enabled, "a chosen chat should make the Join button worth pressing");
+
+            PointAndClick(list, new Point(list.Width / 2, list.ItemHeight / 2));
+
+            Assert.Equal(0, list.SelectedIndex);
+            Assert.True(join.Enabled, "and it stays worth pressing when the choice moves");
+
+            // The ground moved with the choice, since the ground is the only thing that says it.
+            using var shot = Painting.Painted(list);
+
+            Assert.True(
+                Washed(shot, 0, list.ItemHeight) && !Washed(shot, 1, list.ItemHeight),
+                "the wash did not move to the row that was pointed at last");
+        });
+    }
+
+    /// <summary>
+    /// Pointing at a chat twice joins it, which is what pointing at something twice means.
+    /// </summary>
+    /// <remarks>
+    /// It used to mean nothing at all. The row could be chosen and the Join button left sitting there greyed until
+    /// it was noticed - and the window's only comment on a second click was “select a chat to join first” in a
+    /// status strip nobody is reading, which is what this was reported for: the click looked broken because the
+    /// thing it was supposed to do needed a second control in the same card to be found and pressed as well.
+    /// </remarks>
+    [Fact]
+    public void PointingAtAChatTwiceIsChoosingItAndJoining()
+    {
+        Sta.Run(() =>
+        {
+            var host = new ServerEndpoint("Kitchen Table", "AC86A3294B28", LanternProtocol.ServiceId);
+            var transport = new FakeTransport(when: "over Bluetooth");
+            transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([host]);
+            transport.Dial = _ => Task.FromResult<IClientLink>(new AnsweringLink());
+
+            using var form = new WatchingStartup(transport);
+            form.TopMost = true;
+            form.Show();
+
+            Click(form, "btnScan");
+            PumpUntil(() => Assert.IsType<ListBox>(Find(form, "lstServers")).Items.Count == 1, "the scan");
+
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
+
+            PointAndClick(list, new Point(list.Width / 2, list.ItemHeight / 2), twice: true);
+
+            PumpUntil(() => form.Opened is not null, "the double-click to join");
+
+            Assert.Equal(0, list.SelectedIndex);
+            Assert.IsType<ClientForm>(form.Opened);
+            Assert.True(form.Hosting is null, "it joined the chat rather than starting one on this machine");
+        });
+    }
+
+    /// <summary>
+    /// Enter means the chat in front of the person, not the other button in the window.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The window's default button has always been “Start server”. While somebody is deciding what to do, that is
+    /// right; once they have pointed at a chat in the list and pressed Enter, it is the wrong thing to do to answer
+    /// that by starting a chat of their own on their own machine - a chat they then have to leave, in a window that
+    /// asks whether they are sure, before they can join the one they meant.
+    /// </para>
+    /// <para>
+    /// So the default follows the keyboard: while the list holds it, Enter is Join; the moment the list loses it,
+    /// Enter is Start server again, which is what it means while the nickname box is being typed in.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void EnterWhileTheListHoldsTheKeyboardJoinsTheChatItHolds()
+    {
+        Sta.Run(() =>
+        {
+            var host = new ServerEndpoint("Kitchen Table", "AC86A3294B28", LanternProtocol.ServiceId);
+            var transport = new FakeTransport(when: "over Bluetooth");
+            transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([host]);
+            transport.Dial = _ => Task.FromResult<IClientLink>(new AnsweringLink());
+
+            using var form = new WatchingStartup(transport);
+            form.Show();
+
+            var start = Assert.IsType<Button>(Find(form, "btnStartServer"));
+            var join = Assert.IsType<Button>(Find(form, "btnJoin"));
+            var nickname = Assert.IsType<TextBox>(Find(form, "txtNickname"));
+
+            Assert.Same(start, form.AcceptButton);
+
+            Click(form, "btnScan");
+            PumpUntil(() => Assert.IsType<ListBox>(Find(form, "lstServers")).Items.Count == 1, "the scan");
+
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
+            list.SelectedIndex = 0;
+
+            list.Focus();
+            Pump(6);
+
+            Assert.True(list.Focused, "the test has to put the keyboard in the list for this to mean anything");
+            Assert.Same(join, form.AcceptButton);
+
+            // What the form does with Enter when the list has the keyboard is the default button being pressed.
+            Assert.IsAssignableFrom<IButtonControl>(form.AcceptButton).PerformClick();
+
+            PumpUntil(() => form.Opened is not null, "Enter to join");
+
+            Assert.IsType<ClientForm>(form.Opened);
+            Assert.Empty(transport.Servers);
+            Assert.Null(form.Hosting);
+
+            // And back where it was: the box for the name is not the list, and Enter there has meant this all along.
+            nickname.Focus();
+            Pump(6);
+
+            Assert.Same(start, form.AcceptButton);
+        });
+    }
+
+    /// <summary>A window that has found two chats, with its list and its Join button beside them.</summary>
+    private static (StartupForm Form, ListBox List, Button Join) WindowWithTwoChatsFound()
+    {
+        var first = new ServerEndpoint("Kitchen Table", "AC86A3294B28", LanternProtocol.ServiceId);
+        var second = new ServerEndpoint("Garden", "34885DBDCC01", LanternProtocol.ServiceId);
+        var transport = new FakeTransport(when: "over Bluetooth");
+        transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([first, second]);
+
+        var form = new StartupForm(transport);
+        form.TopMost = true;
+        form.Show();
+
+        Click(form, "btnScan");
+        PumpUntil(() => Assert.IsType<ListBox>(Find(form, "lstServers")).Items.Count == 2, "the scan");
+
+        Pump(6);
+
+        return (form, Assert.IsType<ListBox>(Find(form, "lstServers")), Assert.IsType<Button>(Find(form, "btnJoin")));
+    }
+
+    /// <summary>Whether this row of the list is painted on the ground a chosen row gets.</summary>
+    private static bool Washed(Bitmap shot, int row, int itemHeight)
+    {
+        var y = (row * itemHeight) + (itemHeight / 2);
+        var wash = 0;
+
+        for (var x = 0; x < shot.Width; x++)
+        {
+            if (Painting.Same(shot.GetPixel(x, y), Palette.SelectedWash))
+            {
+                wash++;
+            }
+        }
+
+        return wash > shot.Width / 2;
+    }
+
+    /// <summary>
+    /// Left-clicks a point inside a control, with mouse messages, at the control's own handle - and first asks
+    /// Windows who is standing at that pixel.
+    /// </summary>
+    /// <remarks>
+    /// The address question is the point of the helper. A mouse message does not travel down a control tree: the
+    /// pump asks who owns the pixel and posts the message to that window, in its own coordinates. So a list that a
+    /// neighbour has painted over, or that is disabled, never even hears the click.
+    /// </remarks>
+    private static void PointAndClick(Control control, Point at, bool twice = false)
+    {
+        var onScreen = control.PointToScreen(at);
+
+        Assert.Equal(control.Handle, WindowFromPoint(new POINT { X = onScreen.X, Y = onScreen.Y }));
+
+        var lParam = (IntPtr)((at.Y << 16) | (at.X & 0xFFFF));
+
+        SendMessage(control.Handle, WmLButtonDown, (IntPtr)MkLButton, lParam);
+        SendMessage(control.Handle, WmLButtonUp, IntPtr.Zero, lParam);
+
+        if (twice)
+        {
+            // Down, up, down again: which is what a second press of the same button is, and which is what Windows
+            // sends - the double-click message standing in for the second press.
+            SendMessage(control.Handle, WmLButtonDown, (IntPtr)MkLButton, lParam);
+            SendMessage(control.Handle, WmLButtonDoubleClick, (IntPtr)(MkLButton | 0x0002), lParam);
+            SendMessage(control.Handle, WmLButtonUp, IntPtr.Zero, lParam);
+        }
+
+        Pump(10);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(POINT point);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    private const int WmLButtonDown = 0x0201;
+    private const int WmLButtonUp = 0x0202;
+    private const int WmLButtonDoubleClick = 0x0203;
+    private const int MkLButton = 0x0001;
+
     private static void PumpUntil(Func<bool> condition, string because, int timeoutMs = 8000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
