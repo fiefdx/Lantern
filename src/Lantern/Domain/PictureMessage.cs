@@ -25,7 +25,7 @@ public sealed class PictureMessage : Message
 
     /// <inheritdoc />
     public override Message WithSenderId(string? senderId)
-        => new PictureMessage(SenderNickname, RoomName, FileName, Data, SentAt, Id) { SenderId = senderId };
+        => new PictureMessage(SenderNickname, RoomName, FileName, Data, SentAt, Id) { SenderId = senderId, SenderHue = SenderHue };
 
     /// <summary>
     /// The picture at its own size, for looking at; null when the bytes are not a decodable image.

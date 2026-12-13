@@ -65,6 +65,20 @@ public sealed record FrameHeader
     public string? SenderId { get; init; }
 
     /// <summary>
+    /// On the lines a person speaks (<c>TEXT</c>, <c>PICTURE</c>, <c>FILE_META</c>): what that person's host
+    /// said they wear, in degrees round the colour wheel, stamped by the host out of the room's own colour table
+    /// beside <see cref="SenderId"/> and never read from what arrived.
+    /// <para>
+    /// Sent because a window that colours an entry has to ask the room, and the room may have stopped knowing:
+    /// a person who left is still the person who wrote the line. With the hue on the line, the same entry is the
+    /// same colour in every window, including one that arrived after it was written. Absent means an older build
+    /// said nothing, and the window folds a colour out of the id as it always did.
+    /// </para>
+    /// </summary>
+    [JsonPropertyName("hue")]
+    public double? SenderHue { get; init; }
+
+    /// <summary>
     /// On <c>HELLO_ACK</c>: the id the host has given this connection, which is the id the member lists will
     /// carry it under. Only the host can say this, and a window needs it for one thing — telling which row of
     /// the people column is its own when somebody else in the room answers to the same name.
@@ -184,6 +198,13 @@ public sealed record StyleDto
 /// </summary>
 public sealed record FrameRoom(Guid Id, string Name);
 
+/// <summary>
+/// One member of a MEMBER_LIST: who they are, what they are called, and what the host gave them to wear.
+/// The hue travels with the list because the list is where a window learns who is in the room, and a window
+/// that learns the two separately paints the room in two colours until the second half arrives. Absent means
+/// this host has not said, and the window folds a colour out of the id as it always did.
+/// </summary>
 public sealed record FrameMember(
     [property: JsonPropertyName("id")] string ConnectionId,
-    [property: JsonPropertyName("nick")] string Nickname);
+    [property: JsonPropertyName("nick")] string Nickname,
+    [property: JsonPropertyName("hue")] double? Hue = null);

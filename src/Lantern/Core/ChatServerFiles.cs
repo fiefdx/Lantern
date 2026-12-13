@@ -62,7 +62,8 @@ public sealed partial class ChatServer
             senderNickname: sender.Nickname,
             roomName: room.Name,
             roomId: room.Id,
-            senderId: sender.ConnectionId);
+            senderId: sender.ConnectionId,
+            senderHue: room.HueOf(sender.ConnectionId));
 
         // The transfer is tied to the room by identity: a file on its way across the room should still find
         // its recipients when the host renames the room halfway through, which a name could not promise.
@@ -239,7 +240,10 @@ public sealed partial class ChatServer
         // What the sender chose to write in those fields is its own business.
         await RelayAsync(
             transfer,
-            Frame.FileMeta(messageId, id, room.Id, room.Name, session.Nickname, name, size, senderId: session.ConnectionId)).ConfigureAwait(false);
+            Frame.FileMeta(
+                messageId, id, room.Id, room.Name, session.Nickname, name, size,
+                senderId: session.ConnectionId,
+                senderHue: room.HueOf(session.ConnectionId))).ConfigureAwait(false);
     }
 
     private async Task ReceiveFileChunkAsync(Frame frame, ChatServerSession session)

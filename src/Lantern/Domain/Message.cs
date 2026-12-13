@@ -41,6 +41,19 @@ public abstract class Message
     public string? SenderId { get; init; }
 
     /// <summary>
+    /// What this person's host said they wear: degrees round the colour wheel, stamped by the host when it
+    /// relays the line, beside <see cref="SenderId"/> and on the same terms - never taken from the frame that
+    /// arrived, and null when nobody has said (a notice, a peer older than v1.8).
+    /// <para>
+    /// An entry is painted from this in preference to a colour looked up in the room, because the room may have
+    /// stopped knowing: somebody who left is still the person who wrote the line, and the mark beside their
+    /// words is what they were wearing when they wrote them. It is also what makes the same line the same colour
+    /// in every window it arrives in, including windows that joined after it was written.
+    /// </para>
+    /// </summary>
+    public double? SenderHue { get; init; }
+
+    /// <summary>
     /// The same entry, attributed to this connection. A copy, like everything else that changes a message:
     /// a message that has been sent is a fact, and correcting who said it is not something the fact does to
     /// itself.

@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using Lantern.Domain;
 
 namespace Lantern.UI;
 
@@ -63,22 +64,11 @@ public static class PersonMark
     /// The hue a person's mark starts from: somewhere on the wheel, folded out of their identity.
     /// </summary>
     /// <remarks>
-    /// Folded with FNV-1a, the same fold <see cref="Lantern.Domain.PersonTag"/> uses, because the two need to agree
-    /// about nothing except that a small change of identity should move the answer a lot: two connections belonging
-    /// to the same person are not related and should not look alike, and one person reconnecting is a new
-    /// connection, a new id, and — correctly — a fresh disc.
+    /// The fold lives in <see cref="PersonHues"/>, because the host is the one who now decides what a person
+    /// wears and the host is not a window. This is the same number read from the other end: where a window still
+    /// has to fold one for itself - a peer that said nothing - it folds the one everybody else would have.
     /// </remarks>
-    public static double HueOf(string identity)
-    {
-        var hash = 2166136261u;
-
-        foreach (var character in identity ?? string.Empty)
-        {
-            hash = (hash ^ character) * 16777619u;
-        }
-
-        return hash % 360;
-    }
+    public static double HueOf(string identity) => PersonHues.HueOf(identity);
 
     /// <summary>
     /// An ink of this hue, dark enough to carry the letter that goes on it.
@@ -107,12 +97,7 @@ public static class PersonMark
     }
 
     /// <summary>How far two hues are apart, measured round the shorter way.</summary>
-    public static double Apart(double one, double other)
-    {
-        var gap = Math.Abs(((one - other) % 360 + 360) % 360);
-
-        return gap > 180 ? 360 - gap : gap;
-    }
+    public static double Apart(double one, double other) => PersonHues.Apart(one, other);
 
     /// <summary>Hue, saturation and lightness in the 0..1 ranges, out as the RGB the window paints with.</summary>
     private static Color FromHsl(double hue, double saturation, double lightness)

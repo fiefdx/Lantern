@@ -71,7 +71,7 @@ public sealed class Frame
     /// <c>text</c> exactly as typed and the runs go beside it; nothing here merges the two.
     /// </summary>
     public static Frame Text(Guid id, Room room, string nickname, string text, DateTime sentAt,
-        IReadOnlyList<StyledRun>? styles = null, string? senderId = null) => new(new FrameHeader
+        IReadOnlyList<StyledRun>? styles = null, string? senderId = null, double? senderHue = null) => new(new FrameHeader
     {
         Type = FrameType.TEXT,
         Id = id,
@@ -79,6 +79,7 @@ public sealed class Frame
         Room = room.Name,
         Nickname = nickname,
         SenderId = senderId,
+        SenderHue = senderHue,
         Text = text,
         SentAt = sentAt,
         Styles = RunsForWire(styles),
@@ -130,7 +131,7 @@ public sealed class Frame
         => new(style.Length, style.Bold, style.Italic, style.Underline, style.Size ?? StyledRun.Normal, style.Color);
 
     public static Frame Picture(Guid id, Room room, string nickname, string fileName, byte[] data, DateTime sentAt,
-        string? senderId = null) => new(
+        string? senderId = null, double? senderHue = null) => new(
         new FrameHeader
         {
             Type = FrameType.PICTURE,
@@ -139,6 +140,7 @@ public sealed class Frame
             Room = room.Name,
             Nickname = nickname,
             SenderId = senderId,
+            SenderHue = senderHue,
             FileName = fileName,
             SizeBytes = data.LongLength,
             SentAt = sentAt,
@@ -148,7 +150,7 @@ public sealed class Frame
     /// <param name="roomId">Which room the file belongs to, by identity.</param>
     /// <param name="roomName">What that room is called, for the transcript line every window prints.</param>
     public static Frame FileMeta(Guid messageId, Guid transferId, Guid roomId, string roomName, string nickname, string fileName, long sizeBytes,
-        string? senderId = null) => new(new FrameHeader
+        string? senderId = null, double? senderHue = null) => new(new FrameHeader
     {
         Type = FrameType.FILE_META,
         Id = messageId,
@@ -157,6 +159,7 @@ public sealed class Frame
         Room = roomName,
         Nickname = nickname,
         SenderId = senderId,
+        SenderHue = senderHue,
         FileName = fileName,
         SizeBytes = sizeBytes,
     });
@@ -193,7 +196,7 @@ public sealed class Frame
         Type = FrameType.MEMBER_LIST,
         RoomId = roomId,
         Room = roomName,
-        Members = members.Select(m => new FrameMember(m.ConnectionId, m.Nickname)).ToArray(),
+        Members = members.Select(m => new FrameMember(m.ConnectionId, m.Nickname, m.Hue)).ToArray(),
     });
 
     public static Frame SystemNotice(Room room, string notice) => new(new FrameHeader
@@ -228,9 +231,9 @@ public sealed class Frame
     {
         // The runs travel with the line they annotate, or are left off when there were none. Never folded
         // into the body: a message whose formatting was refused must still say what it said.
-        TextMessage text => Text(text.Id, room, text.SenderNickname, text.Body, text.SentAt, text.Styles, text.SenderId),
-        PictureMessage picture => Picture(picture.Id, room, picture.SenderNickname, picture.FileName, picture.Data, picture.SentAt, picture.SenderId),
-        FileMessage file => FileMeta(file.Id, file.TransferId, room.Id, room.Name, file.SenderNickname, file.FileName, file.SizeBytes, file.SenderId),
+        TextMessage text => Text(text.Id, room, text.SenderNickname, text.Body, text.SentAt, text.Styles, text.SenderId, text.SenderHue),
+        PictureMessage picture => Picture(picture.Id, room, picture.SenderNickname, picture.FileName, picture.Data, picture.SentAt, picture.SenderId, picture.SenderHue),
+        FileMessage file => FileMeta(file.Id, file.TransferId, room.Id, room.Name, file.SenderNickname, file.FileName, file.SizeBytes, file.SenderId, file.SenderHue),
         SystemMessage notice => SystemNotice(room, notice.Body),
         _ => throw new ArgumentException($"Unknown message type {message.GetType().Name}.", nameof(message)),
     };
@@ -252,9 +255,9 @@ public sealed class Frame
         {
             // The sentence, plus whatever formatting survived the trip with it. The words were already read
             // out of the header above, so a frame whose styles are nonsense still lands here as a message.
-            FrameType.TEXT => new TextMessage(nick, room, Header.Text ?? string.Empty, at, Header.Id) { Styles = TextStyles(), SenderId = Header.SenderId },
-            FrameType.PICTURE => new PictureMessage(nick, room, Header.FileName ?? "image", Body, at, Header.Id) { SenderId = Header.SenderId },
-            FrameType.FILE_META => new FileMessage(nick, room, Header.FileName ?? "file", Header.SizeBytes ?? 0, Header.TransferId, at, Header.Id) { SenderId = Header.SenderId },
+            FrameType.TEXT => new TextMessage(nick, room, Header.Text ?? string.Empty, at, Header.Id) { Styles = TextStyles(), SenderId = Header.SenderId, SenderHue = Header.SenderHue },
+            FrameType.PICTURE => new PictureMessage(nick, room, Header.FileName ?? "image", Body, at, Header.Id) { SenderId = Header.SenderId, SenderHue = Header.SenderHue },
+            FrameType.FILE_META => new FileMessage(nick, room, Header.FileName ?? "file", Header.SizeBytes ?? 0, Header.TransferId, at, Header.Id) { SenderId = Header.SenderId, SenderHue = Header.SenderHue },
             FrameType.SYSTEM_NOTICE => new SystemMessage(room, Header.Text ?? string.Empty, at, Header.Id),
             _ => null,
         };

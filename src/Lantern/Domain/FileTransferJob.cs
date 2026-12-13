@@ -9,7 +9,7 @@ public sealed class FileTransferJob
     private long bytesDone;
     private readonly TaskCompletionSource<bool> finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public FileTransferJob(string fileName, long sizeBytes, Guid? id = null, string? senderNickname = null, string? roomName = null, Guid? messageId = null, Guid roomId = default, string? senderId = null)
+    public FileTransferJob(string fileName, long sizeBytes, Guid? id = null, string? senderNickname = null, string? roomName = null, Guid? messageId = null, Guid roomId = default, string? senderId = null, double? senderHue = null)
     {
         FileName = Path.GetFileName(string.IsNullOrWhiteSpace(fileName)
             ? throw new ArgumentException("File name is required.", nameof(fileName))
@@ -29,6 +29,7 @@ public sealed class FileTransferJob
         MessageId = messageId ?? Guid.NewGuid();
         SenderNickname = senderNickname ?? string.Empty;
         SenderId = senderId;
+        SenderHue = senderHue;
         RoomName = roomName ?? string.Empty;
         RoomId = roomId;
         Cancel = new CancellationTokenSource();
@@ -53,6 +54,13 @@ public sealed class FileTransferJob
     /// v1.8 leaves every card.
     /// </summary>
     public string? SenderId { get; }
+
+    /// <summary>
+    /// What the sender's host said they wear, in degrees, arriving beside <see cref="SenderId"/> on the
+    /// announcement. The card is painted that colour rather than a colour looked up in the room, because a file
+    /// can be announced about somebody the room no longer contains.
+    /// </summary>
+    public double? SenderHue { get; }
 
     public string RoomName { get; }
 

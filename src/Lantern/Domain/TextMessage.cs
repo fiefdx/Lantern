@@ -41,11 +41,11 @@ public sealed class TextMessage : Message
     /// decision with the thing that made it instead of leaving a window showing bold nobody else was sent.
     /// </remarks>
     public TextMessage WithStyles(IReadOnlyList<StyledRun> styles)
-        => new(SenderNickname, RoomName, Body, SentAt, Id) { Styles = styles, SenderId = SenderId };
+        => new(SenderNickname, RoomName, Body, SentAt, Id) { Styles = styles, SenderId = SenderId, SenderHue = SenderHue };
 
     /// <inheritdoc />
     public override Message WithSenderId(string? senderId)
-        => new TextMessage(SenderNickname, RoomName, Body, SentAt, Id) { Styles = Styles, SenderId = senderId };
+        => new TextMessage(SenderNickname, RoomName, Body, SentAt, Id) { Styles = Styles, SenderId = senderId, SenderHue = SenderHue };
 
     public override string Preview => Body;
 }

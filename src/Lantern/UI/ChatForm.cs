@@ -854,17 +854,22 @@ public partial class ChatForm : Form
     /// introduced somebody it never mentioned.
     /// </summary>
     /// <remarks>
-    /// An entry that carries no sender id - because the build that sent it predates them, or because it was read
-    /// out of a transcript written before they existed - is matched on the one thing it does say, its author's
-    /// name, and only when exactly one person in this room answers to it. Where two do, nothing is claimed: the
-    /// entry takes a colour of its own rather than wearing one of theirs and being wrong half the time.
+    /// <b>What the line says, when the room cannot.</b> A person who has left is not in <see cref="marks"/> any
+    /// more, but they are still the person who wrote the line, and the host put what they were wearing on the
+    /// line itself - so an entry outlives its author's row without changing colour, and a window that arrived
+    /// after both still paints it right. Failing that, an entry with no sender id on it - because the build that
+    /// sent it predates them - is matched on the one thing it does say, its author's name, and only when exactly
+    /// one person in this room answers to it. Where two do, nothing is claimed: the entry takes a colour of its
+    /// own rather than wearing one of theirs and being wrong half the time.
     /// </remarks>
     private Color MarkOf(Message message)
-        => message.SenderId is { Length: > 0 } identity && marks.TryGetValue(identity, out var worn)
-            ? worn
-            : marksOfAName.TryGetValue(message.SenderNickname, out var byName)
-                ? byName
-                : PersonColours.Of(message.SenderId, message.SenderNickname);
+        => message.SenderId is { Length: > 0 } identity && marks.TryGetValue(identity, out var here)
+            ? here
+            : message.SenderHue is { } told
+                ? PersonMark.InkOf(told)
+                : marksOfAName.TryGetValue(message.SenderNickname, out var byName)
+                    ? byName
+                    : PersonColours.Of(message.SenderId, message.SenderNickname);
 
     /// <summary>The tag this entry's author is told apart from their namesakes by, if they have one.</summary>
     private string TagOf(Message message)

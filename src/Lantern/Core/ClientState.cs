@@ -250,7 +250,11 @@ internal sealed class ClientState
 
             if (incoming is not null)
             {
-                members.AddRange(incoming.Select(m => new User(m.ConnectionId, m.Nickname)));
+                // With the hue the host gave them, so that the row this window draws and the mark beside the
+                // same person's lines are the same colour here as they are in every other window. A list from a
+                // build that says nothing arrives with nulls, and the window folds colours out of ids the way it
+                // always did.
+                members.AddRange(incoming.Select(m => new User(m.ConnectionId, m.Nickname, m.Hue)));
             }
 
             // The list is authoritative about which room it describes, including the empty list that

@@ -26,5 +26,5 @@ public sealed class FileMessage : Message
 
     /// <inheritdoc />
     public override Message WithSenderId(string? senderId)
-        => new FileMessage(SenderNickname, RoomName, FileName, SizeBytes, TransferId, SentAt, Id) { SenderId = senderId };
+        => new FileMessage(SenderNickname, RoomName, FileName, SizeBytes, TransferId, SentAt, Id) { SenderId = senderId, SenderHue = SenderHue };
 }

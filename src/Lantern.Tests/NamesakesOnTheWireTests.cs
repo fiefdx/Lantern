@@ -243,6 +243,191 @@ public sealed class NamesakesOnTheWireTests
         }
     }
 
+    // ---------------------------------------------------------------- colour, said rather than guessed
+
+    /// <summary>
+    /// A line carries what its author wears, beside who said it, and keeps it all the way through becoming a
+    /// message again - which is how an entry gets painted the colour of its author's row in a window where that
+    /// person has no row, and in one that was opened after they spoke.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(137.5)]
+    [InlineData(359.9)]
+    public void AFrameSaysWhatItsAuthorWears(double hue)
+    {
+        var room = new Room("Study");
+
+        var text = Frame.Text(Guid.NewGuid(), room, "Cara", "wearing something", DateTime.Now, senderId: "peer-1", senderHue: hue);
+
+        Assert.Equal(hue, text.Header.SenderHue);
+
+        var message = new Frame(FrameHeader.FromJson(text.JsonHeader)).ToMessage();
+
+        Assert.Equal(hue, message!.SenderHue);
+    }
+
+    /// <summary>A picture and a file announcement carry the colour too - the same two people, the same disc.</summary>
+    [Fact]
+    public void APictureAndAFileSayWhatTheirAuthorWears()
+    {
+        var room = new Room("Study");
+
+        var picture = Frame.Picture(Guid.NewGuid(), room, "Cara", "photo.jpg", [1, 2, 3], DateTime.Now, "peer-2", 210);
+        var file = Frame.FileMeta(Guid.NewGuid(), Guid.NewGuid(), room.Id, room.Name, "Cara", "notes.txt", 4096, "peer-2", 210);
+
+        Assert.Multiple(() =>
+        {
+            Assert.Equal(210, picture.ToMessage()!.SenderHue);
+            Assert.Equal(210, file.ToMessage()!.SenderHue);
+        });
+    }
+
+    /// <summary>
+    /// The people column is told the same thing at the same time it is told who is in the room. A list that
+    /// arrived with names and colours in two goes would have the column drawn in two colours until the second
+    /// one came in - which is the same bug wearing a different hat.
+    /// </summary>
+    [Fact]
+    public void AMemberListSaysWhatEachPersonWears()
+    {
+        var room = new Room("Study");
+        room.AddMember(new User("peer-1", "Cara"));
+        room.AddMember(new User("peer-2", "Dov"));
+
+        var frame = Frame.MemberList(room.Id, room.Name, room.Members);
+        var read = FrameHeader.FromJson(frame.JsonHeader);
+
+        Assert.Equal(2, read.Members?.Count);
+
+        Assert.Equal(
+            room.Members.Select(member => member.Hue).OrderBy(hue => hue).ToList(),
+            read.Members!.Select(member => member.Hue).OrderBy(hue => hue).ToList());
+
+        Assert.True(
+            read.Members!.First(member => member.ConnectionId == "peer-1").Hue is not null,
+            "a member list with nobody's colour in it is a member list from before the host decided them");
+    }
+
+    /// <summary>
+    /// A build that says nothing about colour is a build everything still works for: the field is absent, the
+    /// message reads as knowing nothing, and a window folds a colour out of the id exactly as it always did.
+    /// </summary>
+    [Fact]
+    public void AFrameThatSaysNothingAboutColourArrivesSayingNothing()
+    {
+        var read = FrameHeader.FromJson(
+            """{"t":"TEXT","id":"e2f0a2a4-6a53-4d9c-9d4c-9d1b2a7c3f11","room":"Study","nick":"Cara","text":"older build","sender":"peer-1"}""");
+
+        Assert.Equal("peer-1", read.SenderId);
+
+        Assert.True(read.SenderHue is null, "nothing is invented for a colour the frame did not send");
+
+        Assert.True(new Frame(read).ToMessage()!.SenderHue is null);
+    }
+
+    /// <summary>
+    /// Every window is told the same colour for the same person, which is the whole point of moving the
+    /// decision to the host: two windows that are each computing nothing cannot disagree.
+    /// </summary>
+    [Fact]
+    public async Task EveryWindowIsToldTheSameColourForTheSamePerson()
+    {
+        await using var server = await StartAsync();
+        await HostJoinsAsync(server);
+
+        await using var cara = new ChatClient("Cara");
+        await using var dov = new ChatClient("Dov");
+        await JoinAllAsync(server, [cara, dov]);
+
+        var room = server.RoomNamed("Room 1")!;
+
+        // Each window was handed the room's own table. Asking the windows what they would have folded is
+        // asking them to mark their own homework; asking them what they were told is the question.
+        foreach (var member in room.Members)
+        {
+            var told = room.HueOf(member.ConnectionId);
+
+            Assert.True(told is not null, $"the room never settled what {member.Nickname} wears");
+
+            foreach (var (window, listing) in new[] { ("Cara", cara.Members), ("Dov", dov.Members) })
+            {
+                var seen = listing.Single(other => other.ConnectionId == member.ConnectionId).Hue;
+
+                Assert.True(
+                    seen == told,
+                    $"{window} was told {member.Nickname} wears {seen?.ToString("0.#") ?? "nothing"}, and the room "
+                    + $"settled on {told!.Value:0.#} - a window that folds its own colour is a window that disagrees");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Two people of one name are separated by the host before anybody draws them, and the separation arrives
+    /// on the list rather than being worked out afterwards in four windows at once - which is how it used to
+    /// happen, and how it used to come out differently depending on who had heard about the second one yet.
+    /// </summary>
+    [Fact]
+    public async Task TwoNamesakesAreToldApartByColourOnTheListItself()
+    {
+        await using var server = await StartAsync();
+        await HostJoinsAsync(server);
+
+        await using var first = new ChatClient("Cara");
+        await JoinAllAsync(server, [first]);
+
+        await using var second = new ChatClient("Cara");
+        await JoinAllAsync(server, [second]);
+
+        await Watch.UntilAsync(
+            () => first.Members.Count(member => member.Nickname == "Cara") == 2,
+            "both Caras in the first Cara's people column");
+
+        var worn = first.Members
+            .Where(member => member.Nickname == "Cara")
+            .Select(member => member.Hue)
+            .ToList();
+
+        Assert.True(
+            worn.All(hue => hue is not null),
+            "a list that separated the two Caras by colour nowhere is a list of two identical discs");
+
+        Assert.True(
+            PersonHues.Apart(worn[0]!.Value, worn[1]!.Value) >= PersonHues.LeastSeparation,
+            $"the two Caras arrived wearing {worn[0]!.Value:0.#} and {worn[1]!.Value:0.#} degrees");
+    }
+
+    /// <summary>
+    /// The colour is the host's to say, and a line that arrives claiming what its author wears is overruled
+    /// exactly as a line claiming to be from somebody else is: a field a peer fills in about another person is
+    /// a claim, not a fact.
+    /// </summary>
+    [Fact]
+    public async Task TheHostSaysWhatTheAuthorWearsAndNotWhatTheFrameClaimed()
+    {
+        await using var server = await StartAsync();
+        await HostJoinsAsync(server);
+
+        await using var cara = new ChatClient("Cara");
+        await using var dov = new ChatClient("Dov");
+        await JoinAllAsync(server, [cara, dov]);
+
+        var heard = WatchMessages(dov);
+
+        // A line from Cara saying, on its own authority, what she is wearing. Somewhere near her own colour is
+        // not the point: the point is that the number which arrives at Dov is the one the room settled.
+        await cara.SendAsync(new TextMessage("Cara", "Room 1", "this is what I wear") { SenderHue = 1.0 });
+
+        var arrived = (TextMessage)await heard.ItemAsync(message => message is TextMessage, "Cara's line at Dov");
+
+        var settled = server.RoomNamed("Room 1")!.HueOf(cara.OwnConnectionId!);
+
+        Assert.True(
+            arrived.SenderHue == settled && settled is not null,
+            $"Dov was told Cara wears {arrived.SenderHue?.ToString("0.#") ?? "nothing"}, and the room settled on "
+            + $"{settled?.ToString("0.#") ?? "nothing"} - whatever the frame said about itself");
+    }
+
     // ---------------------------------------------------------------- plumbing
 
     private static async Task<ChatServer> StartAsync()

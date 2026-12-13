@@ -18,6 +18,16 @@ public sealed class Room
 {
     private readonly object gate = new();
 
+    /// <summary>
+    /// What this room has given each of its people to wear, by connection id, kept after they leave.
+    /// </summary>
+    /// <remarks>
+    /// Kept because a colour that moved when its wearer left would be a colour that no longer matches the lines
+    /// they wrote, and because somebody who drops and reconnects comes back wearing what they came in with.
+    /// A hue is assigned once and never re-dealt: see <see cref="PersonHues"/>.
+    /// </remarks>
+    private readonly Dictionary<string, double> hues = new(StringComparer.Ordinal);
+
     /// <summary>A room this program has just thought of, so it mints its own identity.</summary>
     public Room(string name) : this(Guid.NewGuid(), name)
     {
@@ -101,6 +111,15 @@ public sealed class Room
         MessageAppended?.Invoke(this, message);
     }
 
+    /// <summary>
+    /// Lets someone in, and settles what they will be shown wearing while they are here.
+    /// </summary>
+    /// <remarks>
+    /// The room is where a colour gets decided, because the room is what knows who else is in it: a hue is
+    /// only ever moved out of the way of a namesake, and only the room can say whether there is one. The member
+    /// stored is the one carrying that hue, so every list this room sends - to the host's own window as much as
+    /// to a client's - says the same colour, and nobody down the line has to work it out again.
+    /// </remarks>
     public bool AddMember(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -111,11 +130,60 @@ public sealed class Room
                 return false;
             }
 
-            Members.Add(user);
+            Members.Add(Settled(user));
         }
 
         return true;
     }
+
+    /// <summary>
+    /// What this room said this person wears, or null when it has never said - a person who left before the
+    /// room started keeping colours, which is everybody a build older than v1.8 sent.
+    /// </summary>
+    public double? HueOf(string connectionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
+        lock (gate)
+        {
+            return hues.TryGetValue(connectionId, out var hue) ? hue : null;
+        }
+    }
+
+    /// <summary>
+    /// The member to store: the one carrying a hue, which is either the one they arrived with, the one this
+    /// room gave them earlier, or a new one folded out of their id and moved clear of their namesakes.
+    /// </summary>
+    /// <remarks>
+    /// Called with the gate held.
+    /// </remarks>
+    private User Settled(User user)
+    {
+        if (user.Hue is { } told)
+        {
+            // Somebody else already decided - a room being rebuilt under a new name, carrying its people and
+            // what they were wearing. Said is said: a room does not overrule a colour it was handed.
+            hues[user.ConnectionId] = told;
+
+            return user;
+        }
+
+        if (hues.TryGetValue(user.ConnectionId, out var kept))
+        {
+            return user.WithHue(kept);
+        }
+
+        var hue = PersonHues.ForNewcomer(user.ConnectionId, user.Nickname, Members.Select(Worn));
+        hues[user.ConnectionId] = hue;
+
+        return user.WithHue(hue);
+    }
+
+    /// <summary>What one of this room's people is wearing: what they were told, or what this room said.</summary>
+    private (string Nickname, double Hue) Worn(User member)
+        => (member.Nickname, member.Hue
+                            ?? (hues.TryGetValue(member.ConnectionId, out var earlier)
+                                    ? earlier
+                                    : PersonHues.HueOf(member.ConnectionId)));
 
     public bool RemoveMember(User user)
     {

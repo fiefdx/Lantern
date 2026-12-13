@@ -454,6 +454,9 @@ public sealed partial class ChatServer : IAsyncDisposable
         {
             Styles = StyledRun.Accepted(styles, body),
             SenderId = sender.ConnectionId,
+            // The room's own colour table, not the frame's: what a person wears is the host's business, and a
+            // client that says what its author wears is a client making claims about somebody else.
+            SenderHue = room.HueOf(sender.ConnectionId),
         };
 
         Broadcast(room, Frame.FromMessage(message, room), exceptConnectionId: sender.ConnectionId);
@@ -515,6 +518,7 @@ public sealed partial class ChatServer : IAsyncDisposable
         var message = new PictureMessage(sender.Nickname, room.Name, name, data, sentAt ?? DateTime.Now, id)
         {
             SenderId = sender.ConnectionId,
+            SenderHue = room.HueOf(sender.ConnectionId),
         };
         Broadcast(room, Frame.FromMessage(message, room), exceptConnectionId: sender.ConnectionId);
 
