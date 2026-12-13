@@ -114,6 +114,15 @@ public static class ColorEmoji
     /// which case the caller writes the characters instead.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// <b>Every number here is dots on the screen the transcript is drawn on.</b> The artwork is painted at the size
+    /// it will be shown, the box is as tall as the tallest letters it stands among, and the box is asked for in the
+    /// unit the control will actually draw it in - which is not the unit RTF counts in. Written in RTF's own 96-to
+    /// the-inch pixels the box came out a quarter taller than the line on a 125 percent screen, and the face with it:
+    /// measured there, a face stood six pixels below the feet of the words beside it. See
+    /// <see cref="RtfPicture.Twips(int,double)"/>.
+    /// </para>
+    /// <para>
     /// One picture per text element, even when several arrive together. Two faces in a row are two cells: drawing
     /// both into one cell would either squash them or put the second one outside the bitmap, where the person typing
     /// them would wait some time for it to appear. Several of those cells go into <b>one</b> RTF document rather than
@@ -137,7 +146,7 @@ public static class ColorEmoji
     /// it is the same picture of a face at the same size, standing lower.
     /// </para>
     /// </remarks>
-    public static string? InlineRtf(string text, int pixels, int tall)
+    public static string? InlineRtf(string text, int pixels, int tall, double scale)
     {
         var groups = new List<string>();
 
@@ -152,7 +161,10 @@ public static class ColorEmoji
 
             using var standing = Stand(face, tall);
 
-            if (RtfPicture.Group(standing) is not { } group)
+            // The box the picture asks for is its own bitmap, in dots, told to the control in the unit the control
+            // draws in. Anything else and the whole picture - the face and the room it was stood in - arrives
+            // <c>scale</c> times the size it was counted for, with its chin the same distance under the line.
+            if (RtfPicture.Group(standing, scale) is not { } group)
             {
                 return null;
             }
@@ -200,10 +212,14 @@ public static class ColorEmoji
     }
 
     /// <summary>
-    /// Faces on a line of their own size: the box they stand in is the face, which is what every message written in
-    /// one size used to be before standing on a line of other people's letters was a thing that had to be asked about.
+    /// Faces on an unscaled screen, on a line of their own size: the box they stand in is the face, which is what
+    /// every message written in one size used to be before standing on a line of other people's letters was a thing
+    /// that had to be asked about.
     /// </summary>
-    public static string? InlineRtf(string text, int pixels) => InlineRtf(text, pixels, pixels);
+    public static string? InlineRtf(string text, int pixels) => InlineRtf(text, pixels, pixels, 1d);
+
+    /// <summary>Faces standing on a line <paramref name="tall"/> dots high, on a screen of this scale.</summary>
+    public static string? InlineRtf(string text, int pixels, int tall) => InlineRtf(text, pixels, tall, 1d);
 
     /// <summary>
     /// A face as an image a control can hold - a button's icon, a tile in the picker - or null when this machine

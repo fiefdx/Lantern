@@ -36,6 +36,35 @@ public sealed class PictureTranscriptUiTests
         Assert.Contains("89504e47", rtf, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(22, 1d, 330)]
+    [InlineData(22, 1.25d, 264)]
+    [InlineData(22, 1.5d, 220)]
+    [InlineData(18, 1.25d, 216)]
+    public void APictureAskedForInDotsIsAskedForAtWhatThisScreenDrawsThem(int dots, double scale, int twips)
+    {
+        // <see cref="RtfPicture.TwipsPerPixel"/> is 96-dot arithmetic, and RichEdit does not do 96-dot arithmetic:
+        // it lays a picture out in inches and pays whatever the screen charges. Measured on a screen of 120 dots to
+        // the inch - a reference bar sixty dots across, written the flat way and read back off the pixels - the bar
+        // came out seventy-five dots wide, which is the screen's 1.25 and nothing to do with the sixty anybody
+        // counted. So on a scaled screen a box counted in dots arrives bigger than it was counted, and the picture
+        // inside it moves down by the difference: that is how a face that stood on its line at 100 percent stood six
+        // pixels under that line at 125. Dividing by the scale on the way in is what makes the box come out the
+        // number of dots it was asked for.
+        Assert.Equal(twips, RtfPicture.Twips(dots, scale));
+
+        using var bitmap = new Bitmap(dots, dots);
+
+        var rtf = RtfPicture.Group(bitmap, scale);
+
+        Assert.NotNull(rtf);
+
+        // The artwork is still its own pixels, unscaled - only the box is told in the screen's unit. A picture that
+        // was rescaled on the way in is a blurry picture, and it is no taller for it.
+        Assert.Contains($@"\picw{dots}\pich{dots}", rtf!, StringComparison.Ordinal);
+        Assert.Contains($@"\picwgoal{twips}\pichgoal{twips}", rtf!, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void BytesThatAreNotAPictureProduceNoRtf()
     {

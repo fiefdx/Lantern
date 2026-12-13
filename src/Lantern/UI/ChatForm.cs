@@ -2851,10 +2851,15 @@ public partial class ChatForm : Form
     /// </remarks>
     private void WriteContentRun(string text, Color color, IReadOnlyList<StyledRun>? styles = null)
     {
-        // How tall the tallest letters of this entry are, which is how tall a face standing in it has to be drawn a
-        // box for. RichEdit puts a picture at the top of its line and leaves it there whatever else is on the line,
-        // so a face has to carry its own way down to where the letters stop - see ColorEmoji.InlineRtf.
-        var tallest = rtbChat.Font.Height;
+        // How tall the tallest letters of this entry are, in dots, which is how tall a face standing in it has to be
+        // drawn a box for. RichEdit puts a picture at the top of its line and leaves it there whatever else is on the
+        // line, so a face has to carry its own way down to where the letters stop - see ColorEmoji.InlineRtf.
+        //
+        // Zero, and not the room's own height, to begin with: an entry written wholly in small words has its letters
+        // stopping where the small words stop, and a face stood at the height the room would have used hangs four dots
+        // under the feet it was meant to be level with. The room's height is the fallback for an entry with no words
+        // in it at all - a face sent by itself - which is what the loop below already says about a face.
+        var tallest = 0;
 
         foreach (var (stretch, run) in StyledRun.Split(text, styles))
         {
@@ -2871,6 +2876,16 @@ public partial class ChatForm : Form
             tallest = Math.Max(tallest, worn?.Height ?? rtbChat.Font.Height);
         }
 
+        if (tallest == 0)
+        {
+            tallest = rtbChat.Font.Height;
+        }
+
+        // The screen this entry is being written on, in the one unit that matters to a picture: a face is painted in
+        // dots, asked for in dots, and only the box it is put into is measured in the 96-to-the-inch pixels RTF
+        // counts in - which on a scaled screen is not the same thing at all.
+        var each = rtbChat.DeviceDpi / 96d;
+
         // Styling first, then faces, so that a face inside a bold run is still one face and not a run that gave up
         // halfway. The styling owns the character counts; the faces are drawn inside whichever stretch they fall in.
         foreach (var (stretch, run) in StyledRun.Split(text, styles))
@@ -2886,7 +2901,7 @@ public partial class ChatForm : Form
 
             foreach (var (piece, emoji) in ColorEmoji.Split(stretch))
             {
-                if (emoji && ColorEmoji.InlineRtf(piece, pixels, tallest) is { } rtf)
+                if (emoji && ColorEmoji.InlineRtf(piece, pixels, tallest, each) is { } rtf)
                 {
                     AppendRtf(rtf);
                 }
@@ -2899,22 +2914,20 @@ public partial class ChatForm : Form
     }
 
     /// <summary>
-    /// How tall a colour face is drawn in one run.
+    /// How tall a colour face is drawn in one run, in dots on this screen.
     /// <para>
-    /// A little taller than the ink it sits among, because Windows' faces fill their em and the em is smaller than
-    /// the line: at the room's own font that is 18 pixels on a 16 pixel line. The same ratio at every size, so the
-    /// faces keep step with the words they are written between - a Large face large, a small one small, and not the
-    /// whole room's faces cut to one size because the control has only one font of its own.
+    /// The height of the run's own line, because that is what the old arithmetic came to on the screen it was
+    /// counted on: an ordinary run's line is 18 dots at 96 to the inch, and the rule was written as
+    /// <c>run.Height * 18 / line</c> - the 18 standing for the room's own line. Dividing by the room's line is what
+    /// made the answer come out 18 whatever the screen was, so a face on a 125 percent screen was painted 18 dots and
+    /// then drawn by the control at 22.5, which is the size it should have been painted at and was only ever got by
+    /// accident. Saying <c>run.Height</c> says the same thing at 96 dots and the right thing everywhere else, and the
+    /// face keeps step with the words it is written between at every size - a Large face large, a small one small,
+    /// and not the whole room's faces cut to one size because the control has only one font of its own.
     /// </para>
     /// </summary>
-    private int GlyphPixels(Font run)
-    {
-        var line = Math.Max(1, rtbChat.Font.Height);
-
-        // Never so small that it stops reading as a face at all, which is the same rule as before applied to the
-        // smallest size the wire carries rather than to the room's.
-        return Math.Max(12, (int)Math.Round(run.Height * 18f / line));
-    }
+    private static int GlyphPixels(Font run)
+        => Math.Max(12, run.Height);
 
     /// <remarks>
     /// The font is set on every run rather than only on the styled ones, for the same reason the colour is: a RichTextBox

@@ -128,6 +128,38 @@ public sealed class ColorEmojiTests
         Assert.Equal(2, Count(rtf!, @"\pict"));
     }
 
+    [Theory]
+    [InlineData(1d, 330)]
+    [InlineData(1.25d, 264)]
+    [InlineData(1.5d, 220)]
+    public void AFaceIsStoodOnALineCountedInTheDotsOfTheScreenItIsOn(double scale, int twips)
+    {
+        // The face is painted in dots and the box it stands in is the line's height in dots, so the box has to be
+        // said to the control in the unit the control draws in rather than the unit RTF counts in. Told the flat
+        // 96-to-the-inch way, the box and the face inside it arrived <c>scale</c> times as tall as the line they were
+        // stood on - 27.5 dots on a 120 dot screen for a line 22 dots tall - and the chin landed six pixels under the
+        // feet of the words beside it. Which is the report: "the emoji icon and the text vertical not aligned".
+        var rtf = ColorEmoji.InlineRtf(Smiley, 22, 22, scale);
+
+        Assert.NotNull(rtf);
+
+        Assert.Contains($@"\pichgoal{twips}", rtf!, StringComparison.Ordinal);
+
+        // And the artwork itself is unchanged by the screen it is going to: the same twenty-two dots of face,
+        // standing - not stretched - on a line that happens to be a different number of dots tall.
+        Assert.Contains(@"\pich22", rtf!, StringComparison.Ordinal);
+
+        // And on an unscaled screen this is exactly the face that was always written: the three-argument door and a
+        // scale of one are the same instruction, so nothing changed for a screen that draws a dot to the dot.
+        Assert.Equal(
+            Box(ColorEmoji.InlineRtf(Smiley, 22, 22)!),
+            Box(ColorEmoji.InlineRtf(Smiley, 22, 22, 1d)!));
+    }
+
+    /// <summary>The sizes a picture asks to be drawn at, which is the part of a face's RTF the screen changes.</summary>
+    private static string Box(string rtf)
+        => string.Join(' ', System.Text.RegularExpressions.Regex.Matches(rtf, @"\\picwgoal\d+|\\pichgoal\d+").Select(m => m.Value));
+
     // ------------------------------------------------------------------ in the window
 
     [Fact]

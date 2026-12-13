@@ -286,6 +286,14 @@ public class StyledTranscriptTests
             Assert.Equal(ordinary.Height, faces[0].Told);
             Assert.Equal(large.Height, faces[1].Told);
 
+            // And the box is told to the control in the dots of the screen it is drawn on, not in the flat
+            // 96-to-the-inch pixels RTF counts in. On an unscaled screen the two are the same number and this says
+            // nothing; on a 120 dot screen it is the difference between a face standing on its line and a face
+            // standing six pixels under it - RichEdit lays a picture out in inches and pays whatever the screen
+            // charges, so a box written as twenty-two times fifteen twips is twenty-seven and a half dots tall.
+            Assert.Equal((int)Math.Round(ordinary.Height * 1440d / chat.DeviceDpi), faces[0].Twips);
+            Assert.Equal((int)Math.Round(large.Height * 1440d / chat.DeviceDpi), faces[1].Twips);
+
             Assert.Equal(faces[0].Told - 1, faces[0].Ink.Bottom);
             Assert.Equal(faces[1].Told - 1, faces[1].Ink.Bottom);
 
@@ -510,9 +518,11 @@ public class StyledTranscriptTests
     }
 
     /// <summary>
-    /// Each picture the transcript holds: how tall it told RichEdit to be, in device pixels, and the bounds of the
-    /// ink inside it. The height comes out of the RTF because that is what the control is told; the ink is measured
-    /// on the decoded artwork, because the RTF says nothing about where inside a picture the face actually is.
+    /// Each picture the transcript holds: how tall it told RichEdit to be - in dots on the screen this control is
+    /// drawn on, which is the unit every claim about a line is counted in - that same height as RTF states it in
+    /// twips, and the bounds of the ink inside it. The height comes out of the RTF because that is what the control
+    /// is told; the ink is measured on the decoded artwork, because the RTF says nothing about where inside a picture
+    /// the face actually is.
     /// </summary>
     /// <summary>The first word on the line that starts at <paramref name="at"/>.</summary>
     private static int Words(RichTextBox chat, int at)
@@ -525,11 +535,11 @@ public class StyledTranscriptTests
         return at;
     }
 
-    private static List<(int Told, Rectangle Ink)> Pictures(RichTextBox chat)
+    private static List<(int Told, int Twips, Rectangle Ink)> Pictures(RichTextBox chat)
     {
         chat.SelectAll();
 
-        var seen = new List<(int, Rectangle)>();
+        var seen = new List<(int, int, Rectangle)>();
 
         foreach (Match picture in Regex.Matches(
             chat.SelectedRtf, @"pichgoal(\d+)((?:\s*[0-9a-f]+)*)"))
@@ -546,9 +556,14 @@ public class StyledTranscriptTests
             using var stream = new MemoryStream(png);
             using var image = Image.FromStream(stream);
 
-            // The size is told in twips, which is a hundred andfortieth of an inch: divided by fifteen it is the
-            // device pixels the picture was asked for, and that is the domain the line's own heights are in.
-            seen.Add((int.Parse(picture.Groups[1].Value) / 15, InkOf((Bitmap)image)));
+            var twips = int.Parse(picture.Groups[1].Value);
+
+            // Twips are a hundred and fortieth of an inch, and RichEdit lays a picture out in inches at whatever the
+            // screen charges - so this is the height the picture was asked for, told again in the dots of this
+            // screen, which is the domain the line's own heights are in. Dividing by fifteen alone is the 96-dot
+            // arithmetic that put a face a quarter of its own height under the words it stood among on a display
+            // running at 120 dots to the inch; see RtfPicture.Twips.
+            seen.Add(((int)Math.Round((twips * chat.DeviceDpi) / 1440d), twips, InkOf((Bitmap)image)));
         }
 
         return seen;
