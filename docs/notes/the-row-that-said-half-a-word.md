@@ -1,8 +1,10 @@
 # The row that said half a word, and the click that went nowhere
 
-Two reports about the list of chats in the “Join a chat” card of the start window, and a third that turned out to be
-the same story: pointing at a row did not seem to do what pointing at a row is for, and the word that was supposed to
-say which row had been chosen arrived with part of it missing.
+Four reports about the list of chats in the “Join a chat” card of the start window, all about the same three rows.
+Pointing at a row did not seem to do what pointing at a row is for; the word that was supposed to say which row had
+been chosen arrived with part of it missing; the choice that was being made could not be seen being made; and the
+rows turned out to be wearing the previous click. The first two are the story, the third and fourth are what it took
+to finish it.
 
 ## The word went; the ground stays
 
@@ -51,9 +53,16 @@ one, go”:
 already selected, left the second row of the card exactly as it was, and said nothing at all: the thing you were
 supposed to do next was notice a button in the bottom corner of the card and press that as well. A person who did not
 notice it - and it is a small grey-edged button under a list that has just asked for their whole attention - clicks
-the row again, and again, and the list obliges by staying exactly as it was. `lstServers.MouseDoubleClick` now goes
-to the same place the Join button goes. It resolves the row from the pointer rather than trusting the current
-selection, so a double-click in the empty space under the last chat joins nothing.
+the row again, and again, and the list obliges by staying exactly as it was. So `MouseDoubleClick` was wired to the
+same place the Join button goes, resolving the row from the pointer rather than trusting the current selection.
+
+That was then taken back out, on request, and it is worth writing down why: joining puts the start window away and
+opens a chat on the end of somebody else's radio, which is not reversible by clicking again. A gesture that fires on
+the second click of any two clicks that happen to land on a row is the wrong size of door for that. The row still
+takes the choice from a single click; what is gone is the second click's door, and
+`PointingAtAChatTwiceChoosesItAndJoinsNothing` keeps the door gone - it counts the dials, and requires that none
+happened, because a test that only asserts “nothing opened” would still pass if the window quietly started a chat of
+its own instead.
 
 **Enter meant the other button.** `AcceptButton` has always been *Start server* — sensible while somebody is
 deciding, and wrong the moment they have chosen a chat in the list and pressed Enter. That person meant Join; the
@@ -100,12 +109,46 @@ Two tokens with nearly the same name and one difference between them — *is any
 down in both their comments and asserted in the palette test, so the next person does not “consolidate” them back
 into one.
 
-## What the tests ask now
+## Then: the rows were wearing the click before this one
+
+The next report was the strangest of the lot, and the window did it exactly as described: “click the first one, the
+second one shows selected; click the second, the first one shows selected.” Not quite — what was happening was that
+every row was painted with the choice as it had been *before* the click that was being painted. One click behind the
+pointer, permanently, and `SelectedIndex` correct the whole time, which is what made it worth writing up.
+
+The row worked out whether it was chosen by asking the list:
+
+```csharp
+var chosen = ReferenceEquals(lstServers.Items[e.Index], lstServers.SelectedItem);   // asked the wrong thing
+var chosen = (e.State & DrawItemState.Selected) != 0;                               // asked of this paint
+```
+
+A row is painted in the middle of the click, while the list is part-way through changing its answer. Asking the
+control at that moment returns the previous choice, so the row that had just been clicked painted itself the plain
+white of an unchosen row and the row that had *been* chosen painted itself chosen — which is exactly “the other one
+lights up”, and exactly why clicking back brought the highlight back to the row just left. `ChatForm`'s two owner-
+drawn lists already ask the event; this one had been written asking the control. It is the difference between *am I
+selected?* and *is this paint telling me I am selected?*, and only the second one is answerable while the answer is
+still being changed. (`e.Selected` would have been clearer to read and is deprecated for `DrawItemState.None`, so the
+flag it is spelled out.)
+
+**Why nothing saw it.** Three tests about clicking rows had been written for this very list in the two sections
+above, and every one of them passed the whole time. Each asked about `SelectedIndex`, which was never wrong. And a
+painting cannot be checked that way either: `Painting.Painted` calls `DrawToBitmap`, which asks the control to paint
+itself again *now*, with the selection long settled — precisely the repaint the faulty code never got. Reading the
+display instead (`Graphics.CopyFromScreen`) does see it, and cannot be used here: the test process is DPI-unaware, so
+Windows hands it virtualised coordinates *and* a scaled-down grab, and the sample lands somewhere near the window
+rather than on it. A probe run from a System-Aware process at 120 dpi was what finally showed the rows out of step.
+
+So the test asks the only question that separates the two implementations, and asks it of the handler directly, with
+the arguments a list box hands it: paint row two with `DrawItemState.Selected` while the list still holds row one
+chosen, and look at the ground that comes out. Reverting the line brings that one test down and nothing else, which
+is the sign a test is asking the right question.
 
 - `PointingAtARowChoosesThatChatAndMovesTheChoiceWhenItMoves` — real mouse messages at the middle of a row, with
   `WindowFromPoint` asked first about who owns that pixel; the choice and the wash both move.
-- `PointingAtAChatTwiceIsChoosingItAndJoining` — a double-click on a chat builds the client window, and the window
-  is *not* left hosting a chat of its own.
+- `PointingAtAChatTwiceChoosesItAndJoinsNothing` — the second click chose the row and opened nothing: no dial was
+  made, no client window built, no chat started, and this window is still the one in front of them.
 - `EnterWhileTheListHoldsTheKeyboardJoinsTheChatItHolds` — the default is the Join button while the list has focus
   and the Start button while the name box has it, and acting on the default joins without ever calling
   `transport.NewServer`.
@@ -114,6 +157,11 @@ into one.
   of the pixels rather than of `SelectedIndex`, because the window had been holding a correct, invisible choice the
   whole time; and with three rows rather than two, because “only ever one” is the half a two-row test cannot tell
   apart from “both”.
+- `ARealClickChoosesTheRowUnderIt` — the pointer is moved and the button pressed for real, through the window
+  manager, at rows 1, 2, 1. The message-clicks above are messages *about* a click; this is a click.
+- `ARowTakesItsChosennessFromThePaintAndNotFromTheList` — the one that fails when the row goes back to asking the
+  control: row two is painted as selected while the list holds row one selected, and the ground must be
+  `ChosenRow`; the same row painted unselected must be `Card`.
 - `AChosenRowIsKnownByItsGroundAndWearsNoWord` (was `AChatInTheListIsARowWithAMarkANameAndAWord`) — the chosen row
   wears its ground and the row beside it does not; the row still carries its blue mark at its start; there is no
   signal blue at the end of either row, which is the word being gone; and the ground is at least 1.5:1 against the

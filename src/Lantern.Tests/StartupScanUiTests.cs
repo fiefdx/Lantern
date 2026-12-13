@@ -324,7 +324,10 @@ public class StartupScanUiTests
     {
         Sta.Run(() =>
         {
-            var (form, list, join) = WindowWithChatsFound("Kitchen Table", "Garden");
+            using var form = WindowWithChatsFound("Kitchen Table", "Garden");
+
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
+            var join = Assert.IsType<Button>(Find(form, "btnJoin"));
 
             Assert.Equal(-1, list.SelectedIndex);
             Assert.False(join.Enabled, "nothing is chosen yet, so there is nothing to join");
@@ -349,23 +352,29 @@ public class StartupScanUiTests
     }
 
     /// <summary>
-    /// Pointing at a chat twice joins it, which is what pointing at something twice means.
+    /// Pointing at a chat twice chooses it and joins nothing.
     /// </summary>
     /// <remarks>
-    /// It used to mean nothing at all. The row could be chosen and the Join button left sitting there greyed until
-    /// it was noticed - and the window's only comment on a second click was “select a chat to join first” in a
-    /// status strip nobody is reading, which is what this was reported for: the click looked broken because the
-    /// thing it was supposed to do needed a second control in the same card to be found and pressed as well.
+    /// It used to join, and it was asked to stop. Joining puts this window away and opens a chat on the end of
+    /// somebody else's radio, which is worth one deliberate press of the button that says Join, and not worth
+    /// whatever the second click of an impatient pair of clicks was meant for. The row still takes the choice; what
+    /// is gone is the door at the end of it.
     /// </remarks>
     [Fact]
-    public void PointingAtAChatTwiceIsChoosingItAndJoining()
+    public void PointingAtAChatTwiceChoosesItAndJoinsNothing()
     {
         Sta.Run(() =>
         {
             var host = new ServerEndpoint("Kitchen Table", "AC86A3294B28", LanternProtocol.ServiceId);
             var transport = new FakeTransport(when: "over Bluetooth");
             transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([host]);
-            transport.Dial = _ => Task.FromResult<IClientLink>(new AnsweringLink());
+            var dialed = 0;
+
+            transport.Dial = _ =>
+            {
+                dialed++;
+                return Task.FromResult<IClientLink>(new AnsweringLink());
+            };
 
             using var form = new WatchingStartup(transport);
             form.TopMost = true;
@@ -378,11 +387,13 @@ public class StartupScanUiTests
 
             PointAndClick(list, new Point(list.Width / 2, list.ItemHeight / 2), twice: true);
 
-            PumpUntil(() => form.Opened is not null, "the double-click to join");
+            Pump(20);
 
             Assert.Equal(0, list.SelectedIndex);
-            Assert.IsType<ClientForm>(form.Opened);
-            Assert.True(form.Hosting is null, "it joined the chat rather than starting one on this machine");
+            Assert.Equal(0, dialed);
+            Assert.True(form.Opened is null, "a second click on a chat opened a chat window");
+            Assert.True(form.Hosting is null, "a second click on a chat started a chat of its own instead");
+            Assert.True(form.Visible, "and this window is still the one in front of them");
         });
     }
 
@@ -472,8 +483,9 @@ public class StartupScanUiTests
     {
         Sta.Run(() =>
         {
-            var (form, list, _) = WindowWithChatsFound("Kitchen Table", "Garden", "Upstairs");
+            using var form = WindowWithChatsFound("Kitchen Table", "Garden", "Upstairs");
 
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
             var heights = list.ItemHeight;
 
             // Row 1, then row 3, then row 2 - not in order, because a choice that only ever goes down the list is a
@@ -495,8 +507,178 @@ public class StartupScanUiTests
         });
     }
 
-    /// <summary>A window that has found these chats, with its list and its Join button beside them.</summary>
-    private static (StartupForm Form, ListBox List, Button Join) WindowWithChatsFound(params string[] names)
+    /// <summary>
+    /// A real pointer, a real press: the row it was over is the row the window chooses.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Everything else in this file posts <c>WM_LBUTTONDOWN</c> to the control's own handle, which is a message
+    /// <em>about</em> a click. This one moves the pointer and presses the button, so the click goes through the
+    /// window manager - activation, hit testing, whatever row Windows decides is under the cursor - which is the
+    /// only way to find out whether a person's click reaches this row at all.
+    /// </para>
+    /// <para>
+    /// <b>What it cannot see.</b> A painting that lags a click behind, which is the fault that was actually here.
+    /// Both ways of looking at the rows afterwards - <c>DrawToBitmap</c> here, or reading the display, which wants a
+    /// DPI-aware process and so cannot be done from this test runner at all - make the control paint itself again
+    /// <em>now</em>, with the selection long since settled, and the broken code painted beautifully when it was
+    /// forced. The lag is caught by <see cref="ARowTakesItsChosennessFromThePaintAndNotFromTheList"/>, which asks a
+    /// row what it paints when the event and the list disagree.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ARealClickChoosesTheRowUnderIt()
+    {
+        Sta.Run(() =>
+        {
+            using var form = WindowWithChatsFound("Kitchen Table", "Garden");
+
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
+            var home = Cursor.Position;
+
+            try
+            {
+                // 1, 2, 1 - the sequence as it was reported.
+                foreach (var row in new[] { 0, 1, 0 })
+                {
+                    var at = new Point(list.ClientSize.Width / 2, (row * list.ItemHeight) + (list.ItemHeight / 2));
+
+                    ClickForReal(form, list, at);
+
+                    Assert.Equal(row, list.SelectedIndex);
+
+                    using var shot = Painting.Painted(list);
+
+                    var wearing = ChosenRows(shot, list.ItemHeight, list.Items.Count);
+
+                    Assert.True(
+                        wearing == row.ToString(),
+                        $"pointed at row {row} and the rows wearing the chosen ground are [{wearing}]");
+                }
+            }
+            finally
+            {
+                Cursor.Position = home;
+            }
+        });
+    }
+
+    /// <summary>
+    /// A row takes its chosenness from the paint, not from what the list happens to hold chosen while it is being
+    /// painted.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is the test for what was reported as “click the second chat and it still shows the first one chosen, and
+    /// click the first again and then the second one shows selected”. The row used to work out whether it was chosen
+    /// by asking the list - <c>ReferenceEquals(Items[e.Index], SelectedItem)</c> - and a row is painted while the
+    /// list is part-way through changing its selection, so the answer it got was the one from <em>before</em> the
+    /// click. Every row on the screen wore the previous choice: one click behind the pointer, for as long as anybody
+    /// clicked. The selection itself was right all along, which is why no test that asked about <c>SelectedIndex</c>
+    /// saw it, and why three tests about clicking rows went on passing while the window did this.
+    /// </para>
+    /// <para>
+    /// The only question that tells the two ways of answering apart is the one asked here: paint a row that the
+    /// event says is chosen while the list holds a <em>different</em> row chosen, and see which ground comes out.
+    /// That disagreement is what a real click produces for a few milliseconds, and nothing outside can provoke it -
+    /// by the time anything is able to look, the list has settled. So the handler is handed the arguments a list box
+    /// hands it, which is the only way to ask a row what it does when the paint and the control disagree.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ARowTakesItsChosennessFromThePaintAndNotFromTheList()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new StartupForm(new FakeTransport(when: "over Bluetooth"));
+
+            var list = Assert.IsType<ListBox>(Find(form, "lstServers"));
+
+            list.Items.Add(new ServerEndpoint("Kitchen Table", "AC86A3294B21", LanternProtocol.ServiceId));
+            list.Items.Add(new ServerEndpoint("Garden", "34885DBDCC02", LanternProtocol.ServiceId));
+            list.SelectedIndex = 0;
+
+            var paint = typeof(StartupForm).GetMethod(
+                "LstServers_DrawItem",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            Assert.True(paint is not null, "the chat list's rows are no longer painted by LstServers_DrawItem");
+
+            // The second row, told by the paint that it is chosen, while the list still holds the first one chosen.
+            var chosen = PaintedGround(form, paint!, list, index: 1, state: DrawItemState.Selected);
+
+            Assert.True(
+                Painting.Same(chosen, Palette.ChosenRow),
+                $"a row the paint says is chosen came out {Painting.Html(chosen)} while the list holds another row chosen - it is asking the list which row is chosen, and getting the answer from before this one");
+
+            // And the same row, not chosen, on the card's own ground, so the assertion above is not simply watching
+            // a row that is always blue.
+            var plain = PaintedGround(form, paint!, list, index: 1, state: DrawItemState.None);
+
+            Assert.True(
+                Painting.Same(plain, Palette.Card),
+                $"a row the paint says is not chosen came out {Painting.Html(plain)}");
+        });
+    }
+
+    /// <summary>What colour the end of a row is wearing after it has been painted with these paint arguments.</summary>
+    private static Color PaintedGround(
+        StartupForm form,
+        System.Reflection.MethodInfo paint,
+        ListBox list,
+        int index,
+        DrawItemState state)
+    {
+        const int Width = 260;
+        const int Height = 32;
+
+        using var canvas = new Bitmap(Width, Height);
+
+        using (var graphics = Graphics.FromImage(canvas))
+        {
+            // Start from a colour that is neither of the two grounds, so that whatever is found was painted here.
+            graphics.Clear(Color.Magenta);
+
+            var args = new DrawItemEventArgs(graphics, list.Font, new Rectangle(0, 0, Width, Height), index, state);
+
+            paint.Invoke(form, new object?[] { list, args });
+        }
+
+        // Away from the mark and away from the words, at the end of the row, where nothing but the ground can be.
+        return canvas.GetPixel(Width - 8, Height / 2);
+    }
+
+    /// <summary>
+    /// Moves the real pointer and presses the real button, rather than sending the control a message about it.
+    /// </summary>
+    /// <remarks>
+    /// It asks who owns the pixel before pressing anything, so that a test whose window has been covered by
+    /// something else fails with a sentence instead of clicking somebody's spreadsheet.
+    /// </remarks>
+    private static void ClickForReal(Form form, Control control, Point at)
+    {
+        form.Activate();
+        Pump(4);
+
+        var onScreen = control.PointToScreen(at);
+
+        Assert.Equal(control.Handle, WindowFromPoint(new POINT { X = onScreen.X, Y = onScreen.Y }));
+
+        Cursor.Position = onScreen;
+        Pump(6);
+
+        mouse_event(MouseEventFLeftDown, 0, 0, 0, UIntPtr.Zero);
+        Pump(3);
+        mouse_event(MouseEventFLeftUp, 0, 0, 0, UIntPtr.Zero);
+        Pump(20);
+    }
+
+    /// <summary>
+    /// A start window that has found these chats, shown and on top. The caller is asked to dispose it: a window
+    /// left open here sits on top of the next test's window, which is the one thing a test that asks Windows who
+    /// owns a pixel cannot survive.
+    /// </summary>
+    private static StartupForm WindowWithChatsFound(params string[] names)
     {
         var found = new List<ServerEndpoint>();
 
@@ -517,7 +699,7 @@ public class StartupScanUiTests
 
         Pump(6);
 
-        return (form, Assert.IsType<ListBox>(Find(form, "lstServers")), Assert.IsType<Button>(Find(form, "btnJoin")));
+        return form;
     }
 
     /// <summary>Which rows of the list are painted on the ground a chosen row gets, named by number.</summary>
@@ -584,6 +766,12 @@ public class StartupScanUiTests
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(POINT point);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+    private const uint MouseEventFLeftDown = 0x0002;
+    private const uint MouseEventFLeftUp = 0x0004;
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct POINT

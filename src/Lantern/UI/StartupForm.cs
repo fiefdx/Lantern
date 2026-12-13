@@ -218,11 +218,14 @@ public partial class StartupForm : Form
     /// <summary>
     /// Join the chat the list holds chosen.
     /// <para>
-    /// The button, a double-click on a row and Enter while the list has the keyboard all come here, because they are
-    /// three ways of asking for one thing. A list of things to open that cannot be opened by pointing at it twice is
-    /// the reason this was reported as “clicking does not work”: a person clicks the chat they want, clicks it again
-    /// because nothing happened, and the only way the window would say what it still wanted was a small button in the
-    /// bottom corner of the card, under a list that has just asked for their whole attention.
+    /// The Join button and Enter while the list has the keyboard both come here, because they are two ways of asking
+    /// for one thing.
+    /// </para>
+    /// <para>
+    /// A double-click on a row used to come here as well, and it was asked to stop. Joining is the act that puts this
+    /// window away and opens a chat on the end of somebody else's radio: that is worth one deliberate press of a
+    /// button that says Join, and not worth whatever the second click of an impatient pair of clicks was meant for.
+    /// Pointing chooses. The button, or Enter, commits.
     /// </para>
     /// </summary>
     private async void JoinSelected()
@@ -295,27 +298,6 @@ public partial class StartupForm : Form
     private void LstServers_Enter(object? sender, EventArgs e) => AcceptButton = btnJoin;
 
     private void LstServers_Leave(object? sender, EventArgs e) => AcceptButton = btnStartServer;
-
-    /// <summary>
-    /// Pointing at a chat twice is the same as choosing it and pressing Join.
-    /// </summary>
-    /// <remarks>
-    /// The list itself has already moved the selection to the row under the pointer by the time this is asked;
-    /// asking for the row by name is what keeps a double-click in the empty space under the last chat from joining
-    /// whatever happened to be chosen before.
-    /// </remarks>
-    private void LstServers_MouseDoubleClick(object? sender, MouseEventArgs e)
-    {
-        var row = lstServers.IndexFromPoint(e.Location);
-
-        if (row < 0)
-        {
-            return;
-        }
-
-        lstServers.SelectedIndex = row;
-        JoinSelected();
-    }
 
     // -------------------------------------------------------------- plumbing
 
@@ -729,7 +711,16 @@ public partial class StartupForm : Form
         }
 
         var row = e.Bounds;
-        var chosen = ReferenceEquals(lstServers.Items[e.Index], lstServers.SelectedItem);
+        // Whether THIS ROW is chosen, asked of the paint rather than of the list.
+        //
+        // It used to be asked of the list - ReferenceEquals(Items[e.Index], SelectedItem) - and that is the bug,
+        // reported as “clicking the second chat still shows the first one chosen”. A row is painted while the list
+        // is part-way through changing its selection, so asking the list what it holds chosen during the paint gets
+        // the answer from before the click: every row on the screen came out wearing the previous choice, one click
+        // behind the pointer, forever. The event carries the truth about the row being painted - the system hands it
+        // over in e.State - and asking that instead is both correct and what the room list and the member column
+        // next door already do.
+        var chosen = (e.State & DrawItemState.Selected) != 0;
 
         // The ground is the whole of the announcement, so it has to be an announcement: see Palette.ChosenRow.
         var ground = chosen ? Palette.ChosenRow : Palette.Card;
