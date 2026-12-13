@@ -629,8 +629,21 @@ public sealed class FileTransferTests : IDisposable
         Assert.Equal(payload, await File.ReadAllBytesAsync(wanted));
     }
 
+    /// <summary>
+    /// A file arriving where a file of that name already sits replaces it.
+    /// </summary>
+    /// <remarks>
+    /// This used to throw - "X is already there. Choose another name" - and the refusal is what the person got,
+    /// in the status bar, in the middle of having just chosen a folder. It asked them to solve a naming problem
+    /// the program could have solved, and the solution it pushed them to (type a new name, or go and delete the
+    /// old one) is a worse version of what happens now. See <c>the-name-taken-is-the-name-wanted.md</c>.
+    /// <para>
+    /// The refusal that remains is the one about a file that cannot be written at all, which is next door in
+    /// <see cref="AFolderThatWillNotTakeTheFileIsReportedRatherThanCrashing" />.
+    /// </para>
+    /// </remarks>
     [Fact]
-    public async Task AFileIsNotQuietlyWrittenOverTheTopOfAnotherOne()
+    public async Task AFileArrivingWhereThatNameAlreadySitsTakesItsPlace()
     {
         await using var server = await StartAsync();
         var host = await HostJoinsAsync(server, "Room 1");
@@ -639,19 +652,20 @@ public sealed class FileTransferTests : IDisposable
         await JoinAllAsync(server, [dov], "Room 1");
         var offeredToDov = WatchJobs(dov);
 
-        var job = server.SendFile(host, TempFile("minutes.txt", Bytes(2_000)));
+        var payload = Bytes(2_000);
+        var job = server.SendFile(host, TempFile("minutes.txt", payload));
         await FinishedAsync(job);
 
         var offered = await offeredToDov.ItemAsync(j => j.FileName == "minutes.txt", "Dov to be offered the file");
 
-        // He already has a minutes.txt, and it is not this one. Replacing it because a file happened to
-        // arrive is how people lose things.
+        // He already has a minutes.txt. It is replaced, and it is replaced with the file he just asked for -
+        // not refused, not renamed, not left beside the old one for him to compare.
         var existing = TempFile("minutes.txt", "the version he wrote himself"u8.ToArray());
 
-        var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => SaveAsync(dov, offered, existing));
-        Assert.Contains("already there", problem.Message);
+        await SaveAsync(dov, offered, existing);
 
-        Assert.Equal("the version he wrote himself"u8.ToArray(), await File.ReadAllBytesAsync(existing));
+        Assert.True(File.Exists(existing));
+        Assert.Equal(payload, await File.ReadAllBytesAsync(existing));
     }
 
     [Fact]

@@ -2589,7 +2589,18 @@ public partial class ChatForm : Form
         {
             // The bytes are already in memory - that is what makes the thumbnail - so this needs no asking of
             // the service, and it writes what was sent rather than what the thumbnail was shrunk to.
-            var to = AskForFolder(picture.Picture.FileName) is { } folder ? FreePath(folder, picture.Picture.FileName) : null;
+            // The name the picture was sent under, in the folder chosen, over whatever wears it there - the same
+            // rule the file card follows, and the same one Windows' own "Save as" follows. Two rules in one
+            // window - a photo making "sunset (2).png" while a document replaces the one it met - is a rule
+            // nobody can predict, and the predictable one is the one they already use everywhere else.
+            var name = Path.GetFileName(picture.Picture.FileName);
+
+            if (name.Length == 0)
+            {
+                name = "picture.png";
+            }
+
+            var to = AskForFolder(name) is { } folder ? Path.Combine(folder, name) : null;
 
             if (to is null)
             {
@@ -2621,10 +2632,18 @@ public partial class ChatForm : Form
             }
 
             if (savedTo.TryGetValue(job.Id, out var already)
-                && string.Equals(Path.GetDirectoryName(already), Path.GetDirectoryName(to), StringComparison.OrdinalIgnoreCase))
+                && string.Equals(Path.GetDirectoryName(already), Path.GetDirectoryName(to), StringComparison.OrdinalIgnoreCase)
+                && File.Exists(already))
             {
-                // Not a refusal - a fact about where the bytes went. Saying it in the bar is cheaper than
-                // writing a second copy somewhere the person will have to compare later.
+                // Not a refusal - a fact about where the bytes went, and about this window: it wrote that file
+                // itself, so writing it again would put the same bytes where they already are. Asking for the
+                // same file into the same folder twice is a person losing track of having already done it, and
+                // the answer they want is the path, not a copy to compare against.
+                //
+                // Asked of File.Exists because it is only a fact while the file is there. Throw the saved copy
+                // away and ask again, and the window that answers "already saved at D:\notes.txt" about a file
+                // that does not exist is worse than the one that tries: v1.2's own checklist asks for this case
+                // (save, delete the folder, save again) and the answer it wants is "it writes where you say now".
                 SetStatus($"{job.FileName} is already saved at {already}");
                 return already;
             }
@@ -2677,16 +2696,34 @@ public partial class ChatForm : Form
             return null;
         }
 
-        var to = AskForFolder(span.File.FileName) is { } folder ? FreePath(folder, span.File.FileName) : null;
+        // The bare name, because a name is what a peer may have written, and "..\..\..\startup\thing.exe" is a
+        // name as far as a frame is concerned. A folder the person chose is not an invitation to write outside it.
+        var name = Path.GetFileName(span.File.FileName);
+
+        if (name.Length == 0)
+        {
+            name = "file";
+        }
+
+        var to = AskForFolder(name) is { } folder ? Path.Combine(folder, name) : null;
 
         if (to is null)
         {
             return null;
         }
 
+        if (string.Equals(Path.GetFullPath(from), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase))
+        {
+            // The folder chosen is the one the file is standing in. There is no copy to make and nothing to
+            // overwrite - reading a file and writing it back over itself is a way to lose it, not a way to
+            // keep it - so the honest answer is that it is already where the person asked for it.
+            SetStatus($"{name} is already in that folder");
+            return to;
+        }
+
         try
         {
-            File.Copy(from, to);
+            File.Copy(from, to, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -2697,25 +2734,6 @@ public partial class ChatForm : Form
         savedTo[span.File.TransferId] = to;
         SetStatus($"saved a copy of {Path.GetFileName(to)}");
         return to;
-    }
-
-    /// <summary>
-    /// A place in this folder for a thing being saved: its own name, and if that name is taken then the name
-    /// with a number on the end. Saving a photo over something already in the folder would destroy a file the
-    /// person never mentioned, and a chat window has no right to do that quietly.
-    /// </summary>
-    private static string FreePath(string folder, string name)
-    {
-        var stem = Path.GetFileNameWithoutExtension(name);
-        var extension = Path.GetExtension(name);
-        var candidate = Path.Combine(folder, name);
-
-        for (var n = 2; File.Exists(candidate) && n < 1000; n++)
-        {
-            candidate = Path.Combine(folder, $"{stem} ({n}){extension}");
-        }
-
-        return candidate;
     }
 
     /// <summary>Opens the picture the caret is standing on, if the caret is standing on one.</summary>

@@ -153,8 +153,24 @@ public sealed class SharedThingsTests
             Assert.Contains("saved", form.StatusText, StringComparison.Ordinal);
         });
 
+    /// <summary>
+    /// Saving the same thing into the same folder twice leaves one file, not two with a number between them.
+    /// </summary>
+    /// <remarks>
+    /// The window used to dodge a name that was taken - <c>sunset (2).png</c>, <c>deck (3).pdf</c> - rather than
+    /// replace what was there, on the argument that a chat window has no right to destroy something the person
+    /// never mentioned. That is a real argument and it lost: the dodging is what filled folders with numbered
+    /// copies of the same document with nothing in any of them saying which one the room sent, and it made the
+    /// window disagree with every other program's Save, which is the rule a person already knows. Asked directly,
+    /// the answer was to overwrite.
+    /// <para>
+    /// What is still refused, and loudly, is a file that cannot be written: read-only, held open in another
+    /// program, a folder that takes no writes. Overwriting is the person's decision about a name they typed;
+    /// it is not permission to fail without saying so.
+    /// </para>
+    /// </remarks>
     [Fact]
-    public Task SavingAPictureTwiceDoesNotDestroyTheFirstCopy()
+    public Task SavingAPictureAgainTakesThePlaceOfTheFirstCopy()
         => Sta.RunAsync(async () =>
         {
             var service = new FakeChatService("Haitao");
@@ -171,12 +187,147 @@ public sealed class SharedThingsTests
             var first = await form.SaveSharedAtAsync(caret);
             var second = await form.SaveSharedAtAsync(caret);
 
-            // A folder that already has that name gets a second file with a number on it, not a photo replaced.
-            // A chat window has no business quietly deleting something the person never mentioned.
             Assert.NotNull(first);
             Assert.NotNull(second);
-            Assert.NotEqual(first, second);
-            Assert.Equal(2, Directory.GetFiles(folder).Length);
+            Assert.Equal(first, second);
+            Assert.Single(Directory.GetFiles(folder));
+        });
+
+    /// <summary>
+    /// A file shared into a folder that already holds that name takes its place.
+    /// </summary>
+    [Fact]
+    public Task ASharedFileTakesThePlaceOfTheOneAlreadyInTheFolder()
+        => Sta.RunAsync(async () =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Sharing(service);
+            var folder = NewFolder();
+            var sitting = Path.Combine(folder, "notes.txt");
+            File.WriteAllText(sitting, "a letter he was writing himself");
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("notes.txt", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            form.Folder = folder;
+            var saved = await form.SaveSharedAtAsync(LastEntryStart(form));
+            await TheWindowCatchingUpAsync();
+
+            Assert.Equal(sitting, saved);
+            Assert.Single(Directory.GetFiles(folder));
+
+            // The bytes that came round the room, not the ones that were in the way.
+            Assert.Contains("simulated payload", await File.ReadAllTextAsync(sitting), StringComparison.Ordinal);
+        });
+
+    /// <summary>
+    /// A name that arrives as a path is written as a name, in the folder that was chosen.
+    /// </summary>
+    /// <remarks>
+    /// A frame's file name is whatever the other machine typed, and <c>..\\..\\thing.png</c> is a perfectly good
+    /// JSON string. Lantern's own received area has always stripped the path off what it files away; this is the
+    /// other direction - a person chose a folder, and a name from the room must not be able to write outside it.
+    /// </remarks>
+    [Fact]
+    public Task ANameThatArrivesAsAPathIsWrittenAsAName()
+        => Sta.RunAsync(async () =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Sharing(service);
+            var folder = NewFolder();
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            service.SimulateIncoming(new PictureMessage("User 2", "Room 1", @"..\..\lantern-escaped.png", OnePixelPng));
+            var caret = Transcript(form).IndexOf("lantern-escaped.png", StringComparison.Ordinal);
+            Assert.True(caret >= 0, "the picture's entry is not in the transcript");
+
+            form.Folder = folder;
+            var saved = await form.SaveSharedAtAsync(caret);
+
+            Assert.Equal(Path.Combine(folder, "lantern-escaped.png"), saved);
+            Assert.Single(Directory.GetFiles(folder));
+
+            var outside = Path.Combine(Path.GetDirectoryName(folder)!, "lantern-escaped.png");
+            Assert.False(File.Exists(outside), "the name walked out of the folder the person chose");
+        });
+
+    /// <summary>
+    /// The same for a copy of a file this window sent: the name asked for is the name written.
+    /// </summary>
+    [Fact]
+    public Task ACopyOfAFileThisWindowSentReplacesTheOneAlreadyThere()
+        => Sta.RunAsync(async () =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Sharing(service);
+            var file = Write("deck.pdf", 2_000);
+            var folder = NewFolder();
+            var sitting = Path.Combine(folder, "deck.pdf");
+            File.WriteAllBytes(sitting, new byte[7]);
+
+            try
+            {
+                form.Show();
+                Rooms(form).SelectedIndex = 0;
+                form.Answer = file;
+
+                Click(form, "btnShare");
+
+                form.Folder = folder;
+                var saved = await form.SaveSharedAtAsync(LastEntryStart(form));
+                await TheWindowCatchingUpAsync();
+
+                Assert.Equal(sitting, saved);
+                Assert.Single(Directory.GetFiles(folder));
+                Assert.Equal(2_000, new FileInfo(sitting).Length);
+            }
+            finally
+            {
+                Delete(file);
+            }
+        });
+
+    /// <summary>
+    /// Asking for a copy of a file in the very folder the file is standing in touches nothing.
+    /// </summary>
+    /// <remarks>
+    /// Overwriting is what was asked for, and this is the one shape of it where the thing overwritten is the thing
+    /// being copied: reading a file and writing it back over itself is how a file is lost rather than kept. The bar
+    /// says where it already is, which is the whole of what the person wanted to know.
+    /// </remarks>
+    [Fact]
+    public Task ACopyIntoTheFolderTheFileIsAlreadyInSaysSoAndWritesNothing()
+        => Sta.RunAsync(async () =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Sharing(service);
+            var file = Write("deck.pdf", 2_000);
+
+            try
+            {
+                form.Show();
+                Rooms(form).SelectedIndex = 0;
+                form.Answer = file;
+
+                Click(form, "btnShare");
+
+                form.Folder = Path.GetDirectoryName(file)!;
+                var saved = await form.SaveSharedAtAsync(LastEntryStart(form));
+                await TheWindowCatchingUpAsync();
+
+                Assert.Equal(file, saved);
+                Assert.Contains("already in that folder", form.StatusText, StringComparison.OrdinalIgnoreCase);
+                Assert.Equal(2_000, new FileInfo(file).Length);
+            }
+            finally
+            {
+                Delete(file);
+            }
         });
 
     [Fact]
@@ -329,6 +480,53 @@ public sealed class SharedThingsTests
             Assert.Contains("already saved at", form.StatusText, StringComparison.Ordinal);
             Assert.Single(service.SaveRequests);
             Assert.Single(Directory.GetFiles(folder));
+        });
+
+    /// <summary>
+    /// A saved copy that has been thrown away since is written again when it is asked for.
+    /// </summary>
+    /// <remarks>
+    /// "Already saved at D:\notes.txt" is only a fact while the file is there. This is step 10 of
+    /// <c>docs/testing/v1.2-sharing-checklist.md</c>, which wants the window to write where it is told rather than
+    /// report a copy that no longer exists - and which nothing in the automated suite asked until the rule about
+    /// overwriting made the difference impossible to leave in.
+    /// <para>
+    /// On the wire the bytes may themselves be gone by then - a file is moved out of Lantern's own area once, not
+    /// kept - and what the window says then is that the file is not arriving any more, which is also not a claim
+    /// that something was saved. Either way it does not say <i>already saved</i> about an empty folder. What this
+    /// test can settle with the fake is that the request is passed on rather than short-circuited.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public Task ASavedCopyThatWasThrownAwayAfterwardsIsWrittenAgain()
+        => Sta.RunAsync(async () =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new Sharing(service);
+            var folder = NewFolder();
+            var where = Path.Combine(folder, "notes.txt");
+
+            form.Show();
+            Rooms(form).SelectedIndex = 0;
+
+            var job = service.SimulateIncomingFile("notes.txt", 4_096);
+            service.AdvanceFile(job, 4_096);
+
+            form.Folder = folder;
+            var caret = LastEntryStart(form);
+
+            await form.SaveSharedAtAsync(caret);
+            await TheWindowCatchingUpAsync();
+            Assert.True(File.Exists(where), "the first save wrote nothing");
+
+            File.Delete(where);
+
+            var again = await form.SaveSharedAtAsync(caret);
+            await TheWindowCatchingUpAsync();
+
+            Assert.NotNull(again);
+            Assert.True(File.Exists(where), "the window reported a save it did not make");
+            Assert.DoesNotContain("already saved", form.StatusText, StringComparison.Ordinal);
         });
 
     /// <summary>

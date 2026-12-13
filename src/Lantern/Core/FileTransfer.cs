@@ -436,14 +436,23 @@ internal sealed class FileReceiving
                 Directory.CreateDirectory(folder);
             }
 
-            if (File.Exists(path))
-            {
-                throw new InvalidOperationException($"\"{Path.GetFileName(path)}\" is already there. Choose another name.");
-            }
-
+            // What is already under that name in the folder the person chose is replaced.
+            //
+            // This used to refuse - "X is already there. Choose another name" - on the argument that a chat
+            // window has no business deleting something the person never mentioned. Two things came of that. The
+            // refusal pushed the naming onto the person, so the folder filled with "report (2).txt" typed out by
+            // hand; and a file that arrived again a week later - which is what sharing a document in a room mostly
+            // is - went in beside the one it replaced, and nothing in the folder said which of the two the room had
+            // sent. The name a file is shared under is the name it should arrive under, and the newest copy of a
+            // thing is the one worth having. See the-name-taken-is-the-name-wanted.md.
+            //
+            // What is NOT overwritten is a file that will not be written: read-only, held open by the program that
+            // made it, a folder that does not take writes. Those come out of the catch below with the reason, and
+            // the file stays in Lantern's own area to be asked about again.
+            //
             // Move rather than copy: the spool has the whole file already, and a copy of a 20 MB file onto
             // itself would be 20 MB and several seconds of nothing.
-            File.Move(incoming.SpoolPath, path);
+            File.Move(incoming.SpoolPath, path, overwrite: true);
             moved = path;
         }
         catch (InvalidOperationException)

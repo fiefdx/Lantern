@@ -206,9 +206,11 @@ it: the way back out to their own folder, and any sign that a transfer is still 
 
 - [x] **T8.1 [UI]** Saving a shared thing to a local folder (F7, F8): right-clicking a picture's or a file's entry
   in the transcript offers **Save picture to…** / **Save file to…**, asks for a **folder** (the same seam the
-  offer strip uses), and hands the bytes over through the same code the offer strip uses. A name already in that
-  folder gets a numbered copy rather than being overwritten; asking twice for one file is answered with where it
-  already is; a file this window sent is not offered back; an ordinary sentence offers no menu at all.
+  offer strip uses), and hands the bytes over through the same code the offer strip uses. ~~A name already in that
+  folder gets a numbered copy rather than being overwritten~~ — **revised: the name taken is the name wanted, and
+  what is there is replaced** (`notes/the-name-taken-is-the-name-wanted.md`); asking twice for one file is answered
+  with where it already is, while that file is there; a file this window sent is not offered back (also revised —
+  it offers a copy now); an ordinary sentence offers no menu at all.
 - [x] **T8.2 [UI]** Progress that answers the question (F8): the line beside the bar names the direction, the
   file, the percentage and the bytes (`receiving notes.txt 34% - 1.7 MB of 5.0 MB`). A **picture** travels in one
   frame, so it has no fraction — it shows a moving bar, its size and the seconds so far, and no Stop button,

@@ -21,9 +21,13 @@ Four decisions in that, and each one is a thing that could have gone the other w
 answer in the program to "where do received bytes go", not two. A receiver choosing a folder is saying *where*,
 not *what* — which is also the only thing that works when three files arrive in the same minute.
 
-**A name that is taken gets a number, not a replacement.** `sunset.png` already in Documents means the second save
-writes `sunset (2).png`. A chat window that quietly overwrote a file the person never mentioned would be believed
-when it said "saved", and the file it destroyed would not come back.
+**A name that is taken gets a number, not a replacement.** ~~`sunset.png` already in Documents means the second save
+writes `sunset (2).png`.~~ **Superseded — see `the-name-taken-is-the-name-wanted.md`.** The reasoning was that a chat
+window quietly overwriting a file the person never mentioned would be believed when it said "saved", and the file it
+destroyed would not come back. It was reversed on being asked: what it actually produced was a folder holding
+`spec.docx` and `spec (2).docx` with nothing in either saying which one came out of the room. The rule now is the
+name the thing was shared under, in the folder chosen, over whatever wears it — which is the rule Windows' own Save
+uses, and the one people already have.
 
 **A file this window sent is not offered back.** The bytes are already on this machine. A menu item that saves a
 file onto itself is a button that does nothing, and the only way to find that out is to click it.
@@ -38,7 +42,9 @@ photo is the photo.
 
 Asking twice for the same file is answered with where it already is (`notes.txt is already saved at D:\…`) rather
 than with a second copy and silence. That needed a small memory — `savedTo`, by transfer id — and it is the kind
-of thing only a test finds: `Assert.Single(service.SaveRequests)`.
+of thing only a test finds: `Assert.Single(service.SaveRequests)`. It is asked of `File.Exists` first, since
+October 2026: throw the saved copy away and ask again, and the answer is a write, not a report of a file that is
+no longer there (`the-name-taken-is-the-name-wanted.md`).
 
 ## What a bar is asked
 
