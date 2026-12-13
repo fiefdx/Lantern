@@ -524,4 +524,64 @@ public static class ToolIcons
 
         return bitmap;
     }
+
+    /// <summary>
+    /// A doorway with an arrow going out through it: the mark for "leave this room", which is the one thing the
+    /// client can do to the room it is standing in.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The door is drawn with its right hand side missing rather than as a closed square, because a square with an
+    /// arrow over it is a square with an arrow over it: it takes a moment to work out whether the arrow is going in
+    /// or coming out, and a mark that has to be worked out is a mark that has failed. A lintel, a jamb and a sill
+    /// with the whole opening on the right can only be one thing.
+    /// </para>
+    /// <para>
+    /// The arrow starts inside the doorway and ends outside it, so the direction of travel is drawn rather than
+    /// implied - and so that the mark cannot be read as "come in", which is the host's business and not this
+    /// button's.
+    /// </para>
+    /// </remarks>
+    public static Bitmap Leave(int pixels, Color ink)
+    {
+        if (pixels < 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixels), pixels, "a doorway smaller than ten pixels is a smudge");
+        }
+
+        var bitmap = new Bitmap(pixels, pixels);
+
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using var pen = new Pen(ink, Math.Max(1.6f, pixels / 9f))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round,
+        };
+
+        // The door frame: lintel, jamb, sill. Open on the right, which is the way out.
+        var left = pixels * 0.18f;
+        var top = pixels * 0.16f;
+        var bottom = pixels * 0.84f;
+        var jamb = pixels * 0.54f;
+
+        graphics.DrawLine(pen, jamb, top, left, top);
+        graphics.DrawLine(pen, left, top, left, bottom);
+        graphics.DrawLine(pen, left, bottom, jamb, bottom);
+
+        // The arrow, through the opening. Its shaft begins inside the door and its head is past where the frame
+        // would have been, so the mark reads outward at any size.
+        var middle = pixels * 0.5f;
+        var tip = pixels * 0.86f;
+        var wing = pixels * 0.17f;
+
+        graphics.DrawLine(pen, pixels * 0.42f, middle, tip, middle);
+        graphics.DrawLine(pen, tip - wing, middle - wing, tip, middle);
+        graphics.DrawLine(pen, tip - wing, middle + wing, tip, middle);
+
+        return bitmap;
+    }
 }

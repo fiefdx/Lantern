@@ -367,7 +367,7 @@ public class RoomRailTests
         });
     }
 
-    /// <summary>The client's strip holds one word button, and it belongs in the same corner.</summary>
+    /// <summary>The client's strip holds one mark, and it belongs in the same corner.</summary>
     [Fact]
     public void TheLeaveButtonStandsInTheRightHandCornerOfTheRail()
     {
@@ -383,6 +383,76 @@ public class RoomRailTests
             Assert.True(
                 Math.Abs(rooms.Right - leave.Right) <= 4,
                 $"the Leave button ends {leave.Right} and the room list ends {rooms.Right}: it is {rooms.Right - leave.Right} px short of the right side of the column it manages");
+        });
+    }
+
+    /// <summary>
+    /// The client's one room action is a mark too, in the same square the host's marks are.
+    /// </summary>
+    /// <remarks>
+    /// The host's rail chose marks a while ago - a plus, a pencil, a bin - and the client's kept the word “Leave” in
+    /// a chip of its own, so the same corner of the same window was drawn two ways depending on which end of the
+    /// cable somebody is sitting at. It was also the last English left in a window that sets its own culture: a
+    /// client on a machine in another language had a button nobody there could read the name of. The words have not
+    /// gone - they are the <see cref="Control.AccessibleName"/> and the tooltip, exactly as they are for the host's.
+    /// </remarks>
+    [Fact]
+    public void TheLeaveButtonIsAMarkAndNotAWord()
+    {
+        Sta.Run(() =>
+        {
+            using var form = new ClientForm(new FakeChatService("Haitao"));
+
+            form.Show();
+            Settle(form);
+
+            var leave = (Button)Control(form, "btnLeave");
+
+            Assert.True(
+                leave.Text.Length == 0,
+                $"btnLeave still reads \"{leave.Text}\": the room buttons on the rail are drawn as marks");
+
+            Assert.True(
+                !string.IsNullOrWhiteSpace(leave.AccessibleName),
+                "btnLeave has no AccessibleName - a button with no words has to say what it does somewhere a screen reader can read it");
+
+            Assert.NotNull(leave.Image);
+
+            // The same square the host's three are, so the corner of the rail is one shape whatever somebody is
+            // allowed to do in the room.
+            Assert.Equal(leave.Height, leave.Width);
+
+            // And the mark is actually on the button rather than merely assigned to it. A doorway has ink on its
+            // left - the jamb - and ink on its right - the head of the arrow going out through the opening - and a
+            // button that had painted nothing at all has neither.
+            using var shot = Shot(leave);
+
+            var left = 0;
+            var right = 0;
+
+            for (var y = 0; y < shot.Height; y++)
+            {
+                for (var x = 0; x < shot.Width; x++)
+                {
+                    if (!IsLight(shot.GetPixel(x, y)))
+                    {
+                        continue;
+                    }
+
+                    if (x < shot.Width / 2)
+                    {
+                        left++;
+                    }
+                    else
+                    {
+                        right++;
+                    }
+                }
+            }
+
+            Assert.True(
+                left > 4 && right > 4,
+                $"btnLeave paints {left} pixels of mark on its left half and {right} on its right - a doorway is a jamb on one side and an arrow head on the other");
         });
     }
 

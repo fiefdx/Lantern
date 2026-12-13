@@ -35,20 +35,23 @@ partial class ClientForm
         //
         // btnLeave
         //
-        btnLeave.AutoSize = true;
-        btnLeave.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        // A square with a mark in it, like the host's three next door: the rail is a narrow column, and a chip the
+        // width of the word "Leave" was the last word on it. The words have not gone anywhere - they moved to the
+        // AccessibleName, where a screen reader says them, and the tooltip, where a hovering pointer reads them - and
+        // "Leave" is now the only language this button speaks, which is the language the window chose for itself.
         btnLeave.Margin = new Padding(0, 2, 0, 2);
-        btnLeave.MinimumSize = new Size(34, 0);
         btnLeave.Name = "btnLeave";
-        btnLeave.Size = new Size(52, 26);
+        btnLeave.Size = new Size(26, 26);
         btnLeave.TabIndex = 0;
-        btnLeave.Text = "Leave";
+
+        btnLeave.FlatStyle = FlatStyle.Flat;
+        btnLeave.ForeColor = Palette.OnDark;
+        btnLeave.Text = string.Empty;
+        btnLeave.AccessibleName = "Leave room";
         toolTip.SetToolTip(btnLeave, "Leave the current room");
         // Same as the host's room buttons: this one sits on the Midnight rail, so the visual style is not asked
         // to paint it.
 
-        btnLeave.FlatStyle = FlatStyle.Flat;
-        btnLeave.ForeColor = Palette.OnDark;
         btnLeave.UseVisualStyleBackColor = false;
         btnLeave.Click += OnLeaveClick;
         //
