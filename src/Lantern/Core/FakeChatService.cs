@@ -393,7 +393,32 @@ public class FakeChatService : IChatService
     /// </summary>
     public FileTransferJob SimulateIncomingFile(string fileName = "notes.txt", long sizeBytes = 4096, string from = "User 2")
     {
-        var job = new FileTransferJob(fileName, sizeBytes, senderNickname: from, roomName: CurrentRoom()?.Name ?? string.Empty);
+        var room = CurrentRoom();
+
+        // Whoever answers to that name in this room, said by id, because that is what the host stamps onto the
+        // frame. Nobody answers to it - a name a test made up for a stranger - and then the announcement goes out
+        // saying nothing about identity, which is what every build did until v1.8.
+        //
+        // Read off the service's own list of people rather than the room's, because that is the list a test
+        // adds a peer to (`Members`) and the list the window's column is built from.
+        var senderId = Members
+            .FirstOrDefault(u =>
+                u.ConnectionId != SelfId && string.Equals(u.Nickname, from, StringComparison.Ordinal))
+            ?.ConnectionId;
+
+        var job = new FileTransferJob(
+            fileName, sizeBytes, senderNickname: from, roomName: room?.Name ?? string.Empty, senderId: senderId);
+
+        // One announcement frame, which is both things at once: a line in the room's transcript, and an offer to
+        // save the file it names. Saying only the second of them here is how a window came to pass a test the
+        // room fails - ChatForm wrote the transcript's own line a second time from the offer, and every shared
+        // file arrived as two items.
+        if (room is not null)
+        {
+            SimulateIncoming(
+                new FileMessage(from, room.Name, fileName, sizeBytes, job.Id, id: job.MessageId) { SenderId = senderId });
+        }
+
         IncomingFile?.Invoke(this, job);
         return job;
     }

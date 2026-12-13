@@ -257,3 +257,16 @@ layer down — it would have handed `(you)` to a namesake's line in every UI tes
 and stamps its own lines with it; and when a test arranges a line by nickname, `Arranged` resolves it only if
 exactly one member bears that name, leaving the id null when the name is ambiguous. A fake that invents a sender id
 for an ambiguous name is a fake that has decided the answer to the question the test was going to ask.
+
+## Two more quiet ones
+
+The fault turned up again after that in `ChatForm`, and a second one alongside it that is not about names at all —
+both quiet enough that a person filed them as unrelated bugs. See `the-file-that-arrived-twice.md`:
+
+* `CameIn` decided whether a file's bytes were incoming by comparing its sender's nickname with this window's. Two
+  Caras and the other one's file is taken for this window's own, which means its card has no Save button: a file
+  sent from here comes off the disk it went out from, and this machine has never held those bytes. Asked of the
+  connection id now, with the name kept as the fallback for a build that said nothing.
+* A second one, not about names at all: the same button says nothing when this window has none of a file's bytes
+  anywhere — an entry replayed from a transcript this machine kept. The menu asks first; the card's button cannot,
+  because a picture is one character to a RichTextBox. It says why now.

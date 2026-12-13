@@ -1925,16 +1925,17 @@ public partial class ChatForm : Form
     /// <summary>Scenario 6: name, size and sender, then Save to… or Decline.</summary>
     private void OfferFile(FileTransferJob job)
     {
-        // Said here, when the file is announced, rather than when it arrives: the sender's window wrote this
-        // line the moment it sent, and a room whose transcript reads differently in different windows is a
-        // room where two people cannot agree about what happened (F8: one event, seen in each window). Whose id
-        // the job carries, which is what dresses the card in the same colour as that person's row; a job from a
-        // build that said nothing is matched by name, and failing that wears a colour of its own.
-        Append(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId)
-        {
-            SenderId = job.SenderId,
-        });
-
+        // The line about this file is NOT written here.
+        //
+        // It was, on the argument that the sender's window wrote its line the moment it sent and a room whose
+        // transcript reads differently in different windows is a room where two people cannot agree about what
+        // happened (F8: one event, seen in each window). The argument holds; the conclusion did not, because the
+        // announcement frame is a message like any other and already arrives through MessageReceived, which
+        // writes it - once in every window, in the room it belongs to, dressed in the sender's colour from the
+        // id on the frame. Writing it a second time from the offer is how one shared file became two items in
+        // the transcript, and the second item a thing whose Save button only ever answers "already saved".
+        //
+        // What the offer owns is the strip: this file, that name, Save to… or Decline.
         Track(job);
         unanswered.Add(job);
         ShowOffer();
@@ -2486,10 +2487,30 @@ public partial class ChatForm : Form
     private bool CanSave(FileSpan? span) =>
         span is not null && (CameIn(span) || sentFrom.ContainsKey(span.File.TransferId));
 
+    /// <remarks>
+    /// Asked of the id where both sides have one, because a nickname is not a person: two people answering to
+    /// one name made the other one's file look like this window's own, and a card that believes it was sent from
+    /// here has no button - it says nothing at all when it is clicked.
+    /// </remarks>
     private bool CameIn(FileSpan? span) =>
         span is not null
         && transfers.TryGetValue(span.File.TransferId, out var job)
-        && !string.Equals(job.SenderNickname, Service.Nickname, StringComparison.Ordinal);
+        && CameFromSomeoneElse(job);
+
+    /// <summary>Whether this job's bytes came from somebody other than the person sitting at this window.</summary>
+    private bool CameFromSomeoneElse(FileTransferJob job)
+    {
+        var mine = Service.OwnConnectionId;
+
+        if (job.SenderId is { Length: > 0 } theirs && !string.IsNullOrEmpty(mine))
+        {
+            return !string.Equals(theirs, mine, StringComparison.Ordinal);
+        }
+
+        // A job from a build that said nothing about who sent it: the name is all there is, and two people
+        // wearing it is a rarer failure than a window that cannot tell its own files from anybody else's.
+        return !string.Equals(job.SenderNickname, Service.Nickname, StringComparison.Ordinal);
+    }
 
     private void CtxTranscript_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
@@ -2626,6 +2647,15 @@ public partial class ChatForm : Form
         if (file is not null && sentFrom.TryGetValue(file.File.TransferId, out var from))
         {
             return SaveACopyFrom(file, from);
+        }
+
+        // Reached by the card's own button, which - unlike the menu - does not ask first whether there is
+        // anything to do. The bytes are not in this window's hands and never were: an entry replayed from a
+        // transcript this machine kept, a file this window declined, a transfer that ended before it was asked
+        // for. Every one of them looks like a button that does nothing, which is exactly what it is.
+        if (file is not null)
+        {
+            SetStatus($"cannot save {file.File.FileName}: this window has no copy of it");
         }
 
         return null;
