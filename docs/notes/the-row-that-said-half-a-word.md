@@ -1,15 +1,17 @@
 # The row that said half a word, and the click that went nowhere
 
-Two reports about the list of chats in the “Join a chat” card of the start window: pointing at a row did not seem to
-do what pointing at a row is for, and the word that was supposed to say which row had been chosen arrived with part
-of it missing.
+Two reports about the list of chats in the “Join a chat” card of the start window, and a third that turned out to be
+the same story: pointing at a row did not seem to do what pointing at a row is for, and the word that was supposed to
+say which row had been chosen arrived with part of it missing.
 
 ## The word went; the ground stays
 
-A chosen row is painted with a wash across it (`Palette.SelectedWash`) and its name goes from body grey to heading
-near-black. It also used to draw the word “Selected” at the end of itself, in the signal blue.
+A chosen row is known by the ground it is painted on, and by nothing else: `Palette.ChosenRow` behind it, and its
+name gone from body grey to heading near-black. It used to draw the word “Selected” at the end of itself as well, in
+the signal blue, and the ground it wore was a different, paler colour.
 
-That word is gone, on request — the background is the thing that says a row is chosen, and it says it on its own.
+The word is gone, on request — the background is the thing that says a row is chosen. Once it was on its own, it
+turned out to be saying it too quietly to count as saying it at all, which is the second half of this note.
 It was also going wrong on its own. The room kept for it at the end of the row was a constant:
 
 ```csharp
@@ -68,6 +70,36 @@ put in a newline where a ListBox cannot, and it is why the fix belongs to the fo
 The three routes to joining — the button, the double-click, Enter — are one method, `JoinSelected`. They are three
 ways of asking for one thing and there is no reason to have three answers to it.
 
+## Then: the choice was being made where nobody could see it
+
+With the word gone, the follow-up report was that the list still did not do what pointing at it is for — “click one
+to select this one, and click another one then select another one”. It did exactly that, and continued to: the
+selection moved, the Join button woke, the wash moved with it. What nobody could see was the wash.
+
+`Palette.SelectedWash` is #E7EEFB. Against the white card it sits on that is **1.17:1** — a difference of twenty-four
+levels of red in a channel. It is the colour the mock uses for the little square a file card's blue rune stands on,
+and there it is exactly right, because the rune is what the eye reads and the square is only somewhere for it to
+stand. Painted across a whole row as the *only* sign of a choice, it is not a sign of anything: clicking from one
+chat to the next changed a band of colour that the person who had just clicked could not see change, which is
+indistinguishable from a control that does not work.
+
+So the palette gained one token and the row gained a ground that can be seen:
+
+```csharp
+/// Signal Blue at thirty percent over Card, measured 1.65:1 against the white it sits on.
+public static Color ChosenRow { get; } = Color.FromArgb(0xB2, 0xCB, 0xF1);
+```
+
+Thirty percent is the point where a band stops being a tint and becomes a choice without turning into the shouting
+blue bar a ListBox draws for itself — measured against the alternatives at twenty percent (still faint) and forty-two
+(already a highlight you look *at* rather than read through). The chosen row's name stays Midnight, which on this
+ground is 10.6:1, so the row got louder without its name getting quieter.
+
+`SelectedWash` did not move, because it is pinned to a measurement off the mock and the file cards are wearing it.
+Two tokens with nearly the same name and one difference between them — *is anything standing on it?* — is written
+down in both their comments and asserted in the palette test, so the next person does not “consolidate” them back
+into one.
+
 ## What the tests ask now
 
 - `PointingAtARowChoosesThatChatAndMovesTheChoiceWhenItMoves` — real mouse messages at the middle of a row, with
@@ -77,7 +109,14 @@ ways of asking for one thing and there is no reason to have three answers to it.
 - `EnterWhileTheListHoldsTheKeyboardJoinsTheChatItHolds` — the default is the Join button while the list has focus
   and the Start button while the name box has it, and acting on the default joins without ever calling
   `transport.NewServer`.
-- `AChosenRowIsKnownByItsGroundAndWearsNoWord` (was `AChatInTheListIsARowWithAMarkANameAndAWord`) — the chosen row is
-  washed and the row beside it is not; the row still carries its blue mark at its start; and there is no signal blue
-  at the end of either row, which is the word being gone. It paints the real control and counts real pixels, since
-  the fault was in the painting and not in a field.
+- `PointingAtAnotherChatMovesTheChoiceAndOnlyEverOneRowWearsIt` — three chats, pointed at in the order 1, 3, 2, and
+  after every click the painted rows are counted and named: exactly one, and it is the one under the pointer. Asked
+  of the pixels rather than of `SelectedIndex`, because the window had been holding a correct, invisible choice the
+  whole time; and with three rows rather than two, because “only ever one” is the half a two-row test cannot tell
+  apart from “both”.
+- `AChosenRowIsKnownByItsGroundAndWearsNoWord` (was `AChatInTheListIsARowWithAMarkANameAndAWord`) — the chosen row
+  wears its ground and the row beside it does not; the row still carries its blue mark at its start; there is no
+  signal blue at the end of either row, which is the word being gone; and the ground is at least 1.5:1 against the
+  card, which is the number that would have failed on the tint this used to be satisfied with.
+- `TheGroundOfAChosenRowHasToBeSeenOrItMightNotHaveHappened`, in the palette tests — `ChosenRow` against `Card`,
+  `ChosenRow` not being `SelectedWash`, and a chosen chat's name still reading at 7:1 on its own ground.

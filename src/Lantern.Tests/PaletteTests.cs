@@ -125,6 +125,31 @@ public class PaletteTests
     }
 
     [Fact]
+    public void TheGroundOfAChosenRowHasToBeSeenOrItMightNotHaveHappened()
+    {
+        // Two grounds, both blue, both in the palette, and the difference between them is whether anything is
+        // standing on them. SelectedWash is a square under a mark - the file card's tile, measured off the mock -
+        // and a pale tint is exactly right for that, because the rune on it is what the eye reads. Painted across a
+        // whole list row as the only sign of a choice, the same tint is 1.17:1 against the card, and the window got
+        // the report that clicking a chat did nothing: the choice was being made and nobody could see it being made.
+        var againstTheCard = Palette.Contrast(Palette.Card, Palette.ChosenRow);
+
+        Assert.True(
+            againstTheCard >= 1.5,
+            $"the ground a chosen row is painted with is {againstTheCard:F2}:1 against the card it sits on; a state change has to be seen to be a state change");
+
+        Assert.True(
+            Palette.ChosenRow != Palette.SelectedWash,
+            "the row a person has chosen is painted with the tile ground, which is too pale to carry a choice alone");
+
+        // And the name on the chosen row has not been made harder to read on the way, since the louder ground is
+        // behind it. The chosen row's words are the heading ink; 7:1 is what this window asks of a heading.
+        var name = Palette.Contrast(Palette.Heading, Palette.ChosenRow);
+
+        Assert.True(name >= 7, $"a chosen chat's name reads at {name:F1}:1 on its own ground");
+    }
+
+    [Fact]
     public void TheNeutralsAreForReadingAndTheAccentsAreForLooking()
     {
         // "Neutrals 60%, Midnight 25%, Blue 10%" and "Amber is about 5%: the flame and an occasional highlight.

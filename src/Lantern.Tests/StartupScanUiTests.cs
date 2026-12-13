@@ -324,7 +324,7 @@ public class StartupScanUiTests
     {
         Sta.Run(() =>
         {
-            var (form, list, join) = WindowWithTwoChatsFound();
+            var (form, list, join) = WindowWithChatsFound("Kitchen Table", "Garden");
 
             Assert.Equal(-1, list.SelectedIndex);
             Assert.False(join.Enabled, "nothing is chosen yet, so there is nothing to join");
@@ -343,8 +343,8 @@ public class StartupScanUiTests
             using var shot = Painting.Painted(list);
 
             Assert.True(
-                Washed(shot, 0, list.ItemHeight) && !Washed(shot, 1, list.ItemHeight),
-                "the wash did not move to the row that was pointed at last");
+                ChosenRows(shot, list.ItemHeight, list.Items.Count) == "0",
+                "the chosen ground did not move to the row that was pointed at last");
         });
     }
 
@@ -449,41 +449,102 @@ public class StartupScanUiTests
         });
     }
 
-    /// <summary>A window that has found two chats, with its list and its Join button beside them.</summary>
-    private static (StartupForm Form, ListBox List, Button Join) WindowWithTwoChatsFound()
+    /// <summary>
+    /// One chat at a time, and the one that is chosen is the one under the pointer: point at this row and this row
+    /// wears the chosen ground, point at another row and the ground moves there and leaves the first one behind.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Measured on the painted rows rather than on <c>SelectedIndex</c>, deliberately. The list can hold a selection
+    /// perfectly happily and paint it in a ground nobody can see - which is what this corner of the window was
+    /// doing: the chosen row was washed in the pale tint that the palette keeps for the square under a file card's
+    /// mark, 1.17:1 against the white card it sits on, and a person clicking from one chat to the next could not see
+    /// anything answer them. So the question here is not whether the window knows which row it holds, which it did,
+    /// but whether the row says so.
+    /// </para>
+    /// <para>
+    /// And it is asked of three rows rather than two, because “only ever one” is the half of the requirement that a
+    /// two-row test cannot tell from “both”.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void PointingAtAnotherChatMovesTheChoiceAndOnlyEverOneRowWearsIt()
     {
-        var first = new ServerEndpoint("Kitchen Table", "AC86A3294B28", LanternProtocol.ServiceId);
-        var second = new ServerEndpoint("Garden", "34885DBDCC01", LanternProtocol.ServiceId);
+        Sta.Run(() =>
+        {
+            var (form, list, _) = WindowWithChatsFound("Kitchen Table", "Garden", "Upstairs");
+
+            var heights = list.ItemHeight;
+
+            // Row 1, then row 3, then row 2 - not in order, because a choice that only ever goes down the list is a
+            // choice that looks like it is not moving when it goes up.
+            foreach (var row in new[] { 0, 2, 1 })
+            {
+                PointAndClick(list, new Point(list.Width / 2, (row * heights) + (heights / 2)));
+
+                Assert.Equal(row, list.SelectedIndex);
+
+                using var shot = Painting.Painted(list);
+
+                var wearing = ChosenRows(shot, heights, list.Items.Count);
+
+                Assert.True(
+                    wearing == $"{row}",
+                    $"pointed at row {row}, the rows wearing the chosen ground are [{wearing}] - one row chosen means exactly one row painted");
+            }
+        });
+    }
+
+    /// <summary>A window that has found these chats, with its list and its Join button beside them.</summary>
+    private static (StartupForm Form, ListBox List, Button Join) WindowWithChatsFound(params string[] names)
+    {
+        var found = new List<ServerEndpoint>();
+
+        for (var i = 0; i < names.Length; i++)
+        {
+            found.Add(new ServerEndpoint(names[i], $"AC86A3294B2{i}", LanternProtocol.ServiceId));
+        }
+
         var transport = new FakeTransport(when: "over Bluetooth");
-        transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>([first, second]);
+        transport.Scan = _ => Task.FromResult<IReadOnlyList<ServerEndpoint>>(found);
 
         var form = new StartupForm(transport);
         form.TopMost = true;
         form.Show();
 
         Click(form, "btnScan");
-        PumpUntil(() => Assert.IsType<ListBox>(Find(form, "lstServers")).Items.Count == 2, "the scan");
+        PumpUntil(() => Assert.IsType<ListBox>(Find(form, "lstServers")).Items.Count == names.Length, "the scan");
 
         Pump(6);
 
         return (form, Assert.IsType<ListBox>(Find(form, "lstServers")), Assert.IsType<Button>(Find(form, "btnJoin")));
     }
 
-    /// <summary>Whether this row of the list is painted on the ground a chosen row gets.</summary>
-    private static bool Washed(Bitmap shot, int row, int itemHeight)
+    /// <summary>Which rows of the list are painted on the ground a chosen row gets, named by number.</summary>
+    private static string ChosenRows(Bitmap shot, int itemHeight, int rows)
     {
-        var y = (row * itemHeight) + (itemHeight / 2);
-        var wash = 0;
+        var chosen = new List<string>();
 
-        for (var x = 0; x < shot.Width; x++)
+        for (var row = 0; row < rows; row++)
         {
-            if (Painting.Same(shot.GetPixel(x, y), Palette.SelectedWash))
+            var y = (row * itemHeight) + (itemHeight / 2);
+            var ground = 0;
+
+            for (var x = 0; x < shot.Width; x++)
             {
-                wash++;
+                if (Painting.Same(shot.GetPixel(x, y), Palette.ChosenRow))
+                {
+                    ground++;
+                }
+            }
+
+            if (ground > shot.Width / 2)
+            {
+                chosen.Add(row.ToString());
             }
         }
 
-        return wash > shot.Width / 2;
+        return string.Join(", ", chosen);
     }
 
     /// <summary>

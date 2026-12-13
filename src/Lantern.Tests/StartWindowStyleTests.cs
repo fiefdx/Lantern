@@ -316,12 +316,21 @@ public sealed class StartWindowStyleTests
             var unchosen = new Rectangle(0, list.ItemHeight, image.Width, list.ItemHeight);
 
             Assert.True(
-                LongestRun(image, row, Palette.SelectedWash) >= image.Width / 3,
-                $"the chosen row is not washed: the row of {list.Items[0]} has no SelectedWash band");
+                LongestRun(image, row, Palette.ChosenRow) >= image.Width / 3,
+                $"the chosen row is not painted on its ground: the row of {list.Items[0]} has no ChosenRow band");
 
             Assert.True(
-                LongestRun(image, unchosen, Palette.SelectedWash) < image.Width / 3,
+                LongestRun(image, unchosen, Palette.ChosenRow) < image.Width / 3,
                 "the row that was not chosen is painted like the row that was, so the ground says nothing");
+
+            // And the ground is a difference a person can see, because on this row it is the only thing saying it.
+            // Measured rather than eyeballed: the tint this test used to be satisfied with was 1.17:1 against the
+            // card, and the report about it was that clicking from one chat to another appeared to do nothing.
+            var difference = Palette.Contrast(Palette.Card, Palette.ChosenRow);
+
+            Assert.True(
+                difference >= 1.5,
+                $"a chosen row's ground is {difference:F2}:1 against the card it sits on, which is not a change anybody can see");
 
             // The radio mark, in the signal blue, at the start of the row. Not asked for as an exact colour: what
             // has to be there is something blue and something strong enough to be noticed.

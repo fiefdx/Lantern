@@ -731,7 +731,8 @@ public partial class StartupForm : Form
         var row = e.Bounds;
         var chosen = ReferenceEquals(lstServers.Items[e.Index], lstServers.SelectedItem);
 
-        var ground = chosen ? Palette.SelectedWash : Palette.Card;
+        // The ground is the whole of the announcement, so it has to be an announcement: see Palette.ChosenRow.
+        var ground = chosen ? Palette.ChosenRow : Palette.Card;
         var ink = chosen ? Palette.Heading : Palette.Body;
 
         using (var field = new SolidBrush(ground))

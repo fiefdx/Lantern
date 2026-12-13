@@ -155,6 +155,31 @@ public static class Palette
     /// </remarks>
     public static Color SelectedWash { get; } = Color.FromArgb(0xE7, 0xEE, 0xFB);
 
+    /// <summary>
+    /// The ground of the one row a person has chosen in a light list, when the ground is the only thing saying it:
+    /// Signal Blue at thirty percent over Card, measured 1.65:1 against the white it sits on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It is not <see cref="SelectedWash"/>, and the difference is the whole reason there are two. That one is a
+    /// tint so pale - 1.17:1 on white - that it can only ever be the ground <em>under something else</em>: the file
+    /// card's tile, where the mock draws the pale square and the blue rune standing on it does the telling. Used as
+    /// the sole mark of a chosen row it says nothing at all: the start window's chat list painted its selected row
+    /// with it, and clicking from one chat to another changed a band of colour that nobody, least of all the person
+    /// who had just clicked, could see happening. A state that cannot be seen is a state that did not happen.
+    /// </para>
+    /// <para>
+    /// Nor is it <see cref="SelectedOnLight"/>, which is Mist and belongs to the member column, where the chosen row
+    /// turns pale grey because everything around it is Midnight.
+    /// </para>
+    /// <para>
+    /// Thirty percent is where a band stops being a tint and becomes a choice without turning into the blue bar a
+    /// ListBox draws for itself. The words on it stay the heading ink of the window - Midnight on this is 10.6:1 -
+    /// so the row gets louder without its name getting quieter.
+    /// </para>
+    /// </remarks>
+    public static Color ChosenRow { get; } = Color.FromArgb(0xB2, 0xCB, 0xF1);
+
     // ------------------------------------------------------------------ status
     //
     // "Use Signal Blue for connected, Ember for a pending transfer and Graphite for offline. Always pair a
