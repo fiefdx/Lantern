@@ -69,11 +69,6 @@ partial class ChatForm
         btnFileStop = new ToolStripButton();
         ctxTranscript = new ContextMenuStrip();
         savePayloadMenuItem = new ToolStripMenuItem();
-        pnlFileNotice = new Panel();
-        lblFileNotice = new Label();
-        pnlFileActions = new FlowLayoutPanel();
-        btnFileSave = new Button();
-        btnFileDecline = new Button();
         timerProgress = new System.Windows.Forms.Timer(components);
         toolTip = new ToolTip(components);
         menuStrip.SuspendLayout();
@@ -85,8 +80,6 @@ partial class ChatForm
         pnlRoomHeader.SuspendLayout();
         statusStrip.SuspendLayout();
         ctxTranscript.SuspendLayout();
-        pnlFileNotice.SuspendLayout();
-        pnlFileActions.SuspendLayout();
         pnlFormat.SuspendLayout();
         SuspendLayout();
         //
@@ -642,80 +635,6 @@ partial class ChatForm
         savePayloadMenuItem.Text = "Save to…";
         savePayloadMenuItem.Click += SavePayloadMenuItem_Click;
         //
-        // pnlFileNotice
-        //
-        // The offer lives in the window rather than in a dialog. A modal dialog would stop the person
-        // typing to the room while they decide, and with two files arriving at once only one dialog can be
-        // up - the second offer would have nowhere to be written down.
-        pnlFileNotice.Controls.Add(lblFileNotice);
-        pnlFileNotice.Controls.Add(pnlFileActions);
-        pnlFileNotice.Dock = DockStyle.Top;
-        pnlFileNotice.Location = new Point(0, 24);
-        pnlFileNotice.Name = "pnlFileNotice";
-        pnlFileNotice.BackColor = Palette.AccentWash;
-
-        // The same wash the warning badge is painted with: something is arriving and the window wants an answer,
-        // which is the one thing this palette uses amber for. Not the system's grey, which would make the strip the
-        // only part of the window still wearing the old style.
-        pnlFileNotice.Padding = new Padding(8, 3, 8, 3);
-        pnlFileNotice.Size = new Size(984, 40);
-        pnlFileNotice.TabIndex = 3;
-        pnlFileNotice.Visible = false;
-        //
-        // lblFileNotice
-        //
-        lblFileNotice.Dock = DockStyle.Fill;
-        lblFileNotice.Location = new Point(8, 3);
-        lblFileNotice.Name = "lblFileNotice";
-        lblFileNotice.Size = new Size(768, 34);
-        lblFileNotice.TabIndex = 0;
-        lblFileNotice.Text = "";
-        lblFileNotice.TextAlign = ContentAlignment.MiddleLeft;
-
-        // The sentence and the wash it sits on: the ink is the window's darkest, because the strip says what the
-        // window cannot decide by itself and that is the one thing worth reading.
-        lblFileNotice.ForeColor = Palette.Heading;
-        lblFileNotice.BackColor = Palette.AccentWash;
-        //
-        // pnlFileActions
-        //
-        pnlFileActions.Controls.Add(btnFileSave);
-        pnlFileActions.Controls.Add(btnFileDecline);
-        pnlFileActions.Dock = DockStyle.Right;
-        pnlFileActions.FlowDirection = FlowDirection.RightToLeft;
-        pnlFileActions.Location = new Point(776, 3);
-        pnlFileActions.Name = "pnlFileActions";
-        pnlFileActions.BackColor = Palette.AccentWash;
-        pnlFileActions.Padding = new Padding(4, 0, 0, 0);
-        pnlFileActions.Size = new Size(200, 34);
-        pnlFileActions.TabIndex = 1;
-        pnlFileActions.WrapContents = false;
-        //
-        // btnFileSave
-        //
-        btnFileSave.Anchor = AnchorStyles.Top;
-        btnFileSave.Location = new Point(4, 4);
-        btnFileSave.Name = "btnFileSave";
-        btnFileSave.Size = new Size(92, 26);
-        btnFileSave.TabIndex = 0;
-        btnFileSave.Text = "Save to…";
-        btnFileSave.UseVisualStyleBackColor = false;
-        toolTip.SetToolTip(btnFileSave, "Choose where to put this file; it keeps arriving either way");
-        btnFileSave.UseVisualStyleBackColor = true;
-        btnFileSave.Click += BtnFileSave_Click;
-        //
-        // btnFileDecline
-        //
-        btnFileDecline.Anchor = AnchorStyles.Top;
-        btnFileDecline.Location = new Point(102, 4);
-        btnFileDecline.Name = "btnFileDecline";
-        btnFileDecline.Size = new Size(92, 26);
-        btnFileDecline.TabIndex = 1;
-        btnFileDecline.Text = "Decline";
-        toolTip.SetToolTip(btnFileDecline, "Tell them no; the bytes already here are thrown away");
-        btnFileDecline.UseVisualStyleBackColor = true;
-        btnFileDecline.Click += BtnFileDecline_Click;
-        //
         // timerProgress
         //
         timerProgress.Interval = 250;
@@ -728,7 +647,6 @@ partial class ChatForm
         ClientSize = new Size(984, 569);
         Controls.Add(tableLayout);
         Controls.Add(statusStrip);
-        Controls.Add(pnlFileNotice);
         Controls.Add(menuStrip);
         MainMenuStrip = menuStrip;
         MinimumSize = new Size(760, 460);
@@ -742,8 +660,6 @@ partial class ChatForm
         pnlRoomHeader.ResumeLayout(false);
         pnlRoomHeader.PerformLayout();
         ctxTranscript.ResumeLayout(false);
-        pnlFileNotice.ResumeLayout(false);
-        pnlFileActions.ResumeLayout(false);
         pnlFormat.ResumeLayout(false);
         pnlInput.ResumeLayout(false);
         pnlChat.ResumeLayout(false);
@@ -807,11 +723,6 @@ partial class ChatForm
     private ToolStripStatusLabel lblFileProgress;
     private ToolStripProgressBar progressFile;
     private ToolStripButton btnFileStop;
-    private Panel pnlFileNotice;
-    protected Label lblFileNotice;
-    private FlowLayoutPanel pnlFileActions;
-    protected Button btnFileSave;
-    protected Button btnFileDecline;
     private System.Windows.Forms.Timer timerProgress;
     private ToolTip toolTip;
 }

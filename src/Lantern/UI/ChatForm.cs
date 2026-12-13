@@ -750,34 +750,25 @@ public partial class ChatForm : Form
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
-        // What is happening with this person. A file still arriving from them is the one state in a room that is
-        // going to take a while, so it gets a word in the darker amber - the sheet's rule that a colour is never
-        // alone. Everything else is a dot: being connected is the ordinary condition, and spelling it out for every
-        // member of a full room is noise.
-        if (FileComingFrom(nickname))
+        // Being here, which is all the column is ever told about a person and all it needs to say: a dot, because
+        // being connected is the ordinary condition and spelling it out for every member of a full room is noise.
+        //
+        // It used to say more. When a file was arriving from somebody their row turned amber and read "Receiving" -
+        // which named the wrong thing. A transfer is not a property of a person: it belongs to a file, it is written
+        // about in the transcript where the file itself is, with its own name, its own size and its own progress,
+        // and it can be happening from two people at once. A row that changed to describe something passing through
+        // the room made the people column a second, worse log of what the transcript was already keeping, and said
+        // nothing about the person that was worth knowing.
+        var dot = new Rectangle(row.Right - MemberDot - 8, row.Top + ((row.Height - MemberDot) / 2), MemberDot, MemberDot);
+
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        using (var live = new SolidBrush(Palette.StatusConnected))
         {
-            TextRenderer.DrawText(
-                graphics,
-                "Receiving",
-                lstMembers.Font,
-                new Rectangle(row.Right - 74, row.Top, 66, row.Height),
-                Palette.StatusPending,
-                Color.Transparent,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            graphics.FillEllipse(live, dot);
         }
-        else
-        {
-            var dot = new Rectangle(row.Right - MemberDot - 8, row.Top + ((row.Height - MemberDot) / 2), MemberDot, MemberDot);
 
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-
-            using (var live = new SolidBrush(Palette.StatusConnected))
-            {
-                graphics.FillEllipse(live, dot);
-            }
-
-            graphics.SmoothingMode = smoothing;
-        }
+        graphics.SmoothingMode = smoothing;
 
         if (!chosen)
         {
@@ -885,11 +876,6 @@ public partial class ChatForm : Form
     /// well as on the row, so a screen reader gets it too.
     /// </summary>
     private static string Aside(bool you) => you ? "(you)" : string.Empty;
-
-    /// <summary>Is a file still on its way from this person? Their row says so while it is.</summary>
-    private bool FileComingFrom(string nickname)
-        => inFlight.Any(job => Moving(job) && string.Equals(job.SenderNickname, nickname, StringComparison.Ordinal))
-            || unanswered.Any(job => Moving(job) && string.Equals(job.SenderNickname, nickname, StringComparison.Ordinal));
 
     /// <summary>A rectangle with round corners, as a path, so that a row's band is not a box.</summary>
     private static GraphicsPath RoundedBand(Rectangle band, int radius)
@@ -1320,11 +1306,6 @@ public partial class ChatForm : Form
         // The mockup's Send is a shape with corners, not a block the size of the control. It stands on the card, so
         // the card is what shows through its corners (DialogChrome.Round says why painting and not cutting).
         DialogChrome.Round(btnSend, Palette.Primary, Palette.PrimaryText, surface: Palette.Card);
-
-        // The strip that offers an arriving file is the window's other moment of decision, and it is the last place
-        // where buttons were still squares of system grey.
-        DialogChrome.Round(btnFileSave, Palette.Primary, Palette.PrimaryText, surface: Palette.AccentWash);
-        DialogChrome.Quiet(btnFileDecline, Palette.AccentWash);
     }
 
     /// <summary>The face the emoji tool wears. The plain smile, because that is what the tool is for.</summary>
@@ -1900,23 +1881,25 @@ public partial class ChatForm : Form
 
     // ------------------------------------------------------------- receiving
     //
-    // F8, the other half: a file arrives whether or not anybody answers, because the bytes are already on
-    // their way. So the window says so in a strip above the input rather than in a dialog - the person can
-    // keep typing, and a second offer has somewhere to wait - and the file goes to disk only when they say
-    // where. Turning one down throws the bytes away and tells the sender, which is the transfer layer's job
-    // rather than this window's.
-
-    /// <summary>Files offered to this window that have not been answered yet, oldest first.</summary>
-    private readonly List<FileTransferJob> unanswered = [];
+    // F8, the other half: a file arrives whether or not anybody answers, because the bytes are already on their
+    // way. The announcement frame writes the entry in the transcript - one item, in the room it belongs to, in the
+    // sender's colour - and that item is the offer: it carries the file's own name and size, and its button writes
+    // the bytes wherever the person says, at the moment they say it, whether that is while the file is still
+    // arriving or a week later.
+    //
+    // There used to be a second way of saying the same thing: an amber strip across the top of the window with
+    // "Save to…" and "Decline" on it, holding the oldest unanswered arrival and saying "1 more waiting" about the
+    // rest. It asked the same question the entry already asks, one floor above it, in a place where a file has no
+    // name of its own - so it had to retell the name - and where only one of several arrivals could be on screen at
+    // a time. Two ways of answering one question is two sets of rules about where a file may be written, which is
+    // how they drifted. The strip is gone; the entry is the offer; and refusing a file that is on its way is what
+    // the bar's Stop button has always done.
 
     /// <summary>Files this window has agreed to keep and is waiting to write out.</summary>
     private readonly List<FileTransferJob> accepted = [];
 
     /// <summary>Every file in flight either way, which between them own the progress bar.</summary>
     private readonly List<FileTransferJob> inFlight = [];
-
-    /// <summary>The offer the notice strip is about, or null when the strip is down.</summary>
-    private FileTransferJob? offered;
 
     /// <summary>The file the bar, its label and the Stop button belong to.</summary>
     private FileTransferJob? shown;
@@ -1927,23 +1910,22 @@ public partial class ChatForm : Form
     /// <summary>What this window plays when something arrives, if anybody has asked it to (F10).</summary>
     private SoundNotifier? noises;
 
-    /// <summary>Scenario 6: name, size and sender, then Save to… or Decline.</summary>
+    /// <summary>
+    /// A file has been announced at this window. It is watched from here on: the bar, and the entry the
+    /// announcement already wrote in the transcript, which is where it will be answered.
+    /// </summary>
     private void OfferFile(FileTransferJob job)
     {
-        // The line about this file is NOT written here.
+        // Neither the line nor an offer of its own is made here.
         //
-        // It was, on the argument that the sender's window wrote its line the moment it sent and a room whose
-        // transcript reads differently in different windows is a room where two people cannot agree about what
-        // happened (F8: one event, seen in each window). The argument holds; the conclusion did not, because the
-        // announcement frame is a message like any other and already arrives through MessageReceived, which
-        // writes it - once in every window, in the room it belongs to, dressed in the sender's colour from the
-        // id on the frame. Writing it a second time from the offer is how one shared file became two items in
-        // the transcript, and the second item a thing whose Save button only ever answers "already saved".
+        // The line is not, because the announcement frame is a message like any other and already arrives through
+        // MessageReceived, which writes it once in every window, in the room it belongs to, in the sender's colour.
+        // Writing it a second time from here is how one shared file became two items in the transcript.
         //
-        // What the offer owns is the strip: this file, that name, Save to… or Decline.
+        // And no strip, for the reasons at the head of this section: the entry is the thing a person looks at to
+        // decide about a file, so the answer has to live on it rather than in a band above the window that knows
+        // only what the oldest arrival was called.
         Track(job);
-        unanswered.Add(job);
-        ShowOffer();
     }
 
     /// <summary>
@@ -2086,14 +2068,6 @@ public partial class ChatForm : Form
         accepted.Remove(job);
         stoppedHere.Remove(job);
 
-        // A file that has finished arriving but was never answered is still an offer worth making: the bytes
-        // are in Lantern's own area and will sit there until somebody says where they go. Only a cancelled
-        // transfer comes off the list by itself - there is nothing left to hand over.
-        if (job.Cancel.IsCancellationRequested)
-        {
-            unanswered.Remove(job);
-        }
-
         // The noise is asked for here rather than inside the transfer, because only the window knows whether
         // this file was its own. A host relaying somebody else's file has no business announcing it twice.
         noises?.FileDone(job);
@@ -2107,10 +2081,6 @@ public partial class ChatForm : Form
             {
                 SetStatus($"{job.FileName} did not finish");
             }
-
-            // The offer goes down with it: a strip offering a file that no longer exists is a Decline button
-            // pointed at nothing.
-            ShowOffer();
         }
         else if (shown == job && !wasAccepted && !job.IsComplete)
         {
@@ -2134,60 +2104,27 @@ public partial class ChatForm : Form
     /// <summary>Still going: not over, and not stopped. A stopped transfer counts as over everywhere.</summary>
     private static bool Moving(FileTransferJob job) => !job.Finished.IsCompleted && !job.Cancel.IsCancellationRequested;
 
-    /// <summary>Puts the oldest unanswered offer in the strip, or takes the strip down.</summary>
-    private void ShowOffer()
-    {
-        // Cancelled ones go; a file that arrived whole and was never answered is still there to be had.
-        unanswered.RemoveAll(j => j.Cancel.IsCancellationRequested);
-
-        if (unanswered.Count == 0)
-        {
-            offered = null;
-            pnlFileNotice.Visible = false;
-            lblFileNotice.Text = string.Empty;
-
-            return;
-        }
-
-        var job = unanswered[0];
-        var waiting = unanswered.Count - 1;
-
-        offered = job;
-        lblFileNotice.Text = $"{job.SenderNickname} is sending {job.FileName} ({FileSize.Describe(job.SizeBytes)})"
-            + (waiting > 0 ? $" - {waiting} more waiting" : string.Empty);
-        pnlFileNotice.Visible = true;
-    }
-
-    private void BtnFileSave_Click(object? sender, EventArgs e)
-    {
-        if (offered is not { } job)
-        {
-            return;
-        }
-
-        var folder = AskForFolder(job.FileName);
-
-        if (folder is null)
-        {
-            // No folder chosen is not a refusal - the strip stays up, the bytes keep arriving, and the person
-            // can decide properly instead of having lost the file.
-            return;
-        }
-
-        unanswered.Remove(job);
-        accepted.Add(job);
-        ShowOffer();
-        ShowFileProgress();
-
-        _ = SaveReceivedAsync(job, Path.Combine(folder, job.FileName));
-    }
-
     /// <summary>
-    /// Moves a completed transfer from the spool to where the person said. Returns when the file is
-    /// written, which for a file still arriving means whenever the last of it turns up.
+    /// Moves a transfer from the spool to where the person said. Returns when the file is written, which for a
+    /// file still arriving means whenever the last of it turns up.
     /// </summary>
+    /// <remarks>
+    /// The one way a received file is written, whatever asked for it - the entry's own button, the right-click
+    /// menu, or a script in a test. It used to be two ways, a strip above the window and the entry below it, and
+    /// they had drifted: the strip knew about folders the entry had never been told of. One door, one set of rules.
+    /// </remarks>
     private async Task SaveReceivedAsync(FileTransferJob job, string path)
     {
+        // Said before the await rather than after it, because this is the fact the bar reads to decide what to
+        // call the transfer: from now on this window is not merely where a file is landing, it is where a file is
+        // going. A file still arriving is written out as soon as the last of it turns up, and the bar should say
+        // "saving" across the wait rather than "receiving" and then nothing.
+        if (!accepted.Contains(job))
+        {
+            accepted.Add(job);
+            ShowFileProgress();
+        }
+
         try
         {
             await Service.SaveReceivedFileAsync(job, path).ConfigureAwait(false);
@@ -2205,21 +2142,17 @@ public partial class ChatForm : Form
             OnUi(() =>
             {
                 accepted.Remove(job);
-                SetStatus(ex.Message);
 
-                // A folder that would not have it is not a lost file: the bytes are still in Lantern's own
-                // area, waiting. So the offer comes back and the person is asked where - which is the whole
-                // recovery, and the difference between "read-only folder" meaning "try the Documents folder
-                // instead" and meaning "that file is gone".
+                // A folder that would not have it is not a lost file: the bytes are still in Lantern's own area,
+                // and the entry is still in the transcript with its button on it. So the reason is said, and the
+                // way back is said with it - which is the whole recovery, and the difference between "read-only
+                // folder" meaning "right-click it and try the Documents folder" and meaning "that file is gone".
                 //
-                // Not when the transfer itself was cancelled: that file never arrived whole, there is nothing
-                // in the spool worth a second folder, and offering it again would be offering a button to
-                // nothing.
-                if (!job.Cancel.IsCancellationRequested && !unanswered.Contains(job))
-                {
-                    unanswered.Add(job);
-                    ShowOffer();
-                }
+                // Not when the transfer itself was cancelled: that file never arrived whole, and there is nothing
+                // in the spool worth a second folder.
+                SetStatus(job.Cancel.IsCancellationRequested
+                    ? ex.Message
+                    : $"{ex.Message} - the file is still here; click its button again to choose another folder");
             });
         }
         catch (OperationCanceledException)
@@ -2228,27 +2161,12 @@ public partial class ChatForm : Form
         }
     }
 
-    private void BtnFileDecline_Click(object? sender, EventArgs e)
-    {
-        if (offered is not { } job)
-        {
-            return;
-        }
-
-        unanswered.Remove(job);
-        ShowOffer();
-
-        // Cancelling the job *is* the decline: the spool is thrown away and the sender is told, both of which
-        // belong to the transfer rather than to this window.
-        stoppedHere.Add(job);
-        job.CancelTransfer();
-        SetStatus($"turned down {job.FileName}");
-
-        // Straight away rather than on the next tick: a bar left at 3% of a file that was just thrown away is
-        // a bar telling a lie about a file nobody is receiving any more.
-        ShowFileProgress();
-    }
-
+    /// <summary>
+    /// The Stop button on the bar. Refusing a file that is on its way is this, and only this: it was never a
+    /// separate act from stopping one, and having both - a Decline on the strip and a Stop on the bar, two words
+    /// for cancelling the same transfer - meant a person had to know which strip they were looking at to know
+    /// whether the sender would be told.
+    /// </summary>
     private void BtnFileStop_Click(object? sender, EventArgs e) => StopCurrentFile();
 
     /// <summary>
@@ -2264,7 +2182,6 @@ public partial class ChatForm : Form
             accepted.Remove(job);
             SetStatus($"stopped {job.FileName}");
             ShowFileProgress();
-            ShowOffer();
         }
     }
 
@@ -2283,10 +2200,6 @@ public partial class ChatForm : Form
 
         return picker.ShowDialog(this) == DialogResult.OK ? picker.SelectedPath : null;
     }
-
-    /// <summary>What the offer strip says, or empty when nothing is being offered.</summary>
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public string FileOfferText => pnlFileNotice.Visible ? lblFileNotice.Text ?? string.Empty : string.Empty;
 
     /// <summary>The percentage on the bar, or -1 when no file is in flight.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]

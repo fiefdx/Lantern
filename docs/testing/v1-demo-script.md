@@ -76,6 +76,12 @@ talk to each other over the radios in them."*
    opens. The receiving laptop *pings* — that's F10, and there are two different cues: this one is a message.
 
 ### 5 · Share a file (4:15) — the beat the demo is really about
+> **As of v1.8 this beat has changed shape.** There is no offer strip: the file's own entry in the transcript
+> carries its name, size and a button, and that is where saving and refusing are done (refusing is **Stop** on
+> the bar). The point being demonstrated — that a file arriving never interrupts what somebody is typing — is
+> stronger now, because nothing appears anywhere else. See
+> [notes/the-question-asked-twice.md](../notes/the-question-asked-twice.md).
+
 
 1. Ben presses **Share** → `deck.zip` (12 MB). Ana's window gets an **offer strip** — name, size, who is sending.
 2. *"Notice the strip is not a dialog: Ana can keep typing while she decides."* Type one message in `Retro`

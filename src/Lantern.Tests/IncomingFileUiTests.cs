@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 using Lantern.Core;
 using Lantern.Domain;
@@ -13,6 +14,21 @@ namespace Lantern.Tests;
 /// folder rather than a file name, show how far the file has got, and only put anything on disk once they
 /// have said where and the last of it has turned up.
 /// </summary>
+/// <remarks>
+/// <b>Where the answer lives.</b> It used to live in two places. The announcement wrote an entry in the
+/// transcript, and an amber strip also rose above the columns with "Save to…" and "Decline" on it, holding the
+/// oldest unanswered arrival and saying "1 more waiting" about the rest. The strip asked the same question the
+/// entry under it asked, in a place where a file has no name of its own - so it had to retell the name - and it
+/// could only hold one file at a time, so the second arrival in a minute was a file the window could not answer
+/// until it had dealt with the first. Two ways of answering one question is two sets of rules about where a file
+/// may be written, which is how they drifted apart: the strip knew about folders the entry had never been told of.
+///
+/// <para>
+/// There is one way now, and it lives on the entry: the card's own button, or the same act on the right-click
+/// menu. Which is also what makes these tests about the transcript rather than about a band of amber - and the
+/// reason half of them ask that nothing else in the window appeared.
+/// </para>
+/// </remarks>
 [Collection("One window at a time")]
 public sealed class IncomingFileUiTests
 {
@@ -36,8 +52,12 @@ public sealed class IncomingFileUiTests
         public int Y;
     }
 
+    /// <summary>
+    /// An arriving file is announced once, in the transcript, and does not also raise a band asking the same
+    /// question a second time.
+    /// </summary>
     [Fact]
-    public void AnIncomingFileIsOfferedWithoutTakingOverTheWindow()
+    public void AnIncomingFileIsAnnouncedOnceAndNotAlsoInTheWayOfTheWindow()
     {
         Sta.Run(() =>
         {
@@ -47,30 +67,39 @@ public sealed class IncomingFileUiTests
             form.Show();
             ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
 
-            Assert.Empty(form.FileOfferText);
+            var before = PiecesOf(form);
+            var showing = Showing(form);
 
             var job = service.SimulateIncomingFile("notes.txt", 4096);
 
-            // Name, size and sender, which is what scenario 6 asks for.
-            Assert.Contains("notes.txt", form.FileOfferText, StringComparison.Ordinal);
-            Assert.Contains("User 2", form.FileOfferText, StringComparison.Ordinal);
-            Assert.Contains("4", form.FileOfferText, StringComparison.Ordinal);
-
-            // In the window rather than in a dialog: the room is still there to be typed in while the
-            // person decides, which a modal box would not allow.
+            // The room is still there to be typed in. Nothing about a file arriving is worth taking the keyboard
+            // away for, and nothing does now: the entry waits, and waiting needs no window.
             Assert.True(((RichTextBox)Find(form, "txtMessage")!).Enabled);
             Assert.True(((Button)Find(form, "btnSend")!).Enabled);
 
-            // The transcript says a file is coming from the moment it is announced - the sender's window
-            // wrote its line at the same instant, and the room should read the same in both. The file's name and
-            // size live inside the card now, where the mock puts them, so what the text can show is that the card
-            // arrived and that the log marker did not.
+            // One entry, which is the announcement, the card, and the button that answers for it.
             var chat = (RichTextBox)Find(form, "rtbChat")!;
 
             Assert.True(
                 TranscriptPictures.Content(chat) == 1,
-                $"the card did not arrive with the offer: {TranscriptPictures.Content(chat)} pictures apart from the sender's marks, and the transcript reads [{chat.Text.Replace((char)10, (char)32).Trim()}]");
+                $"the file did not arrive as one entry: {TranscriptPictures.Content(chat)} pictures in the transcript, "
+                + $"and it reads [{chat.Text.Replace((char)10, (char)32).Trim()}]");
+
             Assert.True(!chat.Text.Contains("[file]", StringComparison.Ordinal), "the entry carries the log marker");
+
+            // And nothing else in the window woke up to say it. The offer strip used to: a panel across the top of
+            // the columns, with a Save and a Decline on it, asking again what the card underneath asks.
+            Assert.True(
+                form.Controls.Find("pnlFileNotice", searchAllChildren: true).Length == 0,
+                "a second way of answering an arriving file is standing in the window again");
+
+            Assert.True(
+                form.Controls.Find("btnFileDecline", searchAllChildren: true).Length == 0,
+                "a window that asks twice answers twice, and the two answers do not have to agree");
+
+            Assert.Equal(showing, Showing(form));
+
+            Assert.Equal(before, PiecesOf(form));
 
             // Nothing has been written anywhere yet, and nothing will be until a folder is chosen.
             Assert.Empty(service.SaveRequests);
@@ -82,27 +111,16 @@ public sealed class IncomingFileUiTests
     }
 
     /// <summary>
-    /// The strip that asks what to do with an arriving file belongs to the restyled window.
+    /// What a file arriving does to the window's layout: nothing at all.
     /// </summary>
     /// <remarks>
-    /// It only appears while something is coming in, which is how it stayed the last square corner in the window:
-    /// a grey band with two system buttons on it, in a window otherwise drawn by hand. The wash is the one the
-    /// palette already uses for "the window wants an answer", and the two buttons are shapes with corners like
-    /// every other button - the filled one names the act, the outlined one is what Esc does.
-    /// </remarks>
-    /// <summary>
-    /// When the offer strip appears it takes its place at the top of the window rather than lying across the columns.
-    /// </summary>
-    /// <remarks>
-    /// The strip is docked to the top and the three columns fill what is left, which is the arrangement that keeps
-    /// the transcript readable while somebody decides about a file. It holds only while the docking order is right:
-    /// get that order wrong and the strip is painted over the top 45px of the room list, the transcript and the
-    /// people in the room, putting the top line of the conversation behind it. Nothing in the strip's own properties
-    /// shows which of the two happened, so the question is asked of the layout: the columns start below it, and no
-    /// two things in the window are painted on top of each other.
+    /// The strip was docked to the top and appeared and disappeared with each offer, which is a shape the window
+    /// only has while somebody is deciding - so the columns jumped twice per file, and a strip that got its docking
+    /// order wrong lay across the top 45 pixels of the transcript. A window that never changes shape cannot get any
+    /// of that wrong, which is worth pinning down rather than leaving to be re-broken.
     /// </remarks>
     [Fact]
-    public void TheOfferStripTakesItsPlaceRatherThanCoveringTheColumns()
+    public void TheWindowKeepsItsShapeWhenAFileArrives()
     {
         Sta.Run(() =>
         {
@@ -110,8 +128,10 @@ public sealed class IncomingFileUiTests
             using var form = new IncomingForm(service);
 
             form.Show();
-
             ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
+
+            var before = Showing(form);
+            var columns = ColumnsTop(form);
 
             service.SimulateIncomingFile("notes.txt", 4096);
 
@@ -121,14 +141,12 @@ public sealed class IncomingFileUiTests
                 Thread.Sleep(10);
             }
 
-            var strip = Painting.Require(form, "pnlFileNotice");
-            var columns = Painting.Require(form, "tableLayout");
-
-            Assert.True(strip.Visible, "the offer strip did not appear at all");
+            Assert.Equal(before, Showing(form));
 
             Assert.True(
-                columns.Top >= strip.Bottom,
-                $"the columns start at y={columns.Top} while the offer strip occupies y={strip.Top}-{strip.Bottom}: the strip is lying across them");
+                columns == ColumnsTop(form),
+                $"the columns moved from y={columns} to y={ColumnsTop(form)} when a file arrived - something has "
+                + "been laid across the top of the window again");
 
             Pointer.AssertNoOverlap(form);
 
@@ -136,58 +154,21 @@ public sealed class IncomingFileUiTests
         });
     }
 
+    /// <summary>
+    /// The card's own button, reached the way a pointer reaches it: a mouse message put down at the pixel the
+    /// card claims the button is on.
+    /// </summary>
+    /// <remarks>
+    /// Everything else in this file answers an arriving file by calling <c>SaveSharedAtAsync</c>, which asks the
+    /// window to do the thing and reports back. That is the right amount of politeness for testing what saving
+    /// <i>does</i>, and it is no test at all of whether a pointer can <i>reach</i> it - and this project has been
+    /// bitten by that difference before (v1.7: the right third of every photograph in the transcript was dead, and
+    /// every test in that file was clicking programmatically). It matters more now than it did: the button on the
+    /// card is no longer one of two ways of answering a file, it is the way, and it lives inside an embedded picture
+    /// in a RichTextBox, which is the least click-friendly object in the window.
+    /// </remarks>
     [Fact]
-    public void TheStripThatAsksAboutAFileWearsTheWindowsOwnColors()
-    {
-        Sta.Run(() =>
-        {
-            var service = new FakeChatService("Haitao");
-            using var form = new IncomingForm(service);
-
-            form.StartPosition = FormStartPosition.Manual;
-            form.Location = new Point(24, 24);
-            form.Show();
-
-            ((ListBox)Find(form, "lstRooms")!).SelectedIndex = 0;
-
-            service.SimulateIncomingFile("notes.txt", 4096);
-
-            for (var settle = 0; settle < 12; settle++)
-            {
-                Application.DoEvents();
-                Thread.Sleep(10);
-            }
-
-            var strip = Find(form, "pnlFileNotice")!;
-
-            Assert.True(
-                Painting.Same(strip.BackColor, Palette.AccentWash),
-                $"the offer strip is {Painting.Html(strip.BackColor)}, not the wash {Painting.Html(Palette.AccentWash)}");
-
-            // The words on it are readable, which is the reason a wash is chosen by its contrast rather than by
-            // how it looks next to the amber triangle.
-            Assert.True(
-                Palette.Contrast(Palette.Heading, Palette.AccentWash) >= 4.5,
-                "the sentence in the offer strip cannot be read on the wash it is written on");
-
-            Painting.AssertRound(
-                (Button)Find(form, "btnFileSave")!,
-                Palette.Primary,
-                Palette.AccentWash,
-                "the button that saves the file");
-
-            Painting.AssertRoundOutline(
-                (Button)Find(form, "btnFileDecline")!,
-                Palette.Hairline,
-                Palette.AccentWash,
-                "the button that turns the file down");
-
-            form.Dispose();
-        });
-    }
-
-    [Fact]
-    public void TurningAFileDownThrowsAwayWhatHasArrived()
+    public void TheEntryOwnButtonIsReachedByAMouseAndAnswersForTheFile()
     {
         Sta.Run(() =>
         {
@@ -195,45 +176,50 @@ public sealed class IncomingFileUiTests
             using var form = new IncomingForm(service);
 
             form.Show();
+            ShowRoom(form);
+            form.TopMost = true;
+            form.BringToFront();
+            form.Activate();
 
-            var job = service.SimulateIncomingFile("big.iso", 4_000_000);
-            service.AdvanceFile(job, 100_000);
+            form.Folder = NewFolder();
 
-            Click(form, "btnFileDecline");
+            var job = service.SimulateIncomingFile("notes.txt", 4096);
+            service.AdvanceFile(job, 4096);
 
-            // The job is cancelled, which is what tells the transfer layer to delete the spool and to tell
-            // whoever was sending it (F8: a decline that only changes this window's screen leaves the sender
-            // pushing bytes into a machine that has already said no).
-            Assert.True(job.Cancel.IsCancellationRequested);
-            Assert.Empty(form.FileOfferText);
-            Assert.Contains("turned down big.iso", form.StatusText, StringComparison.Ordinal);
-            Assert.Empty(service.SaveRequests);
+            Pump(20);
 
-            // And it stopped counting: a bar sitting at 2% of a file nobody wants reads as "still going".
-            service.AdvanceFile(job, 1_000_000);
-            Assert.Equal(0, form.FilesInFlight);
-            Assert.Equal(-1, form.FileProgressPercent);
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
+            var corner = chat.GetPositionFromCharIndex(CardUnder(chat, "User 2"));
+            var each = chat.DeviceDpi / 96d;
+
+            ClickWithMouse(
+                form,
+                chat,
+                new Point(
+                    corner.X + (int)Math.Round((FileCard.Button.Left + FileCard.Button.Width / 2d) * each),
+                    corner.Y + (int)Math.Round((FileCard.Button.Top + FileCard.Button.Height / 2d) * each)));
+
+            Pump(40);
+
+            var request = Assert.Single(service.SaveRequests);
+            Assert.Equal(job, request.Job);
+            Assert.Equal(Path.Combine(form.Folder!, "notes.txt"), request.Path);
+
+            var written = Path.Combine(form.Folder!, "notes.txt");
+
+            Assert.True(File.Exists(written), $"the button was clicked and nothing was written; the bar says: {form.StatusText}");
+            Assert.Equal("simulated payload for notes.txt", File.ReadAllText(written));
 
             form.Dispose();
         });
     }
 
     /// <summary>
-    /// The two buttons of the offer strip, reached the way a person reaches them: a mouse message put down at
-    /// the pixel the strip claims they are on.
+    /// No folder chosen is not a refusal: nothing is written, nothing is cancelled, and the entry is still
+    /// there afterwards to be answered properly.
     /// </summary>
-    /// <remarks>
-    /// Everything else in this file answers a strip with <see cref="Button.PerformClick"/>, which tells the
-    /// button to do its job and reports back. That is the right amount of politeness for testing what a button
-    /// <i>does</i>, and it is no test at all of whether a pointer can <i>reach</i> it - and this project has
-    /// been bitten by that difference before (v1.7: the right third of every photograph in the transcript was
-    /// dead, because the character Windows reports under a click past the middle of a picture is the character
-    /// after it, and every test in that file was clicking programmatically). The strip is a good candidate for
-    /// the same kind of hole: it spends its life invisible, and then appears across the top of a window that
-    /// was already full, in a panel that docks itself and reflows its own buttons.
-    /// </remarks>
     [Fact]
-    public void AMouseClickOnTheOfferStripReachesItsTwoButtons()
+    public void NoFolderChosenWritesNothingAndLosesNothing()
     {
         Sta.Run(() =>
         {
@@ -241,48 +227,25 @@ public sealed class IncomingFileUiTests
             using var form = new IncomingForm(service);
 
             form.Show();
+            ShowRoom(form);
+            form.Folder = null;
 
-            // The pixel check below asks Windows who owns a point on the screen, which is only meaningful if this
-            // window is the one on top at that moment.
-            form.TopMost = true;
-            form.BringToFront();
-            form.Activate();
+            var job = service.SimulateIncomingFile("notes.txt", 4096);
 
-            // Anywhere plausible. The imaginary service only records where the person said; nothing is written
-            // here, because the file is never completed in this test.
-            form.Folder = Path.Combine(Path.GetTempPath(), "lantern-offer-strip-" + Guid.NewGuid().ToString("N"));
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
 
-            var offered = service.SimulateIncomingFile("notes.txt", 4096);
+            form.SaveSharedAtAsync(Entry(chat, "User 2")).Wait();
 
-            var save = (Button)Find(form, "btnFileSave");
-            var decline = (Button)Find(form, "btnFileDecline");
+            Assert.Empty(service.SaveRequests);
+            Assert.False(job.Cancel.IsCancellationRequested);
 
-            Assert.True(save.Visible, "a file was offered and the strip came up without a Save to… button");
-            Assert.True(save.Enabled, "the file cannot be answered: Save to… is greyed out");
-            Assert.True(decline.Visible, "a file was offered and the strip came up without a Decline button");
-            Assert.True(decline.Enabled, "the file cannot be refused: Decline is greyed out");
+            // Still answerable. An entry whose button does nothing because a folder box was closed once is an
+            // entry with a dead button on it.
+            Assert.True(
+                form.CanSaveSharedAt(Entry(chat, "User 2")),
+                "closing the folder box took the file away as surely as throwing it out would have");
 
-            ClickWithMouse(form, save);
-
-            // The folder chosen is the answer, and the file keeps its own name inside it.
-            var request = Assert.Single(service.SaveRequests);
-            Assert.Equal(offered, request.Job);
-            Assert.Equal(Path.Combine(form.Folder, "notes.txt"), request.Path);
-
-            // Answered, so no longer offered.
-            Assert.Empty(form.FileOfferText);
-
-            var second = service.SimulateIncomingFile("big.iso", 4_000_000);
-
-            Assert.Contains("big.iso", form.FileOfferText, StringComparison.Ordinal);
-
-            ClickWithMouse(form, decline);
-
-            // The strip going away is not the decline. The bytes have to be stopped, or the person who was
-            // sending them goes on sending them to somebody who has already said no.
-            Assert.True(second.Cancel.IsCancellationRequested, "the strip came down but nobody told the sender");
-            Assert.Empty(form.FileOfferText);
-            Assert.Contains("turned down big.iso", form.StatusText, StringComparison.Ordinal);
+            form.Dispose();
         });
     }
 
@@ -295,11 +258,18 @@ public sealed class IncomingFileUiTests
             var folder = NewFolder();
 
             form.Show();
+            ShowRoom(form);
             form.Folder = folder;
 
             var job = service.SimulateIncomingFile("notes.txt", 4096);
 
-            Click(form, "btnFileSave");
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
+
+            // Asked for while the file is still arriving, which is the ordinary case and the reason this is not
+            // awaited: a save asked for mid-transfer is not answered until the last of it turns up, and a test
+            // waiting on it would be waiting on the line below.
+            _ = form.SaveSharedAtAsync(Entry(chat, "User 2"));
+            Pump(10);
 
             // The folder is the choice, and the file keeps its own name inside it - which is the only thing
             // that works when three files arrive in the same minute.
@@ -328,71 +298,51 @@ public sealed class IncomingFileUiTests
             }
             catch (TimeoutException)
             {
-                // What the bar did say is the whole of the evidence about a failure that happens only in a full
-                // parallel run and nowhere else, so the failure has to carry it out of the test.
                 throw new Xunit.Sdk.XunitException(
                     $"the window never said it had saved the file. The bar says: \"{form.StatusText}\"");
             }
 
             Assert.Contains(folder, form.StatusText, StringComparison.Ordinal);
 
-            // The offer strip is down: this file has been answered, and the next one to arrive will be
-            // written into the folder already chosen.
-            Assert.Empty(form.FileOfferText);
-
             form.Dispose();
         });
 
+    /// <summary>
+    /// A file that arrived while nobody was looking is still there to be had afterwards.
+    /// </summary>
+    /// <remarks>
+    /// The strip made this a race: it showed the oldest unanswered offer, and took itself down when the transfer
+    /// was cancelled, so a file that came in while a person was typing had one moment to be noticed. The entry is
+    /// not a moment. It is in the transcript with the rest of the conversation, and the bytes wait in Lantern's own
+    /// area for as long as the window is open.
+    /// </remarks>
     [Fact]
-    public void NoFolderChosenKeepsTheOfferWhereItWas()
-    {
-        Sta.Run(() =>
-        {
-            var service = new FakeChatService("Haitao");
-            using var form = new IncomingForm(service);
-
-            form.Show();
-            form.Folder = null;
-
-            var job = service.SimulateIncomingFile("notes.txt", 4096);
-
-            Click(form, "btnFileSave");
-
-            // Closing the folder box is not a refusal. The offer stays, the bytes keep coming, and the person
-            // gets to decide properly instead of having lost a file they meant to keep.
-            Assert.Contains("notes.txt", form.FileOfferText, StringComparison.Ordinal);
-            Assert.False(job.Cancel.IsCancellationRequested);
-            Assert.Empty(service.SaveRequests);
-
-            form.Dispose();
-        });
-    }
-
-    [Fact]
-    public Task AFileThatArrivedWhileNobodyWasAnsweringIsStillOffered()
+    public Task AFileThatArrivedWhileNobodyWasAnsweringIsStillThereToBeHad()
         => Sta.RunAsync(async () =>
         {
             var service = new FakeChatService("Haitao");
             using var form = new IncomingForm(service);
 
             form.Show();
+            ShowRoom(form);
 
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
             var job = service.SimulateIncomingFile("notes.txt", 4096);
             service.AdvanceFile(job, 4096);
 
-            // The transfer finished while nobody had said where it should go. The bytes are in Lantern's own
-            // area and will wait there, so the offer has to still be on the screen when the person looks back
-            // at the window - otherwise a file that arrived while they were typing is a file that vanished.
             await Watch.UntilAsync(() => job.IsComplete, "the file to arrive");
-            await Task.Delay(200);
 
-            Assert.Contains("notes.txt", form.FileOfferText, StringComparison.Ordinal);
+            Pump(20);
+
             Assert.False(job.Cancel.IsCancellationRequested);
             Assert.Empty(service.SaveRequests);
+            Assert.True(
+                form.CanSaveSharedAt(Entry(chat, "User 2")),
+                $"the file arrived and went: {TranscriptPictures.Content(chat)} entries, and the bar says {form.StatusText}");
 
             // And it can still be had: the offer is not a moment that passed.
             form.Folder = NewFolder();
-            Click(form, "btnFileSave");
+            await form.SaveSharedAtAsync(Entry(chat, "User 2"));
 
             await Watch.UntilAsync(() => service.SaveRequests.Count == 1, "the late answer to be accepted");
             Assert.True(File.Exists(Path.Combine(form.Folder!, "notes.txt")));
@@ -415,26 +365,34 @@ public sealed class IncomingFileUiTests
             var sensible = NewFolder();
 
             form.Show();
+            ShowRoom(form);
             form.Folder = stubborn;
 
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
             var job = service.SimulateIncomingFile("notes.txt", 4096);
             service.AdvanceFile(job, 4096);
 
-            Click(form, "btnFileSave");
+            var entry = Entry(chat, "User 2");
 
+            await form.SaveSharedAtAsync(entry);
+
+            // The reason, and the way back, said together. The strip used to take itself down and put the file
+            // back in the queue, which meant the recovery depended on noticing a band of amber reappear; the entry
+            // is where the file is, so the window says to come back to it.
             await Watch.UntilAsync(
-                () => form.FileOfferText.Contains("notes.txt", StringComparison.Ordinal),
-                "the offer to come back after the folder refused it");
+                () => form.StatusText.Contains("click its button again", StringComparison.Ordinal),
+                $"the window to say why the folder would not have it and what to do about it. It said: {form.StatusText}");
 
-            // The bytes are still in Lantern's own area, so this is a folder that would not have the file
-            // rather than a file that has gone - and being asked again is the whole recovery. Without it,
-            // "that folder is read-only" would mean "send it again".
             Assert.Empty(form.FileProgressText);
             Assert.False(File.Exists(Path.Combine(stubborn, "notes.txt")));
             Assert.False(job.Cancel.IsCancellationRequested);
 
+            Assert.True(
+                form.CanSaveSharedAt(entry),
+                "a folder that refused the file made the entry forget it had any bytes at all");
+
             form.Folder = sensible;
-            Click(form, "btnFileSave");
+            await form.SaveSharedAtAsync(entry);
 
             var saved = Path.Combine(sensible, "notes.txt");
             await Watch.UntilAsync(() => File.Exists(saved), "the same file to land in a folder that would take it");
@@ -456,10 +414,9 @@ public sealed class IncomingFileUiTests
 
             var job = service.SimulateIncomingFile("notes.txt", 1000);
 
-            // The transfer is moving, so there is something to stop, even before anybody has answered it.
-            Click(form, "btnFileSave");
-
-            Assert.True(form.CanStopFile);
+            // The transfer is moving, so there is something to stop, whether or not anybody has answered it.
+            // Answering it is not what puts it on the bar; arriving does.
+            Assert.True(form.CanStopFile, "a file is arriving and the bar offers no way to stop it");
             Assert.Contains("notes.txt", form.FileProgressText, StringComparison.Ordinal);
             Assert.Equal(0, form.FileProgressPercent);
 
@@ -479,35 +436,19 @@ public sealed class IncomingFileUiTests
             form.Dispose();
         });
 
+    /// <summary>
+    /// Turning a file down is stopping it, and stopping it is one button.
+    /// </summary>
+    /// <remarks>
+    /// There used to be two words for this: "Decline" on the offer strip and "Stop" on the progress bar, both of
+    /// which cancelled the transfer, and which one you pressed depended on which band of the window you happened
+    /// to be looking at. One act, one button: what a person who does not want a file that is on its way does is
+    /// press Stop, and what that does is throw the bytes away and tell the sender - which is the part that has
+    /// always mattered, since a decline that only changes this window's screen leaves the other person pushing
+    /// bytes into a machine that has already said no (F8).
+    /// </remarks>
     [Fact]
-    public Task StoppingAFileTakesTheBarAway()
-        => Sta.RunAsync(async () =>
-        {
-            var service = new FakeChatService("Haitao");
-            using var form = new IncomingForm(service);
-
-            form.Show();
-            form.Folder = NewFolder();
-
-            var job = service.SimulateIncomingFile("notes.txt", 1000);
-            Click(form, "btnFileSave");
-            service.AdvanceFile(job, 200);
-
-            await Watch.UntilAsync(() => form.FileProgressPercent == 20, "the bar to catch up");
-
-            form.StopCurrentFile();
-
-            Assert.True(job.Cancel.IsCancellationRequested);
-            Assert.Contains("stopped notes.txt", form.StatusText, StringComparison.Ordinal);
-
-            await Watch.UntilAsync(() => form.FileProgressPercent == -1, "the bar to go");
-            Assert.False(form.CanStopFile);
-
-            form.Dispose();
-        });
-
-    [Fact]
-    public void TwoFilesArrivingAtOnceAreOfferedOneAfterTheOther()
+    public void TurningAFileDownIsStoppingIt()
     {
         Sta.Run(() =>
         {
@@ -516,27 +457,68 @@ public sealed class IncomingFileUiTests
 
             form.Show();
 
-            var first = service.SimulateIncomingFile("notes.txt", 4096);
-            var second = service.SimulateIncomingFile("photo.zip", 8192, from: "Nadia");
+            var job = service.SimulateIncomingFile("big.iso", 4_000_000);
+            service.AdvanceFile(job, 100_000);
 
-            // Only one strip, saying another is waiting: two dialogs stacked on each other would only show
-            // the top one anyway, and the second offer would be invisible behind the first.
-            Assert.Contains("notes.txt", form.FileOfferText, StringComparison.Ordinal);
-            Assert.Contains("1 more waiting", form.FileOfferText, StringComparison.Ordinal);
+            Pump(20);
+
+            var stop = StopButton(form);
+
+            Assert.True(stop.Available && stop.Visible, "the bar is not offering to stop a file that is arriving");
+
+            stop.PerformClick();
+
+            Assert.True(job.Cancel.IsCancellationRequested, "the button was pressed and nobody told the transfer");
+            Assert.Contains("stopped big.iso", form.StatusText, StringComparison.Ordinal);
+            Assert.Empty(service.SaveRequests);
+
+            // And it stopped counting: a bar sitting at 2% of a file nobody wants reads as "still going".
+            service.AdvanceFile(job, 1_000_000);
+            Assert.Equal(0, form.FilesInFlight);
+            Assert.Equal(-1, form.FileProgressPercent);
+
+            form.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// Two files arriving at once: two entries, one bar counting both.
+    /// </summary>
+    /// <remarks>
+    /// The strip could hold one offer at a time, which is why it needed the words "1 more waiting" and why the
+    /// second file had no button until the first was dealt with. Entries do not have that problem - there is one
+    /// per file, each with its own button - so what is left to get wrong is the bar, which is a single control
+    /// describing several transfers and has to say so.
+    /// </remarks>
+    [Fact]
+    public void TwoFilesArrivingAtOnceAreTwoEntriesAndOneBar()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new IncomingForm(service);
+
+            form.Show();
+            ShowRoom(form);
+
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
+
+            service.SimulateIncomingFile("notes.txt", 4096);
+            service.SimulateIncomingFile("photo.zip", 8192, from: "Nadia");
+
+            Assert.Equal(2, TranscriptPictures.Content(chat));
 
             // Two files moving, one bar - and the bar says there is more than one, so it is not read as the
             // progress of the file being looked at.
             Assert.Equal(2, form.FilesInFlight);
             Assert.Contains("(+1)", form.FileProgressText, StringComparison.Ordinal);
 
-            Click(form, "btnFileDecline");
+            // Each entry answers for its own file: the second is saveable while the first is still arriving.
+            Assert.True(form.CanSaveSharedAt(Entry(chat, "Nadia")), "the second file has no answer while the first is on");
 
-            Assert.True(first.Cancel.IsCancellationRequested);
-            Assert.Contains("photo.zip", form.FileOfferText, StringComparison.Ordinal);
-            Assert.Contains("Nadia", form.FileOfferText, StringComparison.Ordinal);
-            Assert.DoesNotContain("waiting", form.FileOfferText, StringComparison.Ordinal);
+            // Stopping one leaves the other alone, and the bar stops claiming two are moving.
+            form.StopCurrentFile();
 
-            // The one that was turned down has stopped counting, in the strip and on the bar both.
             Assert.Equal(1, form.FilesInFlight);
             Assert.DoesNotContain("(+1)", form.FileProgressText, StringComparison.Ordinal);
 
@@ -553,10 +535,14 @@ public sealed class IncomingFileUiTests
             var folder = NewFolder();
 
             form.Show();
+            ShowRoom(form);
             form.Folder = folder;
 
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
             var job = service.SimulateIncomingFile("notes.txt", 4096);
-            Click(form, "btnFileSave");
+
+            _ = form.SaveSharedAtAsync(Entry(chat, "User 2"));
+            Pump(10);
 
             service.AdvanceFile(job, 1000);
             service.SimulateFileStopped(job);
@@ -572,8 +558,17 @@ public sealed class IncomingFileUiTests
             form.Dispose();
         });
 
+    /// <summary>
+    /// A transfer the sender gives up on takes the bar down, and the entry stays.
+    /// </summary>
+    /// <remarks>
+    /// The strip used to have to take itself down at this moment - a Decline button pointed at a transfer that
+    /// was already over is a button to nothing. There is no button to withdraw any more, so what is left to get
+    /// wrong is the bar: it is the only thing in the window still claiming that something is happening. The entry
+    /// stays, because the conversation had that file in it and the file was never the thing that ended.
+    /// </remarks>
     [Fact]
-    public Task TheOfferComesDownWhenTheSenderGivesUp()
+    public Task TheBarComesDownWhenTheSenderGivesUp()
         => Sta.RunAsync(async () =>
         {
             var service = new FakeChatService("Haitao");
@@ -581,16 +576,21 @@ public sealed class IncomingFileUiTests
 
             form.Show();
 
+            var chat = (RichTextBox)Find(form, "rtbChat")!;
+            var entries = TranscriptPictures.Content(chat);
+
             var job = service.SimulateIncomingFile("notes.txt", 4096);
-            Assert.NotEmpty(form.FileOfferText);
 
             service.SimulateFileStopped(job);
 
-            // A strip offering a file that no longer exists would be a button to nothing: Decline there
-            // would cancel a transfer that is already over.
-            await Watch.UntilAsync(() => form.FileOfferText.Length == 0, "the offer to come down");
+            await Watch.UntilAsync(() => form.FileProgressPercent == -1, "the bar to come down");
+            Assert.False(form.CanStopFile);
             Assert.False(job.IsComplete);
             Assert.Empty(service.SaveRequests);
+
+            Assert.True(
+                TranscriptPictures.Content(chat) == entries,
+                "the sender gave up and the entry was scrubbed out of the transcript as well");
 
             form.Dispose();
         });
@@ -652,6 +652,16 @@ public sealed class IncomingFileUiTests
         protected override string? AskForAttachment() => Answer;
     }
 
+    /// <summary>
+    /// Puts the window in a room, which is where files arrive. Without it the announcement has no transcript to
+    /// arrive in, and every question below about the entry becomes a question about an empty window.
+    /// </summary>
+    private static void ShowRoom(Control form)
+    {
+        ((ListBox)Find(form, "lstRooms")).SelectedIndex = 0;
+        Pump(20);
+    }
+
     private static void Click(Control form, string name)
     {
         var control = Find(form, name);
@@ -662,41 +672,122 @@ public sealed class IncomingFileUiTests
     }
 
     /// <summary>
-    /// Left-clicks the middle of a control with mouse messages, as a pointer does, rather than asking the
-    /// control to click itself.
+    /// Left-clicks a point inside a control with mouse messages, as a pointer does, rather than asking the
+    /// control to do its job.
     /// </summary>
     /// <remarks>
     /// Two things are checked, because a click that works has two parts: who is actually at that pixel, and what
     /// happens when the message gets there. Windows does not pass a mouse message from a parent to a child - the
     /// message pump asks who owns the pixel and addresses the message to that window, in that window's own
-    /// coordinates - so the messages below go to the button's handle, at the middle of it.
+    /// coordinates - so the messages below go to the control's handle, at the point asked for.
     /// </remarks>
-    private static void ClickWithMouse(Control form, Control button)
+    private static void ClickWithMouse(Form form, Control control, Point at)
     {
-        var box = button.RectangleToScreen(button.ClientRectangle);
-        var onScreen = new Point(box.Left + box.Width / 2, box.Top + box.Height / 2);
+        form.Activate();
+        Pump(4);
+
+        var onScreen = control.PointToScreen(at);
 
         // Who Windows says owns that pixel. This is the one part of the test that needs the window to actually be
         // the window the person is looking at, so the form is put on top for the duration - and it is the part
-        // worth the trouble, because a button the message pump never addresses is a button whose handler is
+        // worth the trouble, because a control the message pump never addresses is a control whose handler is
         // never asked, however correct that handler is.
-        Assert.Equal(button.Handle, WindowFromPoint(new POINT { X = onScreen.X, Y = onScreen.Y }));
+        Assert.Equal(control.Handle, WindowFromPoint(new POINT { X = onScreen.X, Y = onScreen.Y }));
 
-        var lParam = (IntPtr)(((box.Height / 2) << 16) | (ushort)(box.Width / 2));
+        var lParam = (IntPtr)(at.Y << 16 | (ushort)at.X);
 
-        SendMessage(button.Handle, WmLButtonDown, (IntPtr)MkLButton, lParam);
-        SendMessage(button.Handle, WmLButtonUp, IntPtr.Zero, lParam);
+        SendMessage(control.Handle, WmLButtonDown, (IntPtr)MkLButton, lParam);
+        SendMessage(control.Handle, WmLButtonUp, IntPtr.Zero, (IntPtr)(at.Y << 16 | (ushort)at.X));
 
-        for (var i = 0; i < 20; i++)
+        Pump(20);
+    }
+
+    private static void Pump(int times)
+    {
+        for (var i = 0; i < times; i++)
         {
             Application.DoEvents();
             Thread.Sleep(10);
         }
     }
 
+    /// <summary>Anywhere inside the entry the file arrived in - the caret the menu and the card both resolve back to.</summary>
+    private static int Entry(RichTextBox chat, string nameInTheHeadline)
+    {
+        var index = chat.Text.LastIndexOf(nameInTheHeadline, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"there is no {nameInTheHeadline} in the transcript:\n{chat.Text}");
+
+        return index;
+    }
+
+    /// <summary>
+    /// Where the card under somebody's headline sits: a RichTextBox keeps an embedded picture out of its plain
+    /// text, so the line a card was written on reads as empty, and the first such line under a name is the card.
+    /// </summary>
+    private static int CardUnder(RichTextBox chat, string nameInTheHeadline)
+    {
+        var index = chat.Text.LastIndexOf(nameInTheHeadline, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"there is no {nameInTheHeadline} in the transcript:\n{chat.Text}");
+
+        for (var line = chat.GetLineFromCharIndex(index) + 1; line < chat.Lines.Length; line++)
+        {
+            var start = chat.GetFirstCharIndexFromLine(line);
+
+            if (start <= index || chat.Lines[line].TrimEnd().Length > 0 || chat.Text[start] == (char)10)
+            {
+                continue;
+            }
+
+            return start;
+        }
+
+        Assert.Fail($"no card was written under {nameInTheHeadline}:\n{chat.Text}");
+
+        throw new InvalidOperationException("unreachable");
+    }
+
+    /// <summary>
+    /// Which pieces the window is made of, and where they begin - as one comparable value, so that a file
+    /// arriving can be asked what it did to the window.
+    /// </summary>
+    /// <remarks>
+    /// Positions and visibility rather than sizes. The status bar legitimately grows a pixel when a transfer puts
+    /// a bar in it, and a test that fails on that is a test that will be loosened by the next person to touch it.
+    /// What must not change is which pieces there are and where they start: that is how a band appearing across
+    /// the top of the window would show up, and it is the thing this is watching for.
+    /// </remarks>
+    private static string PiecesOf(Control form)
+        => string.Join(
+            ", ",
+            form.Controls.Cast<Control>()
+                .Where(control => control.Name.Length > 0)
+                .Select(control => control.Name)
+                .OrderBy(name => name, StringComparer.Ordinal));
+
+    /// <summary>What is showing, by name. A control waking up where none was is a band appearing.</summary>
+    private static string Showing(Control form)
+        => string.Join(
+            ", ",
+            form.Controls.Cast<Control>()
+                .Where(control => control.Visible && control.Name.Length > 0)
+                .Select(control => control.Name)
+                .OrderBy(name => name, StringComparer.Ordinal));
+
+    /// <summary>Where the three columns start - the one number that says whether something has been laid above them.</summary>
+    private static int ColumnsTop(Control form) => Find(form, "tableLayout").Top;
+
     private static Control Find(Control parent, string name)
         => parent.Controls.Find(name, searchAllChildren: true).FirstOrDefault()
             ?? throw new InvalidOperationException($"no control named {name}");
+
+    /// <summary>
+    /// The Stop button on the status bar. Not a control - a strip holds its items rather than child windows -
+    /// which is why it cannot be found the way everything else in this file is found.
+    /// </summary>
+    private static ToolStripButton StopButton(Control form)
+        => ((StatusStrip)Find(form, "statusStrip"))
+            .Items.OfType<ToolStripButton>().FirstOrDefault(item => item.Name == "btnFileStop")
+            ?? throw new InvalidOperationException("the status bar has no Stop button on it");
 
     /// <summary>
     /// Reading a file that has just appeared on Windows means asking again. Something inspects a new file the

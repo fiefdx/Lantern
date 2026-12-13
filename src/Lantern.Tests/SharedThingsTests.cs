@@ -464,9 +464,9 @@ public sealed class SharedThingsTests
 
             var caret = LastEntryStart(form);
 
-            // First time: the offer strip, which is what has always asked.
+            // First time: the entry's own answer, which is now the only way a received file is asked about.
             form.Folder = folder;
-            Click(form, "btnFileSave");
+            await form.SaveSharedAtAsync(caret);
             await Watch.UntilAsync(() => File.Exists(Path.Combine(folder, "notes.txt")), "the file to be written");
 
             await TheWindowCatchingUpAsync();

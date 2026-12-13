@@ -13,12 +13,20 @@ namespace Lantern.Tests;
 /// <b>The mockup.</b> <c>docs/ui-design/Chat window — redesign@1x.png</c> gives the member list a disc with the
 /// person's initial, their name in the darkest ink the palette owns, and something on the right that says how they
 /// are doing: a blue dot for connected, "Receiving" in the darker amber for a file in flight, "Offline" in grey.
-/// The colour sheet's status rule is the reason the last two are words and not only colours - "always pair a colour
-/// with a label or icon" - and it is asserted here because it is the part a later change is most likely to drop.
 /// <para>
-/// What the mockup asks for that this program is not told: which of the people in a room is the host, and whether
-/// anybody is offline. The member list is the list of connected people, so a member who is offline is not in it at
-/// all; and nothing on the link says which participant owns the server. So there is no "Offline" row, and the
+/// Two of those three the program has no business drawing, and the second is not merely a gap in what it is told.
+/// A member's row says who is in the room. A transfer is not a fact about a person: it belongs to a file, it is
+/// written about in the transcript where that file is, with its own name, its own size and its own progress, and it
+/// can be happening from two people at once - so a row that turned amber to describe something passing through the
+/// room was a second, worse log of what the transcript was already keeping, and said nothing about the person that
+/// was worth knowing. The word "Receiving" is therefore gone from the column, and <see
+/// cref="APersonWithAFileComingInIsDrawnLikeEverybodyElse"/> is what replaced it: the row of a person sending a
+/// file is drawn exactly as it was drawn a moment before, because nothing about them changed.
+/// </para>
+/// <para>
+/// What else the mockup asks for that this program is not told: which of the people in a room is the host, and
+/// whether anybody is offline. The member list is the list of connected people, so a member who is offline is not in
+/// it at all; and nothing on the link says which participant owns the server. So there is no "Offline" row, and the
 /// amber "HOST" word appears only in the host's own window, about the host - the one case where it is known rather
 /// than guessed. Both are written up in <c>docs/notes/the-new-style.md</c>.
 /// </para>
@@ -116,8 +124,22 @@ public class MemberColumnTests
         });
     }
 
+    /// <summary>
+    /// A file arriving from somebody changes nothing about their row.
+    /// </summary>
+    /// <remarks>
+    /// This test is the shape of a decision rather than a bug. The column used to turn a sender's row amber and
+    /// write "Receiving" in it, which duplicated what the transcript was saying about the same file two seconds
+    /// earlier - with the file's name, its size and its progress, next to the thing it is about - and did it one
+    /// person at a time, so the second arrival in a minute had nowhere to be said at all. It also made a person
+    /// look like they were doing something, when what was happening was happening to a file.
+    ///
+    /// So the question asked here is the opposite of the one the mockup would have asked: not whether the row
+    /// says enough about the transfer, but whether it keeps quiet about it. Painted twice, either side of a file
+    /// starting to arrive, the column must be the same picture down to the pixel.
+    /// </remarks>
     [Fact]
-    public void APersonSendingAFileIsNamedInAmberWordsNotJustAPatchOfColour()
+    public void APersonWithAFileComingInIsDrawnLikeEverybodyElse()
     {
         Sta.Run(() =>
         {
@@ -136,33 +158,36 @@ public class MemberColumnTests
 
             var members = (ListBox)Find(form, "lstMembers");
             var sender = RowIndexOf(members, "User 2");
-            var idle = RowIndexOf(members, "User 3");
 
-            Assert.True(sender >= 0 && idle >= 0, "the test's own room does not hold the two people it is about");
+            Assert.True(sender >= 0, "the test's own room does not hold the person it is about");
 
-            // Before: nothing amber about anybody.
-            using (var before = Paint(members))
-            {
-                Assert.True(Count(before, RowOf(members, sender), Palette.AccentInk) == 0, "amber before anything is in flight");
-            }
+            var chat = (RichTextBox)Find(form, "rtbChat");
+
+            // Where the file IS said: one entry in the transcript, carrying its own name, size and button. Asked
+            // here rather than in the file tests, because the whole reason the column stopped saying it is that
+            // this is where it belongs.
+            var entries = TranscriptPictures.Content(chat);
+
+            using var before = Paint(members);
 
             service.SimulateIncomingFile("spreadsheet.xlsx", 20_480, from: "User 2");
 
             using var after = Paint(members);
 
             Assert.True(
-                Count(after, RowOf(members, sender), Palette.AccentInk) > 20,
-                $"the row for {members.Items[sender]} says nothing about the file coming from that person");
+                Identical(before, after, out var where),
+                $"a file starting to arrive redrew the people column: {where}");
+
+            // And not because the column stopped drawing anybody: every row still says that person is here.
+            Assert.True(
+                Count(after, RowOf(members, sender), Palette.StatusConnected) >= 6,
+                $"the row for {members.Items[sender]} no longer says this person is in the room");
 
             Assert.True(
-                Count(after, RowOf(members, idle), Palette.AccentInk) == 0,
-                "a person with no file in flight is wearing the pending colour too");
-
-            // The amber is the sheet's pending colour, and it is the darker one: the bright accent is a surface and
-            // would not be readable as a word.
-            Assert.True(
-                Palette.Contrast(Palette.AccentInk, Palette.Card) >= 4.5,
-                "the pending word is not readable on the surface it is written on");
+                TranscriptPictures.Content(chat) == entries + 1,
+                $"the column kept quiet about the file and the transcript did not pick it up either: "
+                + $"{TranscriptPictures.Content(chat)} entries where {entries + 1} was expected, and the window reads "
+                + $"[{chat.Text.Replace('\n', ' ').Trim()}]");
 
             form.Dispose();
         });
@@ -447,6 +472,45 @@ public class MemberColumnTests
         }
 
         return lit;
+    }
+
+    /// <summary>
+    /// Two paintings of the same control, down to the pixel - and when they are not the same, where the first
+    /// difference is and what each side has there. A test that says only "different" sends somebody back to the
+    /// window to find out what it was that moved.
+    /// </summary>
+    /// <remarks>
+    /// Compared over the area the two paintings share. The control can be a pixel shorter in one of them - the
+    /// status bar below it grows a row when a transfer starts - and that is not what is being asked about here.
+    /// </remarks>
+    private static bool Identical(Bitmap one, Bitmap other, out string where)
+    {
+        var height = Math.Min(one.Height, other.Height);
+        var width = Math.Min(one.Width, other.Width);
+
+        var different = 0;
+        string? first = null;
+
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var a = one.GetPixel(x, y);
+                var b = other.GetPixel(x, y);
+
+                if (Close(a, b, 0))
+                {
+                    continue;
+                }
+
+                different++;
+                first ??= $"at ({x},{y}) it was {Painting.Html(a)} and is now {Painting.Html(b)}";
+            }
+        }
+
+        where = first is null ? string.Empty : $"{different} pixels changed, first {first}";
+
+        return different == 0;
     }
 
     private static bool Close(Color actual, Color wanted, int tolerance)

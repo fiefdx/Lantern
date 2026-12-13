@@ -5,9 +5,15 @@ onto my own machine*, and *is it still going*.
 
 ## The way back out
 
-A received **file** already asked where it should go — the offer strip, `Save to…`, a folder rather than a file
-name. What it did not have was a **second chance**. The strip comes down the moment it is answered, and the
-transcript goes on showing `[file] notes.txt` for the rest of the afternoon. A photo was worse: it arrives inline,
+A received **file** already asked where it should go — ~~the offer strip, `Save to…`~~ a folder rather than a file
+name. What it did not have was a **second chance**. ~~The strip comes down the moment it is answered, and the
+transcript goes on showing `[file] notes.txt` for the rest of the afternoon.~~
+
+> **Since `the-question-asked-twice.md`:** the strip is gone. The transcript entry is the one place a file is
+> spoken about, and it is where the asking happens too — the card's own button, or right-click → **Save file to…**.
+> One way of answering a file, one `AskForFolder` seam, one set of rules about overwriting. What was written here
+> about the *second chance* still holds, and is now the whole of it: the entry does not come down when anything is
+> answered, because nothing else was asking. A photo was worse: it arrives inline,
 nobody asks anything about it, and the only way to get it onto a disk was to double-click it, find a toolbar, and
 press a button in a window that had opened to show it to you.
 
@@ -17,7 +23,7 @@ So the way back is the transcript itself, which is where the thing actually live
 
 Four decisions in that, and each one is a thing that could have gone the other way.
 
-**A folder, not a file name.** The same seam the offer strip has always used (`AskForFolder`), so there is one
+**A folder, not a file name.** The same seam (`AskForFolder`), so there is one
 answer in the program to "where do received bytes go", not two. A receiver choosing a folder is saying *where*,
 not *what* — which is also the only thing that works when three files arrive in the same minute.
 
@@ -35,7 +41,8 @@ file onto itself is a button that does nothing, and the only way to find that ou
 **An ordinary sentence shows no menu at all.** Right-clicking words could have shown one greyed item; that is the
 window claiming it does not know what was right-clicked when it knows exactly. Nothing is the honest answer.
 
-For a file, the writing goes through `SaveReceivedAsync` — the offer strip's own path — so the spool's rules, its
+For a file, the writing goes through `SaveReceivedAsync` — since `the-question-asked-twice.md` the **only** way a
+received file is written out, whether the card's button, the menu or a test asked — so the spool's rules, its
 collision handling, and its reasons for refusing all apply here too rather than being re-invented. Saving a **photo**
 writes `PictureMessage.Data`: what was sent, not what the thumbnail was shrunk to, because the point of saving a
 photo is the photo.

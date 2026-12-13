@@ -103,9 +103,14 @@ accent marks the room you are in and a disc is not that. The initial is not the 
 beside it in full — so two people landing on the same colour is a repetition rather than a confusion.
 
 Status follows the sheet's rule that a colour is never alone. Being connected gets a blue dot (a dot is an icon, and
-fifteen members each spelled "connected" is noise). A file still arriving from somebody gets the word **Receiving**
-in the darker amber, not the bright one: the bright accent is a surface and would not be readable as a word. That
-last part is asserted, because it is the part a later change is most likely to quietly drop.
+fifteen members each spelled "connected" is noise). ~~A file still arriving from somebody gets the word **Receiving**
+in the darker amber, not the bright one: the bright accent is a surface and would not be readable as a word.~~ That
+last part was asserted, because it is the part a later change is most likely to quietly drop - and the change that
+dropped it was a decision, made in `the-question-asked-twice.md`: a transfer is not a property of a person. It
+belongs to a file, which has its own entry in the transcript with its own name, its own size and its own progress,
+and it can be happening from two people at once, which one row beside one name could never have said. The column
+draws the dot and nothing else now, and `APersonWithAFileComingInIsDrawnLikeEverybodyElse` requires it to be the
+same picture down to the pixel either side of a file starting to arrive.
 
 Two things the mockup draws that this program is not told, and so does not draw. There is no "Offline" row: the
 member list *is* the list of people connected to the room, so somebody who is not connected has no row to grey out.
@@ -427,12 +432,14 @@ of the painting belongs to the control.
 
 ### The last square corner was hiding in a state
 
-The strip that asks what to do with an arriving file was still a grey band with two system buttons on it. It
+~~The strip that asks what to do with an arriving file was still a grey band with two system buttons on it. It
 appears only while a file is coming in, so no screenshot of the ordinary window showed it, and it went
 un-styled through six increments. It now wears `AccentWash` - the same amber the warning badge is painted
 with, because it means the same thing: the window wants an answer - with `Save to…` filled and `Decline`
 outlined, both with corners. The `FlowLayoutPanel` inside it had to be told the wash too, because a flow
-panel inherits the system's grey and showed as a pale box inside the band.
+panel inherits the system's grey and showed as a pale box inside the band.~~
+
+**Superseded - see `the-question-asked-twice.md`.** Styling it was right at the time and keeping it was not: it asked the question the file's own entry in the transcript was already asking, one floor above it, in a place where a file has no name of its own, and it could hold one arrival at a time. The band is gone and the asking lives on the card. What the episode leaves is a rule worth keeping: an unstyled corner is a clue that a piece of the window nobody looks at any more is still in it.
 
 Two tests carry the lesson:
 
@@ -891,7 +898,8 @@ first person": a line under the heading would make it look like another member.
 ## The window wears its role
 
 The mock's title band carries the name of the program and a pill beside it: pale amber #FDF1DC, the word HOST in
-#8F5200 - which is `Palette.Ember`, the same amber as "Receiving" in the members column - 48x17 dots, measured
+#8F5200 - which is `Palette.Ember`, the amber the members column used to spell "Receiving" in until
+`the-question-asked-twice.md` took the word out - 48x17 dots, measured
 with a pixel probe rather than guessed.
 
 The caption the mock draws there belongs to Windows, and Windows colours no part of a caption's lettering. That is

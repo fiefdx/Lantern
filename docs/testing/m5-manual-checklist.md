@@ -45,6 +45,13 @@ loopback socket.
 
 ## F8 — a file across the room
 
+> **Superseded on four steps, since v1.8.** There is no offer strip any more, and the people column no longer
+> writes **Receiving** — see [notes/the-question-asked-twice.md](../notes/the-question-asked-twice.md). Steps **8**,
+> **9** and **12** are now done from the file's own entry: its card carries the name, the size and a button, and
+> right-clicking the entry offers **Save file to…**. Step **11**'s refusal is the bar's **Stop** — one act, one
+> button, and it still tells the sender. Everything else in those steps, including what must and must not be
+> written to disk, is unchanged.
+
 | # | Do this | Expect | ✓ | Notes |
 |---|---|---|---|---|
 | 7 | In A: **Share** → the 10–20 MB file. | A's transcript gets the `[file]` line immediately, and the status bar shows a bar with a percentage that moves. **A stays usable** — type a message in the middle of the transfer and send it: it goes, and both windows see it, because the file does not own the connection. | | |

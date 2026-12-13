@@ -90,6 +90,11 @@ logic; this sheet proves the program on the hardware it is for.
 
 ## Scenario 5 — Share a file
 
+> **Superseded on three rows, since v1.8.** Rows **5.1**, **5.4** and **5.9** describe the offer strip, which is
+> gone: an arriving file is announced once, as its entry in the transcript, and every arrival keeps its own button
+> rather than queueing behind the oldest one. Refusing a file is **Stop** on the progress bar. See
+> [notes/the-question-asked-twice.md](../notes/the-question-asked-twice.md).
+
 *Code under test: Transport (Victory) and UI (Haitao). Driver must be neither.*
 
 | # | Do this | Expected | ✓ |
