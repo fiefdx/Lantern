@@ -23,6 +23,10 @@ public sealed class PictureMessage : Message
 
     public override string Preview => $"[image] {FileName} ({SizeBytes:N0} bytes)";
 
+    /// <inheritdoc />
+    public override Message WithSenderId(string? senderId)
+        => new PictureMessage(SenderNickname, RoomName, FileName, Data, SentAt, Id) { SenderId = senderId };
+
     /// <summary>
     /// The picture at its own size, for looking at; null when the bytes are not a decodable image.
     /// </summary>

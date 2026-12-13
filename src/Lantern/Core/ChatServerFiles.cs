@@ -231,7 +231,9 @@ public sealed partial class ChatServer
 
         // The room hears the host's version of the announcement: this person, in this room, with this name.
         // What the sender chose to write in those fields is its own business.
-        await RelayAsync(transfer, Frame.FileMeta(messageId, id, room.Id, room.Name, session.Nickname, name, size)).ConfigureAwait(false);
+        await RelayAsync(
+            transfer,
+            Frame.FileMeta(messageId, id, room.Id, room.Name, session.Nickname, name, size, senderId: session.ConnectionId)).ConfigureAwait(false);
     }
 
     private async Task ReceiveFileChunkAsync(Frame frame, ChatServerSession session)

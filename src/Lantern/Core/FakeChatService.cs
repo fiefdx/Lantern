@@ -59,6 +59,9 @@ public class FakeChatService : IChatService
 
     public string Nickname { get; }
 
+    /// <summary>The id this window's own row is filed under, which is the id the rows were always matched by name for.</summary>
+    public string? OwnConnectionId => SelfId;
+
     public bool IsHost { get; }
 
     public ObservableCollection<Room> Rooms { get; } = [];
@@ -270,7 +273,9 @@ public class FakeChatService : IChatService
             throw Fail(error);
         }
 
-        Record(WithAcceptedStyles(message));
+        // This side said it, so this side's own id goes on it: the line in the transcript and the row in the
+        // people column are the same person and have to be dressed as one.
+        Record(SaidBy(WithAcceptedStyles(message), SelfId));
         return Task.CompletedTask;
     }
 
@@ -358,7 +363,7 @@ public class FakeChatService : IChatService
 
         // The line handlers see is the line that was filed, so a test cannot be shown formatting that the
         // transcript refused to keep.
-        var arriving = WithAcceptedStyles(message);
+        var arriving = Arranged(message);
         Record(arriving);
         MessageReceived?.Invoke(this, arriving);
     }
@@ -436,12 +441,57 @@ public class FakeChatService : IChatService
             ? text.WithStyles([])
             : message;
 
+    /// <summary>
+    /// Who this fake says sent it, when the message did not arrive saying so.
+    /// </summary>
+    /// <remarks>
+    /// Matched on the one name it has, and only when exactly one member answers to it. A room holding two
+    /// people of that name is the case this whole round exists for, and the fake is not permitted to invent an
+    /// answer the real host would have known: the line is left as unattributed as the room is, which is what a
+    /// host that was not told can only do.
+    /// </remarks>
+    private Message Arranged(Message message)
+    {
+        var withStyles = WithAcceptedStyles(message);
+
+        if (withStyles.SenderId is not null || withStyles.SenderNickname.Length == 0)
+        {
+            return withStyles;
+        }
+
+        return Candidates(withStyles.SenderNickname) is [{ } alone]
+            ? withStyles.WithSenderId(alone.ConnectionId)
+            : withStyles;
+    }
+
+    /// <summary>The members answering to this name, stopping at two: one is an answer, two is the question.</summary>
+    private List<User> Candidates(string nickname)
+        => Members
+            .Where(user => string.Equals(user.Nickname, nickname, StringComparison.Ordinal))
+            .Take(2)
+            .ToList();
+
+    /// <summary>This side's own id, on the lines this side sent, unless they already carry one.</summary>
+    private static Message SaidBy(Message message, string? ownId)
+        => message.SenderId is null && ownId is not null && message.SenderNickname.Length > 0
+            ? message.WithSenderId(ownId)
+            : message;
+
+    /// <summary>
+    /// This side's row in a room, which is the row whose id is this side's id.
+    /// </summary>
+    /// <remarks>
+    /// It used to be found by name, and a name is what a room does not guarantee: with a namesake in the room,
+    /// <c>RemoveMember(Me(room))</c> on the way out of a room took the <em>guest</em> out of the member list and
+    /// left the local row standing.
+    /// </remarks>
     private User Me(Room room)
-        => room.Members.FirstOrDefault(u => u.Nickname == Nickname) ?? new User(SelfId, Nickname);
+        => room.Members.FirstOrDefault(u => u.ConnectionId == SelfId) ?? new User(SelfId, Nickname);
 
     private Room? CurrentRoom() => Rooms.FirstOrDefault(RoomHasMe);
 
-    private bool RoomHasMe(Room room) => room.Members.Any(u => u.Nickname == Nickname || u.ConnectionId == SelfId);
+    /// <summary>Whether this side is in a room: by its connection id, which is the half of “me” a name cannot settle.</summary>
+    private bool RoomHasMe(Room room) => room.Members.Any(u => u.ConnectionId == SelfId);
 
     private bool IsCurrent(Room room) => CurrentRoom()?.Name == room.Name;
 

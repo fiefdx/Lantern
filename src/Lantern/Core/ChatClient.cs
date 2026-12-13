@@ -69,6 +69,13 @@ public sealed class ChatClient : IChatService, IAsyncDisposable
     public string Nickname { get; }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Known from the moment the host says HELLO until the link ends, and null before and after: there is no
+    /// id for a connection that does not exist, and an old host never told anyone what theirs was.
+    /// </remarks>
+    public string? OwnConnectionId { get; private set; }
+
+    /// <inheritdoc />
     public bool IsHost => false;
 
     /// <inheritdoc />
@@ -156,6 +163,11 @@ public sealed class ChatClient : IChatService, IAsyncDisposable
         {
             Endpoint = Endpoint with { ServerName = hostName };
         }
+
+        // And what it calls this connection, which is the only way this side can pick its own row out of a
+        // member list where two people have the same name. An older host says nothing, and this stays null:
+        // the window falls back to the name, which is the behaviour it has always had.
+        OwnConnectionId = acknowledged.Header.OwnId;
 
         Status($"connected to {Endpoint}");
     }
@@ -406,7 +418,10 @@ public sealed class ChatClient : IChatService, IAsyncDisposable
         _ = Interlocked.CompareExchange(ref link, null, owned);
 
         // Whatever the transcripts hold stays; who is in a room is the server's business, and there is
-        // no server any more.
+        // no server any more - including the id it gave this connection, which belongs to a connection that
+        // is gone. The next one gets a different one, and a window that held onto the old would be marking
+        // somebody else's row as its own.
+        OwnConnectionId = null;
         state.ClearMembership();
 
         // A file that was arriving on this link stopped arriving when the link did, whoever ended it. Say so

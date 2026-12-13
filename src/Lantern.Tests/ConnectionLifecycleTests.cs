@@ -47,7 +47,14 @@ public sealed class ConnectionLifecycleTests
                 Assert.Empty(client.Members);         // the crowd it was in is not a crowd any more
             }
 
-            Assert.Equal(0, server.ConnectedCount);   // nobody is left in it, including the host
+            // Nobody is left in it, including the host. Waited for rather than asserted on the spot: a client
+            // learning that its link went, and the server forgetting that the link was there, are two pieces of
+            // work on two threads, and the first of them is what the watch above was waiting for. Asserting the
+            // count at that instant asks a question about which of the two finished first, which is not what this
+            // scenario is about and has no answer worth having.
+            await Watch.UntilAsync(() => server.ConnectedCount == 0, "the server to have everyone off it");
+
+            Assert.Equal(0, server.ConnectedCount);
         }
         finally
         {

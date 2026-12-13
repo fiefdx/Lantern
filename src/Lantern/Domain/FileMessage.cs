@@ -23,4 +23,8 @@ public sealed class FileMessage : Message
     public Guid TransferId { get; }
 
     public override string Preview => $"[file] {FileName} ({SizeBytes:N0} bytes)";
+
+    /// <inheritdoc />
+    public override Message WithSenderId(string? senderId)
+        => new FileMessage(SenderNickname, RoomName, FileName, SizeBytes, TransferId, SentAt, Id) { SenderId = senderId };
 }

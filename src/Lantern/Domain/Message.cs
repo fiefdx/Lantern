@@ -27,6 +27,32 @@ public abstract class Message
     /// <summary>Who typed it. Empty for server-generated notices.</summary>
     public string SenderNickname { get; }
 
+    /// <summary>
+    /// Who typed it, by the identity of the connection they typed it on — which is what tells two people of the
+    /// same name apart, where the nickname beside it cannot. Set by whoever <em>sends</em> the message, from the
+    /// server's own view of the connection; read back out of the frame by whoever receives it.
+    /// <para>
+    /// Null means the message does not know, which is the ordinary answer for a notice, for a message built
+    /// locally before it was sent, and for anything that arrived from a build older than v1.8. Everything that
+    /// shows a sender works from the nickname and treats this as the extra it is: a window never needs it, it
+    /// only reads better when it has it.
+    /// </para>
+    /// </summary>
+    public string? SenderId { get; init; }
+
+    /// <summary>
+    /// The same entry, attributed to this connection. A copy, like everything else that changes a message:
+    /// a message that has been sent is a fact, and correcting who said it is not something the fact does to
+    /// itself.
+    /// </summary>
+    /// <remarks>
+    /// For the one place that needs it: a service that receives a line from a person and knows which
+    /// connection they are on, where the line itself did not arrive saying so. It is not for deciding who said
+    /// something on behalf of somebody who did not say it — which is why it is not offered for a notice, and
+    /// why nothing calls it when the message already knows.
+    /// </remarks>
+    public virtual Message WithSenderId(string? senderId) => this;
+
     /// <summary>When it left the sender.</summary>
     public DateTime SentAt { get; }
 

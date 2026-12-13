@@ -45,5 +45,25 @@ public sealed class SystemMessage : Message
     public static string KickBody(string nickname) => $"{nickname} - {KickSuffix}";
 
     public static string NameSharedBody(string nickname, int howMany)
-        => $"{nickname} - there are {howMany} people in this room called {nickname}";
+        => NameSharedBody(nickname, howMany, null);
+
+    /// <summary>
+    /// The same sentence, with the tags the room will use to tell them apart written beside it — <c>cara - there
+    /// are 2 people in this room called cara (3f9c, 9b10)</c>.
+    /// </summary>
+    /// <remarks>
+    /// Without them the notice announces a problem and leaves the window to invent its own answer to it, so the
+    /// sentence and the people column would be saying different things about the same two people. With them, the
+    /// room is told in the same words it is about to see: the notice is where a person learns what the tag beside
+    /// that name means.
+    /// </remarks>
+    /// <param name="tags">Each namesake's tag, in any order; nothing is said about tags when there are none.</param>
+    public static string NameSharedBody(string nickname, int howMany, IEnumerable<string>? tags)
+    {
+        var which = tags?.Where(tag => !string.IsNullOrWhiteSpace(tag)).Distinct().OrderBy(tag => tag, StringComparer.Ordinal).ToList() is { Count: > 0 } list
+            ? $" ({string.Join(", ", list)})"
+            : string.Empty;
+
+        return $"{nickname} - there are {howMany} people in this room called {nickname}{which}";
+    }
 }

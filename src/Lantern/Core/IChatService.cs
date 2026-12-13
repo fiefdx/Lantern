@@ -13,6 +13,18 @@ public interface IChatService
 {
     string Nickname { get; }
 
+    /// <summary>
+    /// The <see cref="User.ConnectionId"/> this side's own row in <see cref="Members"/> is filed under, or
+    /// <see langword="null"/> while it is not known yet.
+    /// <para>
+    /// A window has always been able to find itself in the member list by name, and a name is the one thing a
+    /// room does not guarantee. The id is: on the host it is the connection reserved for its own window
+    /// (<see cref="LocalParticipant.Id"/>), and a client is told its own on the way in, in
+    /// <c>HELLO_ACK</c> — which is the only place it can be known, since the host makes it up.
+    /// </para>
+    /// </summary>
+    string? OwnConnectionId { get; }
+
     /// <summary>True on the host process, false on a client process.</summary>
     bool IsHost { get; }
 

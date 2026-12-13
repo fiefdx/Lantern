@@ -122,7 +122,11 @@ public sealed class ChatServerSession : IParticipant
         }
 
         Nickname = nickname;
-        Receive(Frame.HelloAck(nickname, server.ServerName));
+
+        // The id is said back because only this side knows it. A window can see itself in the member list by
+        // name, which is how it has always done it, and that stops working the moment the room holds a second
+        // person of the same name - which is the case the rest of this release is about.
+        Receive(Frame.HelloAck(nickname, server.ServerName, ConnectionId));
         return true;
     }
 

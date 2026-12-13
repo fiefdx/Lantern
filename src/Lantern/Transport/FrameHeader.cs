@@ -50,6 +50,29 @@ public sealed record FrameHeader
     public string? Nickname { get; init; }
 
     /// <summary>
+    /// Who sent this, by the identity of their connection — the one thing about two people called the same
+    /// thing that is not the same. Present on the frames that carry something somebody said
+    /// (<c>TEXT</c>, <c>PICTURE</c>, <c>FILE_META</c>), and stamped by the host out of its own view of the
+    /// connection, exactly as the nickname beside it is: what a peer writes in this field about itself is
+    /// ignored, because a field a sender fills in about itself is a claim and not a fact.
+    /// <para>
+    /// Absent means the frame came from a build that does not send it, and everything still works: the line
+    /// is shown by name, which is what every build did until v1.8. It is decoration on top of the nickname,
+    /// never a replacement for it, so no build is ever unable to read a newer one's message.
+    /// </para>
+    /// </summary>
+    [JsonPropertyName("sender")]
+    public string? SenderId { get; init; }
+
+    /// <summary>
+    /// On <c>HELLO_ACK</c>: the id the host has given this connection, which is the id the member lists will
+    /// carry it under. Only the host can say this, and a window needs it for one thing — telling which row of
+    /// the people column is its own when somebody else in the room answers to the same name.
+    /// </summary>
+    [JsonPropertyName("you")]
+    public string? OwnId { get; init; }
+
+    /// <summary>
     /// What the host prefers to be called, echoed in HELLO_ACK. Discovery hands a client an address;
     /// this is what turns <c>127.0.0.1:43797</c> into a name in the status bar.
     /// </summary>

@@ -76,21 +76,48 @@ public class MemberGroupsTests
         var anotherClient = new User("peer2", "User 3");
 
         Assert.True(
-            MemberGroups.HostsTheRoom(fromTheRoom, localNickname: "Bree", localIsHost: false),
+            MemberGroups.HostsTheRoom(fromTheRoom, ownConnectionId: "self", localIsHost: false),
             "a member holding the host's own connection was not taken to be hosting");
 
         Assert.False(
-            MemberGroups.HostsTheRoom(anotherClient, localNickname: "Bree", localIsHost: false),
+            MemberGroups.HostsTheRoom(anotherClient, ownConnectionId: "self", localIsHost: false),
             "an ordinary client was taken to be hosting");
 
-        // The same person, seen from the window that is doing the hosting: it knows itself.
+        // The same person, seen from the window that is doing the hosting: it knows its own connection.
         Assert.True(
-            MemberGroups.HostsTheRoom(new User("self", "Bree"), localNickname: "Bree", localIsHost: true),
+            MemberGroups.HostsTheRoom(new User("self", "Bree"), ownConnectionId: "self", localIsHost: true),
             "the host's own window did not count itself as the host");
+    }
+
+    /// <summary>
+    /// Two people who happen to be called the same thing are told apart by their connections, which is the only
+    /// thing about them that is different — including the awkward pair, where the host is one of them.
+    /// </summary>
+    /// <remarks>
+    /// Asked of the host's own window, because that is where it went wrong: the host used to recognise itself, and
+    /// the other person, by name. A client called the same thing as the person hosting the room was therefore
+    /// listed under the word <c>Host</c>, in a room where the one thing the column is for is saying who to ask.
+    /// </remarks>
+    [Fact]
+    public void TwoPeopleOfOneNameAreNotTheSamePersonToTheWindow()
+    {
+        var host = new User("self", "Bree");
+        var namesake = new User("peer1", "Bree");
+
+        Assert.True(
+            MemberGroups.HostsTheRoom(host, ownConnectionId: "self", localIsHost: true),
+            "the host was not recognised among two people of its own name");
 
         Assert.False(
-            MemberGroups.HostsTheRoom(new User("peer1", "Bree"), localNickname: "Bree", localIsHost: false),
-            "two people sharing a name made a client into a host");
+            MemberGroups.HostsTheRoom(namesake, ownConnectionId: "self", localIsHost: true),
+            "a client sharing the host's name was taken to be hosting the room");
+
+        // A window that does not know its own connection yet - not connected, or connected to a host older than
+        // this - has only the name to go on. Said out loud as an expectation, because it is the one case where the
+        // answer is deliberately the weak one.
+        Assert.False(
+            MemberGroups.HostsTheRoom(namesake, ownConnectionId: null, localIsHost: false),
+            "a client window with no id of its own took an ordinary member to be the host");
     }
 
     [Fact]

@@ -376,14 +376,21 @@ public sealed partial class ChatServer : IAsyncDisposable
         {
             Broadcast(joined, Frame.SystemNotice(joined, SystemMessage.JoinBody(participant.Nickname)));
 
-            var namesakes = joined.Members.Count(u =>
-                string.Equals(u.Nickname, participant.Nickname, StringComparison.OrdinalIgnoreCase));
+            var namesakes = joined.Members
+                .Where(u => string.Equals(u.Nickname, participant.Nickname, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-            if (namesakes > 1)
+            if (namesakes.Count > 1)
             {
                 // Two lines from "Alex" are two different people, and nothing in the transcript says so. The
-                // room hears about it at the moment it becomes true, which is the only moment it is news.
-                Broadcast(joined, Frame.SystemNotice(joined, SystemMessage.NameSharedBody(participant.Nickname, namesakes)));
+                // room hears about it at the moment it becomes true, which is the only moment it is news, and it
+                // hears the tags as the windows will show them - the same fold of the same ids, from the one
+                // place that works them out - so the sentence and the people column cannot disagree.
+                var tags = PersonTag.SharedBy(namesakes);
+
+                Broadcast(joined, Frame.SystemNotice(
+                    joined,
+                    SystemMessage.NameSharedBody(participant.Nickname, namesakes.Count, namesakes.Select(u => tags[u.ConnectionId]))));
             }
 
             SendMemberList(joined);
@@ -440,9 +447,13 @@ public sealed partial class ChatServer : IAsyncDisposable
             return;
         }
 
+        // The nickname and the connection id both come from the server's view of who is sending, never from the
+        // frame that arrived: relaying a line that claimed to be somebody else would put words in their mouth,
+        // and a claim about an id is the same kind of claim (T2.4, and v1.8 for the id).
         var message = new TextMessage(sender.Nickname, room.Name, body, sentAt ?? DateTime.Now, id)
         {
             Styles = StyledRun.Accepted(styles, body),
+            SenderId = sender.ConnectionId,
         };
 
         Broadcast(room, Frame.FromMessage(message, room), exceptConnectionId: sender.ConnectionId);
@@ -501,7 +512,10 @@ public sealed partial class ChatServer : IAsyncDisposable
 
         // The room and the nickname come from the server's view of the sender, never from the frame:
         // relaying a picture that claims to be from someone else would put words in their mouth (T2.4).
-        var message = new PictureMessage(sender.Nickname, room.Name, name, data, sentAt ?? DateTime.Now, id);
+        var message = new PictureMessage(sender.Nickname, room.Name, name, data, sentAt ?? DateTime.Now, id)
+        {
+            SenderId = sender.ConnectionId,
+        };
         Broadcast(room, Frame.FromMessage(message, room), exceptConnectionId: sender.ConnectionId);
 
         return message;

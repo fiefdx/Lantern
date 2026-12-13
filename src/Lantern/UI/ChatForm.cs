@@ -662,13 +662,6 @@ public partial class ChatForm : Form
     /// <summary>A dot for "this person is here", which is the ordinary state and needs no words.</summary>
     private const int MemberDot = 7;
 
-    /// <summary>
-    /// The discs people get. Three dark blues, chosen by name, so that the same person has the same disc in every
-    /// window and in the next minute; the accent is deliberately absent, because the accent in this window is the
-    /// mark of the room you are in, and a disc is not that.
-    /// </summary>
-    private static readonly Color[] MemberDiscs = [Palette.Midnight, Palette.Harbor, Palette.SignalBlue];
-
     private Font? membersBoldFace;
 
     private Font MembersBoldFace()
@@ -703,14 +696,16 @@ public partial class ChatForm : Form
             graphics.FillRectangle(paper, row);
         }
 
-        // The disc, and the first letter of the name in it. The letter is not the whole identification - the name is
-        // written beside it in full - so two people landing on the same colour is a repetition, not a confusion.
+        // The disc, and the first letter of the name in it. The colour is this person's own and - since v1.8
+        // increment 7 - is settled for the whole room at once, so that two rows of this column are not the same
+        // colour wearing two names. It is still not the identification on its own: the name is written beside it in
+        // full, and a shared name gets a tag after it.
         var disc = new Rectangle(row.Left + MemberInset, row.Top + ((row.Height - MemberDisc) / 2), MemberDisc, MemberDisc);
         var smoothing = graphics.SmoothingMode;
 
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-        using (var ink = new SolidBrush(DiscOf(nickname)))
+        using (var ink = new SolidBrush(MarkOf(person)))
         {
             graphics.FillEllipse(ink, disc);
         }
@@ -726,28 +721,31 @@ public partial class ChatForm : Form
 
         graphics.SmoothingMode = smoothing;
 
-        // The name. "(you)" is part of the text the list has always held; painting is what lets it be drawn in a
-        // different ink, so that it says which row is yours without competing with the name in front of it.
+        // The name, and then the two quiet words that can stand after it: the tag that tells this person from the
+        // somebody else in the room of the same name, and the word that says this row is you. Both in the quiet ink,
+        // because they are said about the name rather than being more of it - and both measured before the name is
+        // given its room, so a name long enough to need ellipsing gives up its own letters rather than walking over
+        // them.
         var words = new Rectangle(disc.Right + 8, row.Top, row.Right - disc.Right - 30, row.Height);
+        var aside = Aside(person, you);
+        var asideWidth = aside.Length == 0 ? 0 : WidthOf(graphics, aside) + 5;
 
         TextRenderer.DrawText(
             graphics,
             nickname,
             lstMembers.Font,
-            words,
+            new Rectangle(words.Left, words.Top, Math.Max(0, words.Width - asideWidth), words.Height),
             Palette.Heading,
             Color.Transparent,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-        if (you)
+        if (aside.Length > 0)
         {
-            var nameWidth = TextRenderer.MeasureText(graphics, nickname, lstMembers.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
-
             TextRenderer.DrawText(
                 graphics,
-                "(you)",
+                aside,
                 lstMembers.Font,
-                new Rectangle(words.Left + nameWidth + 5, row.Top, Math.Max(30, words.Right - words.Left - nameWidth - 5), row.Height),
+                new Rectangle(words.Left + WidthOf(graphics, nickname) + 5, row.Top, Math.Max(0, words.Right - words.Left - WidthOf(graphics, nickname) - 5), row.Height),
                 Palette.Quiet,
                 Color.Transparent,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -833,17 +831,58 @@ public partial class ChatForm : Form
         }
     }
 
-    /// <summary>The same name gets the same disc, in every window and across a refresh.</summary>
-    private static Color DiscOf(string nickname)
-    {
-        var fold = 0;
+    /// <summary>
+    /// What this room's people are wearing, by connection id, and which of them need a tag. Rebuilt with the rows,
+    /// because both are a property of the room rather than of a person: a colour is only this person's against the
+    /// others here, and a name is only shared among the names in this room.
+    /// </summary>
+    private IReadOnlyDictionary<string, Color> marks = new Dictionary<string, Color>();
 
-        foreach (var character in nickname)
+    private IReadOnlyDictionary<string, string> nameTags = new Dictionary<string, string>();
+
+    /// <summary>The mark of a row: the colour this person's connection folds to, as settled for this room.</summary>
+    private Color MarkOf(MemberGroups.Row person)
+        => person.ConnectionId is { Length: > 0 } identity && marks.TryGetValue(identity, out var worn)
+            ? worn
+            : PersonMark.Of(person.Nickname ?? person.Label);
+
+    /// <summary>The mark of a transcript entry, from the same room's settled colours.</summary>
+    private Color MarkOf(Message message)
+        => message.SenderId is { Length: > 0 } identity && marks.TryGetValue(identity, out var worn)
+            ? worn
+            : PersonColours.Of(message.SenderId, message.SenderNickname);
+
+    /// <summary>The tag this entry's author is told apart from their namesakes by, if they have one.</summary>
+    private string TagOf(Message message)
+        => message.SenderId is { Length: > 0 } identity && nameTags.TryGetValue(identity, out var tag) ? tag : string.Empty;
+
+    /// <summary>How wide these words are in the face the column is written in, without the padding a measure adds.</summary>
+    private int WidthOf(Graphics graphics, string text)
+        => TextRenderer.MeasureText(graphics, text, lstMembers.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+
+    /// <summary>
+    /// The quiet words that follow a name in the column: the tag, then the word that says which row you are on.
+    /// <para>
+    /// Composed as one string rather than drawn as two runs because they are one thing to read - what is being said
+    /// <em>about</em> this name - and because a screen reader gets the row's text, not its ink changes, so the words
+    /// have to be in the text in the order anybody would say them.
+    /// </para>
+    /// </summary>
+    private static string Aside(MemberGroups.Row person, bool you)
+    {
+        var words = new List<string>();
+
+        if (person.Tag is { Length: > 0 } tag)
         {
-            fold = unchecked((fold * 31) + character);
+            words.Add(tag);
         }
 
-        return PersonMark.Of(nickname);
+        if (you)
+        {
+            words.Add("(you)");
+        }
+
+        return string.Join(" ", words);
     }
 
     /// <summary>Is a file still on its way from this person? Their row says so while it is.</summary>
@@ -1052,6 +1091,13 @@ public partial class ChatForm : Form
 
     private void ShowMembers()
     {
+        // Settled for the room before its rows are painted: which of these names are shared, what each namesake is
+        // tagged with, and what colour each of them is wearing. Every row is then read out of these two tables
+        // rather than worked out again, so the column, the transcript and the file notice cannot describe the same
+        // two people in two different ways.
+        nameTags = PersonTag.SharedBy(Service.Members);
+        marks = PersonColours.For(Service.Members);
+
         lstMembers.BeginUpdate();
         lstMembers.Items.Clear();
 
@@ -2991,13 +3037,26 @@ public partial class ChatForm : Form
             // a shape cannot live inside a rich text box any other way. Null means GDI+ could not encode it,
             // and an entry without its mark is still an entry: the name simply starts at the edge of the
             // gutter instead of beside the disc.
-            if (PersonMark.InlineFor(message.SenderNickname, rtbChat.DeviceDpi / 96d) is { } mark)
+            if (PersonMark.InlineFor(MarkOf(message), message.SenderNickname, rtbChat.DeviceDpi / 96d) is { } mark)
             {
                 AppendRtf(mark);
                 WriteRun(" ", TranscriptStyle.HeadlineColor);
             }
 
             WriteRun(name, TranscriptStyle.NameColor, NamesFace());
+
+            // The tag, when this author is one of two people in the room with this name - the same four digits the
+            // people column is showing them with, in the ink the clock is written in, because it is said about the
+            // name rather than being part of it. An entry from somebody who has since left carries no tag: the room
+            // no longer holds the other one of them, and a tag with nothing to be told apart from would be a
+            // mystery rather than a distinction.
+            var tag = TagOf(message);
+
+            if (tag.Length > 0)
+            {
+                WriteRun($" {tag}", TranscriptStyle.HeadlineColor);
+            }
+
             WriteRun(" ", TranscriptStyle.HeadlineColor);
         }
 

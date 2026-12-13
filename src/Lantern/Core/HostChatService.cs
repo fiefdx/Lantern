@@ -54,6 +54,13 @@ public sealed class HostChatService : IChatService, IAsyncDisposable
     /// <inheritdoc />
     public string Nickname { get; }
 
+    /// <summary>
+    /// The host's own window is a member of its own rooms on a connection of its own, and that connection has
+    /// the one id nobody else can be given — which is why a host window knows which row is its own without
+    /// having to ask anybody, and without going by name.
+    /// </summary>
+    public string? OwnConnectionId => LocalParticipant.Id;
+
     /// <inheritdoc />
     public bool IsHost => true;
 
