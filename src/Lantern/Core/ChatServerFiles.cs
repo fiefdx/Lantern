@@ -56,7 +56,13 @@ public sealed partial class ChatServer
             throw new FileNotFoundException("That file is not there any more.", file);
         }
 
-        var job = new FileTransferJob(Path.GetFileName(file), new FileInfo(file).Length, senderNickname: sender.Nickname, roomName: room.Name, roomId: room.Id);
+        var job = new FileTransferJob(
+            Path.GetFileName(file),
+            new FileInfo(file).Length,
+            senderNickname: sender.Nickname,
+            roomName: room.Name,
+            roomId: room.Id,
+            senderId: sender.ConnectionId);
 
         // The transfer is tied to the room by identity: a file on its way across the room should still find
         // its recipients when the host renames the room halfway through, which a name could not promise.

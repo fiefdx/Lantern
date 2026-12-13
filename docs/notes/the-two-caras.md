@@ -90,16 +90,39 @@ every window lengthens them at the same moment. `ACrowdOfNamesakesGrowsItsTagsRa
 hundred Caras, which is a room nobody will ever hold — it is the only way to catch a collision-growth path that never
 runs at two.
 
-The tags go where the distinction is needed and nowhere else: after the name in the people column, after the name in
-a transcript headline, both in the quiet ink, since they are said *about* a name rather than being more of it. And
-they go into the room's own sentence, which is the part I would have missed:
+They went after the name in three places, and then one of those was taken back out, which is the next section down.
+What remains is: after the name in a transcript headline, in the quiet ink, since a tag is said *about* a name rather
+than being more of it; and in the room's own sentence, which is the part I would have missed:
 
 ```
 cara - there are 2 people in this room called cara (3f9c, 9b10)
 ```
 
-Both come out of `PersonTag.SharedBy` over the room's members, so the notice and the column cannot describe the same
-two people differently — and the notice is where a person learns what the four digits beside that name mean.
+Both the notice and the transcript come out of `PersonTag.SharedBy` over the room's members, so they cannot describe
+the same two people differently — and the notice is where a person learns what the four digits beside that name mean.
+
+## The column does not wear its digits
+
+They were in the people column to begin with — `Haitao 3f9c (you)` — and they are gone, on request. It was the right
+call and it is worth knowing why, because it is not simply "less clutter".
+
+The column is a list of people read by glancing at names. Four digits after a name is a second name, and a person
+cannot quote it back to you: *sit next to the Cara with the 9b10* works in a room where everybody can see the same
+screen and stops working the moment one of them has gone out of the room and the tags have been recomputed. And the
+row has a part that is already there to be told apart by, at the start of every row, where the eye lands before it
+reads anything — the disc. Once the marks are settled far apart from each other, the digits in the column were
+explaining a distinction the row was already making.
+
+What it costs, written down where a person can argue with it: two rows that say `Cara` are now distinguished by
+colour alone, which is the one distinction a colour-blind person and a screen reader do not get. The transcript keeps
+its digits, so the pair is still distinguishable in text where the entries are — but the column is not, and if that
+matters more than the clutter did, the answer is not to put the digits back in the label and say nothing about the
+colour; it is to say the distinction in the row's *text* in a form a person can quote.
+
+`TwoPeopleOfOneNameAreWrittenAlikeAndToldApartByTheirMarks` holds the line: the column reads
+`Host | Haitao (you) | Clients | User 2 | User 3 | Haitao`, no row contains a run of four hex digits, nothing at all
+is painted after the guest's name (counted in the ink the used-to-be tag was written in), and the two discs are more
+than 40 apart in RGB.
 
 ## The disc
 
@@ -131,6 +154,37 @@ The honest limits, both of them written into the class: at 24° the wheel holds 
 takes the nearest thing free; and a mark is a *repetition-breaker*, not an identification — the name and its tag do
 the identifying, and anybody describing two people over the phone should be reading the digits.
 
+## The entry wears what the row wears
+
+The marks came out matching in the room and not matching on the screen, which is the bug this section is about: the
+same person opening an entry in a different colour from the one their row in the column is wearing is a window
+introducing a third person it never mentioned. Three separate holes let that happen, and each needed its own say-so.
+
+**Your own lines wore a stranger's colour.** A window writes its own line into its own transcript itself — the
+service is not what decides what this screen shows — and the message it writes from is the one it built before
+sending, which carried nothing about who sent it. So *every line every window sent* was unattributed in its own
+transcript. Fixed at the window (`SenderId = Service.OwnConnectionId` where the line is built), and again at the
+services that keep the copy, because what is drawn when you come back to a room is replayed out of what the *service*
+stored, and next week's transcript is made of the stored copy, not the one you saw. Both halves are asserted, in a
+host window and in a client window: the second is the one that survives to be read.
+
+**A line from an older build is matched on the name it does say** — but only when exactly one person in the room
+answers to it. `marksOfAName` is settled with the rest of the room for exactly this: yesterday's transcript and last
+month's build both arrive with nothing but a nickname, and a nickname that matches one member is that member.
+Where two answer to it, the entry takes a colour of its own rather than wearing one of theirs: putting a person's
+colour on a line that cannot be attributed to them is a claim about who spoke, and being wrong about it is worse than
+being plain.
+
+**The fake was guessing, and had to stop.** `FakeChatService.SimulateIncoming` used to fill in a sender id from the
+nickname when one member bore it. That is the host's answer to make, not the double's — and while it was doing it,
+the window's careful "match by name when exactly one fits, claim nothing when two do" was never the thing the tests
+were exercising, because the line handed over the fake's shoulder already had an id on it. A double that settles a
+question has settled the tests that were going to ask it. `SimulateIncoming` now passes the message through saying
+exactly what the test said.
+
+And `PersonColours.Of(id, nickname)` — a person not in this room at all — is still the last resort, so a line whose
+author has left, or came from a room you are not in, is dressed from their own id and no promise is made beyond that.
+
 ## What is deliberately not distinguished
 
 - A person **not in this room** gets `PersonColours.Of(id, nickname)`: their own hue, and no other promise. There is
@@ -149,10 +203,17 @@ the identifying, and anybody describing two people over the phone should be read
 - `TwoPeopleOfOneNameAreTwoRowsAndOnlyOneSaysYou` — one row claims to be the reader, and it is the row filed under
   this window's own connection; and the guest namesake sits *below* the word `Clients`, because the column listing
   her above it is the column saying two people run this chat.
-- `TwoPeopleOfOneNameAreNamedWithWhatTellsThemApart` — both carry a tag, the tags differ, the tags are in the row's
-  *text* (a screen reader is handed the text, not the ink), and the tag is painted: the quiet ink a tag is written in
-  is counted in the row, with a tolerance tight enough that an antialiased name edge does not count as one — which is
-  what makes the second half of the assertion, that an untagged row shows none of it, mean something.
+- `TwoPeopleOfOneNameAreWrittenAlikeAndToldApartByTheirMarks` — the column reads exactly the names it was given,
+  with no digits after any of them, nothing painted after a guest's name, and two discs far apart: the name is one
+  thing a room can quote and the mark is what tells the two of them apart.
+- `ALineYouSentOpensWithYourOwnMark` — a room with two Haitaos, a line typed and sent by the host of it, and the
+  mark opening that line compared with the disc of the sender's own row; then away to another room and back, and
+  compared again, because the replayed transcript is built out of what the service kept rather than what was shown.
+  Take the sender's id off the line a window builds and this fails in both halves, in a host window and a client one.
+- `ALineThatGaveNoIdWearsTheColourOfTheOnePersonItsNameMatches` — a line from a build that said nothing about who
+  sent it, from a name the room holds once, opening in that person's colour.
+- `ALineThatCouldBeEitherOfTwoIsNotMadeEitherOfThem` — the same line where the room holds the name twice, opening in
+  neither of their colours.
 - `TwoPeopleOfOneNameDoNotWearTheSameDisc` — the two rows' discs, sampled off a painted list, are more than 40 apart
   in RGB.
 - `EachNamesakeEntrySaysWhichOneSpoke` — two entries from two Caras: each says which one in words, *and* the last two
@@ -187,7 +248,7 @@ and a file say the same; a frame that says nothing is still a whole line; the gr
 connection is called *in the same words the member list uses* — an id a window is handed once and never sees again is
 a fact about nothing; the host overrules a frame's claim about itself; two Caras' lines reach a witness with two
 different ids, and those ids are the ones the room lists them under; and the room's notice contains the tags the
-windows will draw.
+transcript beside it will be showing.
 
 ## A thing this found in the fakes
 

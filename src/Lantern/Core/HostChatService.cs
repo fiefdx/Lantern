@@ -187,7 +187,11 @@ public sealed class HostChatService : IChatService, IAsyncDisposable
                     ? text.WithStyles([])
                     : text;
 
-                state.Record(line, state.CurrentRoomId ?? Guid.Empty);
+                // This side's own id goes on its own line before it is filed. The copy the room hears is stamped
+                // by the server from the session it arrived on, so without this the host's window would hold its
+                // own words unattributed - and dress them in a colour of their own rather than the one its row in
+                // the people column is wearing.
+                state.Record(line.WithSenderId(me.ConnectionId), state.CurrentRoomId ?? Guid.Empty);
                 server.SendText(me, line.Body, line.Id, line.SentAt, line.Styles);
                 break;
 

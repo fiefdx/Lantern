@@ -284,9 +284,17 @@ public class FakeChatService : IChatService
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var size = File.Exists(path) ? new FileInfo(path).Length : 0L;
-        var job = new FileTransferJob(Path.GetFileName(path), size, senderNickname: Nickname, roomName: CurrentRoom()?.Name ?? string.Empty);
+        var job = new FileTransferJob(
+            Path.GetFileName(path),
+            size,
+            senderNickname: Nickname,
+            roomName: CurrentRoom()?.Name ?? string.Empty,
+            senderId: SelfId);
 
-        Record(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId));
+        Record(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId)
+        {
+            SenderId = job.SenderId,
+        });
 
         // Nothing arrives from anywhere in a fake: the file is "sent" by finishing the job, which is what
         // lets a window's message be tested without a second machine. A window that has to *show* the
@@ -353,9 +361,19 @@ public class FakeChatService : IChatService
     /// </para>
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Unlike <see cref="ChatClient"/>, the fake lets a handler's exception through on purpose: it
     /// delivers on the caller's own thread, so a throw here is the test's own bug and should be seen
     /// rather than swallowed.
+    /// </para>
+    /// <para>
+    /// <b>The line arrives saying exactly what the test said it says</b>, including about who sent it. Filling in a
+    /// sender id from the nickname was the first thing this method wanted to do, and it is the one thing it must
+    /// not: who spoke is the host's answer to make, and a double that guesses it has settled the question any test
+    /// using this method might still be asking - in particular the question of what a window does with a line that
+    /// arrived without saying, which is what every build sent until v1.8 and everything in the transcripts they
+    /// left behind.
+    /// </para>
     /// </remarks>
     public void SimulateIncoming(Message message)
     {
@@ -363,7 +381,7 @@ public class FakeChatService : IChatService
 
         // The line handlers see is the line that was filed, so a test cannot be shown formatting that the
         // transcript refused to keep.
-        var arriving = Arranged(message);
+        var arriving = WithAcceptedStyles(message);
         Record(arriving);
         MessageReceived?.Invoke(this, arriving);
     }
@@ -440,36 +458,6 @@ public class FakeChatService : IChatService
         => message is TextMessage { Styles.Count: > 0 } text && !StyledRun.Fits(text.Styles, text.Body)
             ? text.WithStyles([])
             : message;
-
-    /// <summary>
-    /// Who this fake says sent it, when the message did not arrive saying so.
-    /// </summary>
-    /// <remarks>
-    /// Matched on the one name it has, and only when exactly one member answers to it. A room holding two
-    /// people of that name is the case this whole round exists for, and the fake is not permitted to invent an
-    /// answer the real host would have known: the line is left as unattributed as the room is, which is what a
-    /// host that was not told can only do.
-    /// </remarks>
-    private Message Arranged(Message message)
-    {
-        var withStyles = WithAcceptedStyles(message);
-
-        if (withStyles.SenderId is not null || withStyles.SenderNickname.Length == 0)
-        {
-            return withStyles;
-        }
-
-        return Candidates(withStyles.SenderNickname) is [{ } alone]
-            ? withStyles.WithSenderId(alone.ConnectionId)
-            : withStyles;
-    }
-
-    /// <summary>The members answering to this name, stopping at two: one is an answer, two is the question.</summary>
-    private List<User> Candidates(string nickname)
-        => Members
-            .Where(user => string.Equals(user.Nickname, nickname, StringComparison.Ordinal))
-            .Take(2)
-            .ToList();
 
     /// <summary>This side's own id, on the lines this side sent, unless they already carry one.</summary>
     private static Message SaidBy(Message message, string? ownId)

@@ -148,7 +148,14 @@ internal sealed class FileReceiving
         }
 
         var size = frame.Header.SizeBytes ?? -1;
-        var job = new FileTransferJob(name, Math.Max(0, size), id, frame.Header.Nickname ?? string.Empty, frame.Header.Room ?? string.Empty, frame.Header.Id);
+        var job = new FileTransferJob(
+            name,
+            Math.Max(0, size),
+            id,
+            frame.Header.Nickname ?? string.Empty,
+            frame.Header.Room ?? string.Empty,
+            frame.Header.Id,
+            senderId: frame.Header.SenderId);
 
         if (size < 0)
         {

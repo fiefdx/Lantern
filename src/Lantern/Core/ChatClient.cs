@@ -190,6 +190,16 @@ public sealed class ChatClient : IChatService, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(message);
 
+        // What this side knows about the speaker goes on the line before anything is done with it. The copy the
+        // room hears is stamped by the host from the session the bytes arrived on - it has to be, since a claim
+        // about an id from a peer is a claim - but the copy this window keeps would otherwise carry nothing at all,
+        // and turn up in its own transcript dressed in a colour of its own rather than the one its row in the people
+        // column is wearing.
+        if (message.SenderId is null && OwnConnectionId is { Length: > 0 } own)
+        {
+            message = message.WithSenderId(own);
+        }
+
         switch (message)
         {
             case TextMessage text:
@@ -287,7 +297,13 @@ public sealed class ChatClient : IChatService, IAsyncDisposable
             throw new InvalidOperationException($"Lantern does not send files over {FileSize.Describe(LanternProtocol.MaxReceivedFileBytes)}.");
         }
 
-        var job = new FileTransferJob(Path.GetFileName(file), new FileInfo(file).Length, senderNickname: Nickname, roomName: room.Name, roomId: room.Id);
+        var job = new FileTransferJob(
+            Path.GetFileName(file),
+            new FileInfo(file).Length,
+            senderNickname: Nickname,
+            roomName: room.Name,
+            roomId: room.Id,
+            senderId: OwnConnectionId);
 
         // The window is not asked to hold still for a file it cannot watch: what it gets back is the job,
         // which is the thing to watch, and the bytes go on moving afterwards on their own thread.

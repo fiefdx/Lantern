@@ -50,11 +50,7 @@ public static class MemberGroups
     /// Which connection this row is, which is what the row's mark is coloured from and what decides
     /// <paramref name="IsSelf"/>. Null for a group label, which is nobody.
     /// </param>
-    /// <param name="Tag">
-    /// The short mark this person is told apart from their namesakes by, or <see langword="null"/> when their name
-    /// is their own. See <see cref="PersonTag"/>.
-    /// </param>
-    public sealed record Row(string Label, string? Nickname, bool IsGroup, bool IsSelf, string? ConnectionId = null, string? Tag = null)
+    public sealed record Row(string Label, string? Nickname, bool IsGroup, bool IsSelf, string? ConnectionId = null)
     {
         public override string ToString() => Label;
     }
@@ -62,7 +58,7 @@ public static class MemberGroups
     /// <summary>Whether a row of the column is one of the two words rather than a person.</summary>
     public static bool IsGroup(object? item) => item is Row { IsGroup: true };
 
-    /// <summary>The people, named as the column names them: namesakes first, in the order their tags fall.</summary>
+    /// <summary>The people, in the order the column shows them - everybody a row of their own, no digits anywhere.</summary>
     public static IReadOnlyList<object> People(IReadOnlyList<object> rows) => rows.Where(row => !IsGroup(row)).ToList();
 
     /// <summary>The rows that are words.</summary>
@@ -88,11 +84,6 @@ public static class MemberGroups
         var hosting = members.Where(member => HostsTheRoom(member, service.OwnConnectionId, service.IsHost)).ToList();
         var clients = members.Where(member => !HostsTheRoom(member, service.OwnConnectionId, service.IsHost)).ToList();
 
-        // The namesakes of this room, and the tag each of them will be shown with. Computed once for the whole
-        // column so that the two Caras cannot end up with the same tag, or with one tag between them and none
-        // for the other.
-        var tags = PersonTag.SharedBy(members);
-
         var rows = new List<Row>();
 
         // A word only over people there are rows for. A "Clients" heading with nothing under it would be the column
@@ -100,33 +91,34 @@ public static class MemberGroups
         if (hosting.Count > 0)
         {
             rows.Add(new Row(HostLabel, null, IsGroup: true, IsSelf: false));
-            rows.AddRange(hosting.Select(member => PersonFor(member, service, tags)));
+            rows.AddRange(hosting.Select(member => PersonFor(member, service)));
         }
 
         if (clients.Count > 0)
         {
             rows.Add(new Row(ClientLabel, null, IsGroup: true, IsSelf: false));
-            rows.AddRange(clients.Select(member => PersonFor(member, service, tags)));
+            rows.AddRange(clients.Select(member => PersonFor(member, service)));
         }
 
         return rows;
     }
 
-    private static Row PersonFor(User member, IChatService service, IReadOnlyDictionary<string, string> tags)
+    /// <remarks>
+    /// The name, and <c>(you)</c> after it when it is you: the column tells namesakes apart by the mark each of them
+    /// wears (<see cref="PersonColours"/>) rather than by digits written after the name. The digits are said where
+    /// the colour cannot follow them - in a transcript entry, and in the room's notice - and a name written one way
+    /// in the column and another way everywhere else is a name nobody can quote back.
+    /// </remarks>
+    private static Row PersonFor(User member, IChatService service)
     {
         var self = RecognisedAsMe(member, service);
 
-        // The tag goes after the name and before "(you)", because it belongs to which of them this is and
-        // "(you)" is a comment on the whole of that.
-        var words = tags.TryGetValue(member.ConnectionId, out var tag) ? $"{member.Nickname} {tag}" : member.Nickname;
-
         return new Row(
-            self ? $"{words} (you)" : words,
+            self ? $"{member.Nickname} (you)" : member.Nickname,
             member.Nickname,
             IsGroup: false,
             IsSelf: self,
-            member.ConnectionId,
-            tag);
+            member.ConnectionId);
     }
 
     /// <summary>

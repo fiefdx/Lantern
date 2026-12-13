@@ -79,11 +79,24 @@ public class SameNameInTheWindowTests
     }
 
     /// <summary>
-    /// Two people of one name are told apart in the words of the row itself, and the two marks they are told apart
-    /// by are different from each other.
+    /// Two people of one name are written the same way in the column - their own name, and nothing else - and are
+    /// told apart by the mark each of them wears.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Digits after a name were tried, and they are the wrong shape of answer here: the column is a list of people,
+    /// read by glancing at names, and a name written one way in the column and another way in the transcript is a
+    /// name nobody can quote back to you. The disc is already the part of a row the eye comes to first, so it is the
+    /// disc that carries the distinction - which is only allowed by <see cref="PersonColours"/> having settled the
+    /// room's namesakes far apart from each other in the first place.
+    /// </para>
+    /// <para>
+    /// The digits stay where the colour cannot follow: opening a transcript entry, where a mark scrolls past out of
+    /// sight above, and in the room's notice, which is how a person learns what the digits mean.
+    /// </para>
+    /// </remarks>
     [Fact]
-    public void TwoPeopleOfOneNameAreNamedWithWhatTellsThemApart()
+    public void TwoPeopleOfOneNameAreWrittenAlikeAndToldApartByTheirMarks()
     {
         Sta.Run(() =>
         {
@@ -97,44 +110,190 @@ public class SameNameInTheWindowTests
             service.Members.Add(new User("peer9", "Haitao"));
             Settle(form);
 
+            var readings = Rows(form).Select(row => row.Label).ToList();
+
+            Assert.True(
+                string.Join(" | ", readings) == "Host | Haitao (you) | Clients | User 2 | User 3 | Haitao",
+                $"the column reads: [{string.Join(" | ", readings)}]");
+
+            Assert.True(
+                readings.All(label => !HexRun.IsMatch(label)),
+                $"the column is wearing digits again: [{string.Join(" | ", readings)}]");
+
             var namesakes = Rows(form).Where(row => row.Nickname == "Haitao").ToList();
 
             Assert.True(namesakes.Count == 2, $"the column holds {namesakes.Count} rows for the two Haitaos");
 
-            var tags = namesakes.Select(row => row.Tag).ToList();
-
-            Assert.True(
-                tags.All(tag => !string.IsNullOrWhiteSpace(tag)),
-                $"namesakes shown without a tag: [{string.Join(" | ", namesakes.Select(row => row.Label))}]");
-
-            Assert.True(
-                tags[0] != tags[1],
-                $"both Haitaos are tagged {tags[0]}: the tag is supposed to be the thing that tells them apart");
-
-            // The tag is part of what the row says, not only of how it is painted: a screen reader is handed the
-            // row's text, and two rows that read the same are two rows it cannot tell the user apart.
-            foreach (var namesake in namesakes)
-            {
-                Assert.True(
-                    namesake.Label.Contains(namesake.Tag!, StringComparison.Ordinal),
-                    $"the row reads '{namesake.Label}' but its tag {namesake.Tag} is nowhere in what is said");
-            }
-
-            // ...and painted, not only held: the quiet ink that a tag is written in appears in a tagged row and in
-            // nobody else's, so what follows counts it rather than trusting the text the row carries.
+            // Nothing is painted after the guest's name, which is the half that says the digits are gone from the
+            // screen rather than merely gone from the row's text.
             using var shot = Painting.Painted(MembersList(form));
             var list = MembersList(form);
 
             var guest = namesakes.First(row => !row.IsSelf);
-            var untagged = Rows(form).First(row => !row.IsSelf && row.Tag is null);
 
             Assert.True(
-                QuietInk(shot, list, guest) > 8,
-                $"{guest.Label} is tagged {guest.Tag} in the list's text and nothing is painted after its name");
+                QuietInk(shot, list, guest) == 0,
+                $"{guest.Label} is being shown {QuietInk(shot, list, guest)} dots of the ink a tag used to be written in");
+
+            // ...and what does tell them apart is there in the paint: the two discs are two colours.
+            var worn = namesakes.Select(row => DiscOf(shot, list, row)).ToList();
 
             Assert.True(
-                QuietInk(shot, list, untagged) == 0,
-                $"{untagged.Label}, who is nobody's namesake, is being shown {QuietInk(shot, list, untagged)} dots of the ink a tag is written in");
+                Painting.Distance(worn[0], worn[1]) > 40,
+                $"the two Haitaos wear {Painting.Html(worn[0])} and {Painting.Html(worn[1])}, and with nothing after " +
+                "their names that is the column showing two people as one");
+        });
+    }
+
+    /// <summary>
+    /// The line you sent opens with the mark you are wearing in the column - the first time it is drawn, and again
+    /// after you go away and come back.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It did not. A window writes its own line into its own transcript itself, from the message it built before
+    /// it was sent, and that message carried no sender id: every line any window sent arrived dressed as a stranger.
+    /// With a namesake in the room there is not even a name left to guess from, which is why there is a second
+    /// Haitao in this room before anything is typed.
+    /// </para>
+    /// <para>
+    /// The second half is a different copy of the same line. What is drawn when you come back to a room is replayed
+    /// from what the <em>service</em> stored, and the service was handed an unattributed message too - so a fix at
+    /// the window alone gets the first drawing right and the second one wrong, and only the second one survives to
+    /// be read next week.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void ALineYouSentOpensWithYourOwnMark()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            Show(form);
+            Rooms(form).SelectedIndex = 0;
+            Settle(form);
+
+            service.Members.Add(new User("peer9", "Haitao"));
+            Settle(form);
+
+            // Typed and sent the way a person does it, because a window writes its own line into its own
+            // transcript itself - the service is not the thing that decides what this screen shows.
+            Type(form, "said by me");
+            Send(form);
+            Settle(form);
+
+            var chat = Chat(form);
+
+            Assert.True(
+                chat.Text.Contains("said by me", StringComparison.Ordinal),
+                "the line this window sent never reached its own transcript");
+
+            var colours = MarkColours(chat);
+
+            Assert.True(colours.Count > 0, "this window's own line arrived without a mark");
+
+            var mine = Rows(form).First(row => row.IsSelf);
+            var own = Worn(form, mine);
+
+            Assert.True(
+                Painting.Distance(colours[^1], own) < 24,
+                $"this window's own line opens with {Painting.Html(colours[^1])} while its own row in the column " +
+                $"wears {Painting.Html(own)}");
+
+            // Away and back, which redraws the whole transcript out of what the service kept.
+            Rooms(form).SelectedIndex = 1;
+            Settle(form);
+            Rooms(form).SelectedIndex = 0;
+            Settle(form);
+
+            var replayed = MarkColours(Chat(form));
+
+            Assert.True(
+                replayed.Count > 0 && Painting.Distance(replayed[^1], Worn(form, Rows(form).First(row => row.IsSelf))) < 24,
+                $"the same line, drawn again after coming back to the room, opens with " +
+                $"{(replayed.Count > 0 ? Painting.Html(replayed[^1]) : "nothing")} while this window's row wears " +
+                $"{Painting.Html(Worn(form, Rows(form).First(row => row.IsSelf)))} - the copy that was kept is not " +
+                "the copy that was shown, and next week's transcript is made out of the kept one");
+        });
+    }
+
+    /// <summary>
+    /// A line from a build that gave no sender id still wears its author's colour, matched on the name it does say -
+    /// when exactly one person in the room answers to it.
+    /// </summary>
+    [Fact]
+    public void ALineThatGaveNoIdWearsTheColourOfTheOnePersonItsNameMatches()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            Show(form);
+            Rooms(form).SelectedIndex = 0;
+            Settle(form);
+
+            // No SenderId, which is what every build sent until now, and what yesterday's transcripts hold.
+            service.SimulateIncoming(new TextMessage("User 2", "Room 1", "nobody said who sent this"));
+            Settle(form);
+
+            var colours = MarkColours(Chat(form));
+
+            Assert.True(colours.Count > 0, "a line with no sender id arrived without a mark at all");
+
+            var author = Rows(form).First(row => row.Nickname == "User 2");
+
+            using var shot = Painting.Painted(MembersList(form));
+
+            Assert.True(
+                Painting.Distance(colours[^1], DiscOf(shot, MembersList(form), author)) < 24,
+                $"User 2's line opens with {Painting.Html(colours[^1])} while User 2's row wears " +
+                $"{Painting.Html(DiscOf(shot, MembersList(form), author))} - the same person, dressed twice");
+        });
+    }
+
+    /// <summary>
+    /// And when two people do answer to the name, an unattributed line is not quietly made one of them: it takes a
+    /// colour of its own, because wearing a person's colour is a claim about who spoke.
+    /// </summary>
+    [Fact]
+    public void ALineThatCouldBeEitherOfTwoIsNotMadeEitherOfThem()
+    {
+        Sta.Run(() =>
+        {
+            var service = new FakeChatService("Haitao");
+            using var form = new HostForm(service);
+
+            Show(form);
+            Rooms(form).SelectedIndex = 0;
+            Settle(form);
+
+            service.Members.Add(new User("peer9", "Haitao"));
+            Settle(form);
+
+            service.SimulateIncoming(new TextMessage("Haitao", "Room 1", "one of us, unidentified"));
+            Settle(form);
+
+            var colours = MarkColours(Chat(form));
+
+            Assert.True(colours.Count > 0, "an unattributed line arrived without a mark");
+
+            using var shot = Painting.Painted(MembersList(form));
+            var list = MembersList(form);
+
+            var both = Rows(form).Where(row => row.Nickname == "Haitao").Select(row => DiscOf(shot, list, row)).ToList();
+
+            Assert.True(
+                both.Count == 2,
+                "the column lost one of its two Haitaos");
+
+            Assert.True(
+                Painting.Distance(colours[^1], both[0]) > 40 && Painting.Distance(colours[^1], both[1]) > 40,
+                $"an unidentified line from a name the room holds twice opens with {Painting.Html(colours[^1])}, " +
+                $"which is {Painting.Html(both[0])} or {Painting.Html(both[1])} - the line claiming to be one of " +
+                "two people it cannot be told between");
         });
     }
 
@@ -158,11 +317,7 @@ public class SameNameInTheWindowTests
 
             Assert.True(
                 string.Join(" | ", readings) == "Host | Haitao (you) | Clients | User 2 | User 3",
-                $"the column reads: [{string.Join(" | ", readings)}] - a room of different names should not be wearing tags");
-
-            Assert.True(
-                Rows(form).All(row => row.Tag is null),
-                "somebody in a room of different names was given a namesake's tag");
+                $"the column reads: [{string.Join(" | ", readings)}] - a room of different names should be saying nothing extra");
         });
     }
 
@@ -414,18 +569,54 @@ public class SameNameInTheWindowTests
             $"the row this window calls its own is filed under {mine[0].ConnectionId}, and the host told this side " +
             $"it is {me.OwnConnectionId} - so the greeting said nothing and the window has fallen back to matching names");
 
-        var namesakes = rows.Where(row => row.Nickname == "Cara").ToList();
+        Assert.True(
+            rows.Any(row => row.Nickname == "Cara" && row.IsSelf) && rows.Count(row => row.Nickname == "Cara") == 2,
+            $"the column reads: [{string.Join(" | ", rows.Select(row => row.Label))}]");
 
         Assert.True(
-            namesakes.All(row => !string.IsNullOrWhiteSpace(row.Tag)),
-            $"two Caras in a client window, shown as: [{string.Join(" | ", namesakes.Select(row => row.Label))}]");
+            rows.All(row => !HexRun.IsMatch(row.Label)),
+            $"a client's column is wearing digits: [{string.Join(" | ", rows.Select(row => row.Label))}]");
+
+        // And the line this window sends opens with the mark this window is wearing - which is the case that has to
+        // be checked on a client rather than on a host, because a client is the side that had nothing to put on its
+        // own outgoing lines: the host stamps its own view of the sender on the copy it relays, and never sends a
+        // window's own copy back to it.
+        Type(form, "mine, from a client");
+        Send(form);
+
+        await Watch.UntilAsync(
+            () => Chat(form).Text.Contains("mine, from a client", StringComparison.Ordinal),
+            "this window's own line in its own transcript");
+
+        var colours = MarkColours(Chat(form));
+
+        Assert.True(colours.Count > 0, "the client's own line arrived without a mark");
+
+        using var shot = Painting.Painted(MembersList(form));
 
         Assert.True(
-            namesakes[0].Tag != namesakes[1].Tag,
-            $"both Caras are tagged {namesakes[0].Tag} in the client's column");
+            Painting.Distance(colours[^1], DiscOf(shot, MembersList(form), mine[0])) < 24,
+            $"a client's own line opens with {Painting.Html(colours[^1])} while its own row wears " +
+            $"{Painting.Html(DiscOf(shot, MembersList(form), mine[0]))}");
     });
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>Words in the message box, as a person would type them.</summary>
+    private static void Type(Form form, string words)
+    {
+        var box = Painting.Require(form, "txtMessage");
+
+        box.Text = words;
+        Pump(4);
+    }
+
+    /// <summary>The Enter key's other route: the Send button, clicked.</summary>
+    private static void Send(Form form)
+    {
+        ((Button)Painting.Require(form, "btnSend")).PerformClick();
+        Pump(10);
+    }
 
     private static int RoomAt(Form form, string name)
     {
@@ -550,6 +741,17 @@ public class SameNameInTheWindowTests
         }
 
         return colours;
+    }
+
+    /// <summary>A run of four hex digits, which is what a namesake's tag looks like and what must not be in a name.</summary>
+    private static readonly Regex HexRun = new(@"[0-9a-fA-F]{4}", RegexOptions.Compiled);
+
+    /// <summary>What a row's disc is painted in, from a fresh shot of the column.</summary>
+    private static Color Worn(Form form, MemberGroups.Row row)
+    {
+        using var shot = Painting.Painted(MembersList(form));
+
+        return DiscOf(shot, MembersList(form), row);
     }
 
     /// <summary>The mark's box, in the unit the control lays pictures out in: 22 dots at 96 to the inch.</summary>

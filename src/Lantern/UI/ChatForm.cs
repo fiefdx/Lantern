@@ -697,9 +697,10 @@ public partial class ChatForm : Form
         }
 
         // The disc, and the first letter of the name in it. The colour is this person's own and - since v1.8
-        // increment 7 - is settled for the whole room at once, so that two rows of this column are not the same
-        // colour wearing two names. It is still not the identification on its own: the name is written beside it in
-        // full, and a shared name gets a tag after it.
+        // increment 7 - it is settled against the other people in this room, so that two rows are not the same
+        // colour wearing two names, and two people of one name are not the same colour twice. The same table paints
+        // the mark that opens each transcript entry, which is what makes the two agree on who is who: an entry
+        // dressed differently from the row of the person who wrote it is a third person nobody introduced.
         var disc = new Rectangle(row.Left + MemberInset, row.Top + ((row.Height - MemberDisc) / 2), MemberDisc, MemberDisc);
         var smoothing = graphics.SmoothingMode;
 
@@ -721,13 +722,11 @@ public partial class ChatForm : Form
 
         graphics.SmoothingMode = smoothing;
 
-        // The name, and then the two quiet words that can stand after it: the tag that tells this person from the
-        // somebody else in the room of the same name, and the word that says this row is you. Both in the quiet ink,
-        // because they are said about the name rather than being more of it - and both measured before the name is
-        // given its room, so a name long enough to need ellipsing gives up its own letters rather than walking over
-        // them.
+        // The name, and then the quiet word that can stand after it. Quiet because it is said about the name rather
+        // than being more of it - and measured before the name is given its room, so a name long enough to need
+        // ellipsing gives up its own letters rather than walking over them.
         var words = new Rectangle(disc.Right + 8, row.Top, row.Right - disc.Right - 30, row.Height);
-        var aside = Aside(person, you);
+        var aside = Aside(you);
         var asideWidth = aside.Length == 0 ? 0 : WidthOf(graphics, aside) + 5;
 
         TextRenderer.DrawText(
@@ -832,13 +831,16 @@ public partial class ChatForm : Form
     }
 
     /// <summary>
-    /// What this room's people are wearing, by connection id, and which of them need a tag. Rebuilt with the rows,
-    /// because both are a property of the room rather than of a person: a colour is only this person's against the
-    /// others here, and a name is only shared among the names in this room.
+    /// What this room's people are wearing, by connection id; which of them need a tag; and what a name answers to
+    /// when it answers to exactly one person here. Rebuilt with the rows, because all three are a property of the
+    /// room rather than of a person: a colour is only this person's against the others here, and a name is only
+    /// shared among the names in this room.
     /// </summary>
     private IReadOnlyDictionary<string, Color> marks = new Dictionary<string, Color>();
 
     private IReadOnlyDictionary<string, string> nameTags = new Dictionary<string, string>();
+
+    private IReadOnlyDictionary<string, Color> marksOfAName = new Dictionary<string, Color>();
 
     /// <summary>The mark of a row: the colour this person's connection folds to, as settled for this room.</summary>
     private Color MarkOf(MemberGroups.Row person)
@@ -846,11 +848,23 @@ public partial class ChatForm : Form
             ? worn
             : PersonMark.Of(person.Nickname ?? person.Label);
 
-    /// <summary>The mark of a transcript entry, from the same room's settled colours.</summary>
+    /// <summary>
+    /// The mark of a transcript entry, out of the same tables the people column is painted from: an entry and the
+    /// row of the person who wrote it are the same person, and a window that dresses them differently has
+    /// introduced somebody it never mentioned.
+    /// </summary>
+    /// <remarks>
+    /// An entry that carries no sender id - because the build that sent it predates them, or because it was read
+    /// out of a transcript written before they existed - is matched on the one thing it does say, its author's
+    /// name, and only when exactly one person in this room answers to it. Where two do, nothing is claimed: the
+    /// entry takes a colour of its own rather than wearing one of theirs and being wrong half the time.
+    /// </remarks>
     private Color MarkOf(Message message)
         => message.SenderId is { Length: > 0 } identity && marks.TryGetValue(identity, out var worn)
             ? worn
-            : PersonColours.Of(message.SenderId, message.SenderNickname);
+            : marksOfAName.TryGetValue(message.SenderNickname, out var byName)
+                ? byName
+                : PersonColours.Of(message.SenderId, message.SenderNickname);
 
     /// <summary>The tag this entry's author is told apart from their namesakes by, if they have one.</summary>
     private string TagOf(Message message)
@@ -861,29 +875,11 @@ public partial class ChatForm : Form
         => TextRenderer.MeasureText(graphics, text, lstMembers.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
 
     /// <summary>
-    /// The quiet words that follow a name in the column: the tag, then the word that says which row you are on.
-    /// <para>
-    /// Composed as one string rather than drawn as two runs because they are one thing to read - what is being said
-    /// <em>about</em> this name - and because a screen reader gets the row's text, not its ink changes, so the words
-    /// have to be in the text in the order anybody would say them.
-    /// </para>
+    /// The quiet word that follows a name in the column. Drawn in the quiet ink rather than in the name's ink,
+    /// because it is said <em>about</em> the name rather than being more of it - and it is in the row's text as
+    /// well as on the row, so a screen reader gets it too.
     /// </summary>
-    private static string Aside(MemberGroups.Row person, bool you)
-    {
-        var words = new List<string>();
-
-        if (person.Tag is { Length: > 0 } tag)
-        {
-            words.Add(tag);
-        }
-
-        if (you)
-        {
-            words.Add("(you)");
-        }
-
-        return string.Join(" ", words);
-    }
+    private static string Aside(bool you) => you ? "(you)" : string.Empty;
 
     /// <summary>Is a file still on its way from this person? Their row says so while it is.</summary>
     private bool FileComingFrom(string nickname)
@@ -1097,6 +1093,17 @@ public partial class ChatForm : Form
         // two people in two different ways.
         nameTags = PersonTag.SharedBy(Service.Members);
         marks = PersonColours.For(Service.Members);
+
+        // A name that answers to exactly one person here wears that person's colour, which is what lets a line
+        // carrying no sender id - an older build, or yesterday's transcript - be dressed as its author rather than
+        // as a stranger who happens to share a name with one.
+        marksOfAName = Service.Members
+            .GroupBy(member => member.Nickname, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1)
+            .ToDictionary(
+                group => group.First().Nickname,
+                group => marks[group.First().ConnectionId],
+                StringComparer.OrdinalIgnoreCase);
 
         lstMembers.BeginUpdate();
         lstMembers.Items.Clear();
@@ -1610,7 +1617,15 @@ public partial class ChatForm : Form
             return;
         }
 
-        var message = new TextMessage(Service.Nickname, room.Name, body) { Styles = StylesOf(typed, body) };
+        // This window's own id, on the line it is sending: the copy the room hears is stamped by whoever hosts
+        // it, and the copy written here is written from what this side holds. A line of yours that opens with a
+        // stranger's mark is a room telling you that you are somebody else - which is what happened to every line
+        // any window sent until this was said.
+        var message = new TextMessage(Service.Nickname, room.Name, body)
+        {
+            Styles = StylesOf(typed, body),
+            SenderId = Service.OwnConnectionId,
+        };
         await RunAsync(async () =>
         {
             await Service.SendAsync(message);
@@ -1790,7 +1805,10 @@ public partial class ChatForm : Form
             return;
         }
 
-        var picture = new PictureMessage(Service.Nickname, room.Name, file.Name, bytes);
+        var picture = new PictureMessage(Service.Nickname, room.Name, file.Name, bytes)
+        {
+            SenderId = Service.OwnConnectionId,
+        };
 
         // The bar goes up before the await, because the wait is the thing worth showing: over a radio these
         // bytes are a minute of otherwise motionless window, and a window that sits still for a minute is
@@ -1839,8 +1857,13 @@ public partial class ChatForm : Form
         sentFrom[job.Id] = file.FullName;
 
         // Built from the job rather than from what this window knows, so the id in this transcript is the
-        // id every other window's transcript has for the same file (F8: one event, seen four times).
-        Append(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId));
+        // id every other window's transcript has for the same file (F8: one event, seen four times) - and this
+        // side's own id on it, because this card is this window's own line and its mark has to be the one this
+        // window's row is wearing.
+        Append(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId)
+        {
+            SenderId = Service.OwnConnectionId,
+        });
 
         WatchSend(job);
         SetStatus($"sending {file.Name}");
@@ -1904,8 +1927,13 @@ public partial class ChatForm : Form
     {
         // Said here, when the file is announced, rather than when it arrives: the sender's window wrote this
         // line the moment it sent, and a room whose transcript reads differently in different windows is a
-        // room where two people cannot agree about what happened (F8: one event, seen in each window).
-        Append(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId));
+        // room where two people cannot agree about what happened (F8: one event, seen in each window). Whose id
+        // the job carries, which is what dresses the card in the same colour as that person's row; a job from a
+        // build that said nothing is matched by name, and failing that wears a colour of its own.
+        Append(new FileMessage(job.SenderNickname, job.RoomName, job.FileName, job.SizeBytes, job.Id, id: job.MessageId)
+        {
+            SenderId = job.SenderId,
+        });
 
         Track(job);
         unanswered.Add(job);

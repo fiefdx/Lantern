@@ -9,7 +9,7 @@ public sealed class FileTransferJob
     private long bytesDone;
     private readonly TaskCompletionSource<bool> finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public FileTransferJob(string fileName, long sizeBytes, Guid? id = null, string? senderNickname = null, string? roomName = null, Guid? messageId = null, Guid roomId = default)
+    public FileTransferJob(string fileName, long sizeBytes, Guid? id = null, string? senderNickname = null, string? roomName = null, Guid? messageId = null, Guid roomId = default, string? senderId = null)
     {
         FileName = Path.GetFileName(string.IsNullOrWhiteSpace(fileName)
             ? throw new ArgumentException("File name is required.", nameof(fileName))
@@ -28,6 +28,7 @@ public sealed class FileTransferJob
         // window in the room has to agree on both, so the sender mints them once and the frame carries them.
         MessageId = messageId ?? Guid.NewGuid();
         SenderNickname = senderNickname ?? string.Empty;
+        SenderId = senderId;
         RoomName = roomName ?? string.Empty;
         RoomId = roomId;
         Cancel = new CancellationTokenSource();
@@ -44,6 +45,14 @@ public sealed class FileTransferJob
     public long SizeBytes { get; }
 
     public string SenderNickname { get; }
+
+    /// <summary>
+    /// Which connection the file is coming in on, when this side was told: the sender's own id on the way out,
+    /// and what the host said it was on the way in - never a guess from the name beside it, which is the one thing
+    /// about a sender that two people can share. Null says nobody claimed it, which is what a build older than
+    /// v1.8 leaves every card.
+    /// </summary>
+    public string? SenderId { get; }
 
     public string RoomName { get; }
 
