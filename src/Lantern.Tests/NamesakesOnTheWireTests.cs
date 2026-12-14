@@ -342,6 +342,14 @@ public sealed class NamesakesOnTheWireTests
 
         var room = server.RoomNamed("Room 1")!;
 
+        // A member list is a frame like any other, and a window that has had its join answered has not
+        // necessarily been told who is in the room yet. Reading the list at that moment is reading whatever has
+        // arrived so far, which is a thing that happens to pass on a busy machine and fail on a quiet one.
+        await Watch.UntilAsync(
+            () => new[] { cara.Members, dov.Members }.All(listing =>
+                room.Members.All(member => listing.Any(other => other.ConnectionId == member.ConnectionId))),
+            "both windows to be told who is in the room");
+
         // Each window was handed the room's own table. Asking the windows what they would have folded is
         // asking them to mark their own homework; asking them what they were told is the question.
         foreach (var member in room.Members)
