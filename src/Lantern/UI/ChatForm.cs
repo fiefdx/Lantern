@@ -142,6 +142,16 @@ public partial class ChatForm : Form
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool HideCaret(IntPtr hWnd);
 
+    /// <summary>Asks a window's own scroll bar to move. Used for one thing: see <see cref="ScrollToTheBottom"/>.</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    private const int WM_VSCROLL = 0x0115;
+
+    /// <summary>The scroll bar's own <em>bottom</em> - the same place a thumb dragged down, or a wheel turned
+    /// with the view already there, answers to.</summary>
+    private const int SB_BOTTOM = 7;
+
     /// <summary>
     /// The window as the design surface builds it: over a chat that talks to nothing, because the designer has
     /// no chat to give it and still has to draw a room list, a member list and a transcript to put controls
@@ -2866,13 +2876,35 @@ public partial class ChatForm : Form
         rtbChat.SelectionAlignment = HorizontalAlignment.Left;
         pendingIndent = 0;
 
-        rtbChat.ScrollToCaret();
+        ScrollToTheBottom();
 
         if (message.Kind == MessageKind.JOIN_LEAVE_NOTICE)
         {
             ShowMembers();
         }
     }
+
+    /// <summary>
+    /// Brings the entry that has just been written into view.
+    /// </summary>
+    /// <remarks>
+    /// Not <see cref="RichTextBox.ScrollToCaret"/>, which is what this was. That asks RichEdit to bring the
+    /// <em>caret's line</em> into view, and every entry ends with a line break, so the caret is standing on the
+    /// empty line below the last word - and RichEdit obliges by scrolling that empty line to the bottom of the
+    /// box, one line further down than its own scroll bar is willing to go. Measured over twenty-five entries:
+    /// the caret puts the view at 901, the scroll bar's bottom is 900, and the text itself sits twenty pixels -
+    /// a whole line - higher than it does the moment anything scrolls it by hand. Which is exactly the fault
+    /// reported: the transcript auto-scrolls to somewhere a hand cannot leave it, so the first notch of the
+    /// wheel after a message arrives snaps the words down by a line and the line you were reading moves out
+    /// from under the pointer. It is worse the further the screen is from 96 dots to the inch, since the jump is
+    /// a line and a line grows with the text.
+    ///
+    /// Asking the scroll bar for its own bottom cannot disagree with a hand, because it <em>is</em> what a hand
+    /// gets. It also leaves the selection where it is: <c>ScrollToCaret</c> scrolls to the selection, so text
+    /// somebody had highlighted part-way up a room decided where a new message put the view.
+    /// </remarks>
+    private void ScrollToTheBottom()
+        => SendMessage(rtbChat.Handle, WM_VSCROLL, (IntPtr)SB_BOTTOM, IntPtr.Zero);
 
     /// <summary>
     /// Appends text at the end of the transcript in one colour. Every byte the transcript is made of comes
